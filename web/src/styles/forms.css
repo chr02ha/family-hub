@@ -1,0 +1,288 @@
+/* Shared admin/parent-sheet controls (global, prefixed fh-). Touch-first: every target >= 3.6rem
+   (57.6 px at 1920x1200). Colours only from tokens.css. */
+.fh-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.fh-label {
+  margin: 1rem 0 0.45rem;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.fh-btn {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 1.2rem;
+  border: 0.12rem solid var(--rule);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.fh-btn.primary,
+.fh-btn.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.fh-btn.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.fh-btn.danger.armed {
+  background: var(--danger);
+  color: var(--paper);
+}
+.fh-btn:disabled {
+  opacity: 0.45;
+}
+.fh-emoji {
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  font-size: var(--fs-lg);
+  line-height: 1;
+}
+.fh-swatch {
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  border: 0.25rem solid transparent;
+}
+.fh-swatch.on {
+  border-color: var(--ink);
+}
+.fh-input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 1rem;
+  border: 0.12rem solid var(--rule);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.fh-note {
+  margin: 0.8rem 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+.fh-err {
+  margin: 0.8rem 0;
+  color: var(--danger);
+  font-weight: 600;
+}
+.fh-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.fh-item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 4rem;
+  padding: 0.4rem 0.6rem 0.4rem 1rem;
+  border: 0.12rem solid var(--rule);
+  border-radius: var(--r-sm);
+}
+.fh-item .grow {
+  flex: 1;
+  min-width: 0;
+}
+.fh-item small {
+  display: block;
+  color: var(--ink-soft);
+}
+.fh-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.fh-stepper output {
+  min-width: 4rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+/* Drag & drop (edit mode): the handle is the only drag start; touch-action none so the finger drags
+   instead of scrolling. */
+.sort-handle {
+  /* One look everywhere: a small round paper grip laid over the item, like the tab grips and the
+     item pencils; 2.8rem = 45 px (touch target), never a dashed box that pushes the content aside. */
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-sm);
+  height: var(--tap-sm);
+  min-width: var(--tap-sm);
+  min-height: var(--tap-sm);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink-soft);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--fs-md);
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+}
+.sort-dragging {
+  outline: 0.25rem dashed var(--accent);
+  outline-offset: 0.2rem;
+  opacity: 0.85;
+}
+html.sorting,
+html.sorting * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+/* Compact settings rows (Admin → Family): label on the left, one control on the right (segmented
+   choice, switch, Select, stepper); long choices go into the touch dropdown instead of rows of buttons. */
+.fh-srow {
+  min-height: var(--tap-lg);
+  padding: 0.6rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  border-bottom: 0.1rem solid var(--rule);
+}
+.fh-srow.wrap {
+  flex-wrap: wrap;
+}
+.fh-srow > .fh-lbl {
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.fh-lbl small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.fh-srow > .sel {
+  flex: 0 1 22rem;
+}
+.fh-seg {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0.3rem;
+  gap: 0.3rem;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.fh-seg button {
+  min-width: var(--tap-md);
+  min-height: var(--tap);
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+/* The chosen segment is ink-filled: paper on a faint track is too faint in the night palette (WCAG 1.4.11 asks 3:1
+   for the state of a control). Same in every palette. */
+.fh-seg button.on {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+.fh-sw {
+  flex: none;
+  position: relative;
+  width: 6rem;
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.fh-sw span {
+  position: absolute;
+  top: 0.3rem;
+  left: 0.3rem;
+  width: var(--tap-sm);
+  height: var(--tap-sm);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+  transition: left 0.15s;
+}
+.fh-sw.on {
+  background: var(--ink);
+}
+.fh-sw.on span {
+  left: 2.9rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fh-sw span {
+    transition: none;
+  }
+}
+/* Round icon button for list rows (edit, history): same circle as the item pencils on the dashboard. */
+.fh-round {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0.12rem solid var(--rule);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+}
+.fh-round svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+/* Emoji / swatch pickers inside a row: a wrapping strip aligned right. */
+.fh-picks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+.fh-picks .fh-emoji,
+.fh-picks .fh-swatch {
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+.fh-picks .fh-emoji {
+  font-size: var(--fs-lg);
+}
+.fh-srow.stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+}
+.fh-srow.stack .fh-picks {
+  justify-content: flex-start;
+}
+.fh-srow .fh-input {
+  flex: 1 1 18rem;
+  width: auto;
+}

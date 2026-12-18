@@ -1,0 +1,12 @@
+node_modules
+dist/
+data/
+.env
+
+# local dev stack (databases with the PIN hash, logs, generated photos)
+.dev/
+.data/
+
+web/test-results/
+web/playwright-report/
+web/e2e/screenshots/

@@ -1,0 +1,14 @@
+**/node_modules
+**/.dev
+**/.data
+.git
+.env
+data
+web/dist
+web/e2e
+web/test-results
+web/playwright-report
+test
+dev
+tools
+docs

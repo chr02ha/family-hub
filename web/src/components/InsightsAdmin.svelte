@@ -1,0 +1,262 @@
+<script lang="ts">
+  // Admin → Sensors & alerts. Charts are items of the device widgets. Rules: entity + condition + message.
+  // SECURITY: the server validates everything again; this UI only offers what the API accepts.
+  // COMPLIANCE: an alert message is parent-written free text: keep it short, no personal details.
+  import { canType } from '../lib/keyboard.svelte';
+  import { untrack } from 'svelte';
+  import { api } from '../lib/api';
+  import { loadAlerts } from '../lib/insights.svelte';
+  import { t } from '../lib/i18n.svelte';
+  import { app } from '../lib/store.svelte';
+  import Icon from './Icon.svelte';
+
+  type Rule = {
+    id: number; entity_id: string; condition: 'state' | 'above' | 'below' | 'attribute'; attribute: string | null; value: string;
+    for_minutes: number; message: string; severity: 'info' | 'warning' | 'critical'; auto_dismiss: boolean; show_on_frame: boolean; active: boolean;
+  };
+  type Ent = { entity_id: string; name: string };
+  const DOMAINS = ['sensor', 'binary_sensor', 'climate', 'lock', 'cover', 'switch', 'light'];
+  const QUICK: Record<string, string[]> = {
+    binary_sensor: ['on', 'off'], lock: ['unlocked', 'locked'], cover: ['open', 'closed'], switch: ['on', 'off'], light: ['on', 'off'],
+    climate: ['heat', 'off'], sensor: ['unavailable'],
+  };
+  const MINUTES = [0, 5, 10, 15, 30, 60, 120];
+
+  let rules = $state<Rule[]>([]);
+  let error = $state('');
+  let mode = $state<'list' | 'rule'>('list');
+  let ents = $state<Ent[]>([]);
+  const ingress = $derived(canType());
+  // rule form
+  let edit = $state<Rule | null>(null);
+  let fDomain = $state('binary_sensor');
+  let fEntity = $state('');
+  let fCond = $state<Rule['condition']>('state');
+  let fAttr = $state('');
+  let fValue = $state('on');
+  let fMinutes = $state(0);
+  let fMessage = $state('');
+  let fSeverity = $state<Rule['severity']>('warning');
+  let fAuto = $state(true);
+  let fFrame = $state(false);
+  let fActive = $state(true);
+  let armed = $state(false);
+
+  async function reload(): Promise<void> {
+    try {
+      rules = (await api<{ rules: Rule[] }>('/admin/alert-rules')).rules;
+      error = '';
+    } catch {
+      error = t('familyAdmin.loadError');
+    }
+  }
+  $effect(() => {
+    untrack(() => void reload());
+  });
+
+  async function loadEnts(domain: string): Promise<void> {
+    fDomain = domain;
+    try {
+      ents = (await api<{ entities: Ent[] }>(`/admin/ha-entities?domain=${domain}`)).entities;
+    } catch {
+      ents = [];
+    }
+  }
+  function openRule(r: Rule | null): void {
+    edit = r;
+    fEntity = r?.entity_id ?? '';
+    fCond = r?.condition ?? 'state';
+    fAttr = r?.attribute ?? '';
+    fValue = r?.value ?? 'on';
+    fMinutes = r?.for_minutes ?? 0;
+    fMessage = r?.message ?? '';
+    fSeverity = r?.severity ?? 'warning';
+    fAuto = r?.auto_dismiss ?? true;
+    fFrame = r?.show_on_frame ?? false;
+    fActive = r?.active ?? true;
+    armed = false;
+    mode = 'rule';
+    void loadEnts(r ? r.entity_id.split('.')[0]! : 'binary_sensor');
+  }
+  function setCond(c: Rule['condition']): void {
+    fCond = c;
+    if ((c === 'above' || c === 'below') && !Number.isFinite(Number(fValue))) fValue = '0';
+  }
+  const numValue = $derived(Number(fValue));
+  function step(d: number): void {
+    fValue = String(Math.round(((Number.isFinite(numValue) ? numValue : 0) + d) * 10) / 10);
+  }
+  // Search the entity list; "test" checks the draft rule against the entity's current state (nothing saved).
+  let q = $state('');
+  const shownEnts = $derived.by(() => {
+    const s = q.trim().toLowerCase();
+    return s ? ents.filter((e) => e.name.toLowerCase().includes(s) || e.entity_id.includes(s)) : ents;
+  });
+  let tested = $state<{ found: boolean; value: string | null; unit: string | null; matches: boolean } | null>(null);
+  async function testRule(): Promise<void> {
+    tested = null;
+    const body: Record<string, unknown> = { entity_id: fEntity, condition: fCond, value: fValue, for_minutes: fMinutes, severity: fSeverity, message: fMessage.trim() || '—' };
+    if (fCond === 'attribute') body.attribute = fAttr.trim();
+    try {
+      tested = await api('/admin/alert-rules/test', { method: 'POST', body });
+    } catch {
+      error = t('familyAdmin.saveError');
+    }
+  }
+  $effect(() => {
+    void [fEntity, fCond, fValue, fAttr];
+    tested = null;
+  });
+  async function saveRule(): Promise<void> {
+    const body: Record<string, unknown> = {
+      entity_id: fEntity, condition: fCond, value: fValue, for_minutes: fMinutes, severity: fSeverity,
+      auto_dismiss: fAuto, show_on_frame: fFrame, active: fActive,
+    };
+    if (fCond === 'attribute') body.attribute = fAttr.trim();
+    if (ingress) body.message = fMessage.trim();
+    try {
+      if (edit) await api(`/admin/alert-rules/${edit.id}`, { method: 'PATCH', body });
+      else await api('/admin/alert-rules', { method: 'POST', body });
+      mode = 'list';
+      await Promise.all([reload(), loadAlerts()]);
+    } catch {
+      error = t('familyAdmin.saveError');
+    }
+  }
+  async function removeRule(): Promise<void> {
+    if (!edit) return;
+    if (!armed) {
+      armed = true;
+      return;
+    }
+    try {
+      await api(`/admin/alert-rules/${edit.id}`, { method: 'DELETE' });
+      mode = 'list';
+      await Promise.all([reload(), loadAlerts()]);
+    } catch {
+      error = t('familyAdmin.saveError');
+    }
+  }
+  const condText = (r: Rule): string =>
+    r.condition === 'above' ? `> ${r.value}` : r.condition === 'below' ? `< ${r.value}` : r.condition === 'attribute' ? `${r.attribute} = ${r.value}` : `= ${r.value}`;
+  const canSave = $derived(!!fEntity && fValue.trim() !== '' && (ingress ? !!fMessage.trim() : !!edit) && (fCond !== 'attribute' || /^[a-z0-9_]{1,40}$/.test(fAttr.trim())));
+</script>
+
+{#if error}<p class="fh-err" role="alert">{error}</p>{/if}
+
+{#if mode === 'rule'}
+  <p class="fh-label">{t('insightsAdmin.entity')}</p>
+  <div class="fh-row">
+    {#each DOMAINS as d}
+      <button type="button" class="fh-btn" class:on={fDomain === d} onclick={() => loadEnts(d)}>{t(`insightsAdmin.domain.${d}`)}</button>
+    {/each}
+  </div>
+  {#if canType()}<input class="fh-input" type="search" bind:value={q} placeholder={t('devices.search')} aria-label={t('devices.search')} />{/if}
+  <div class="fh-row ents">
+    {#each shownEnts as e (e.entity_id)}
+      <button type="button" class="fh-btn" class:on={fEntity === e.entity_id} onclick={() => (fEntity = e.entity_id)}>{e.name}</button>
+    {:else}
+      <p class="fh-note">{t('insightsAdmin.noEntities')}</p>
+    {/each}
+  </div>
+  <p class="fh-label">{t('insightsAdmin.condition')}</p>
+  <div class="fh-row">
+    {#each ['state', 'above', 'below', 'attribute'] as const as c}
+      <button type="button" class="fh-btn" class:on={fCond === c} onclick={() => setCond(c)}>{t(`insightsAdmin.cond.${c}`)}</button>
+    {/each}
+  </div>
+  {#if fCond === 'attribute'}
+    <p class="fh-label">{t('insightsAdmin.attribute')}</p>
+    {#if ingress}<input class="fh-input" maxlength="40" bind:value={fAttr} autocomplete="off" />{:else}<p class="fh-note">{fAttr || '—'}</p>{/if}
+  {/if}
+  <p class="fh-label">{t('insightsAdmin.value')}</p>
+  {#if fCond === 'above' || fCond === 'below'}
+    <div class="fh-stepper">
+      <button type="button" class="fh-btn" onclick={() => step(-10)}>−10</button>
+      <button type="button" class="fh-btn" onclick={() => step(-1)}>−1</button>
+      <output>{fValue}</output>
+      <button type="button" class="fh-btn" onclick={() => step(1)}>+1</button>
+      <button type="button" class="fh-btn" onclick={() => step(10)}>+10</button>
+    </div>
+  {:else}
+    <div class="fh-row">
+      {#each QUICK[fEntity.split('.')[0] ?? ''] ?? [] as q}
+        <button type="button" class="fh-btn" class:on={fValue === q} onclick={() => (fValue = q)}>{q}</button>
+      {/each}
+    </div>
+    {#if ingress}<input class="fh-input" maxlength="40" bind:value={fValue} autocomplete="off" />{/if}
+  {/if}
+  <p class="fh-label">{t('insightsAdmin.forMinutes')}</p>
+  <div class="fh-row">
+    {#each MINUTES as m}
+      <button type="button" class="fh-btn" class:on={fMinutes === m} onclick={() => (fMinutes = m)}>{m === 0 ? t('insightsAdmin.now') : `${m} min`}</button>
+    {/each}
+  </div>
+  <p class="fh-label">{t('insightsAdmin.message')}</p>
+  {#if ingress}<input class="fh-input" maxlength="80" bind:value={fMessage} autocomplete="off" />{:else}<p class="fh-note">{fMessage || '—'}</p>{/if}
+  <p class="fh-label">{t('insightsAdmin.severity')}</p>
+  <div class="fh-row">
+    {#each ['info', 'warning', 'critical'] as const as s}
+      <button type="button" class="fh-btn" class:on={fSeverity === s} onclick={() => (fSeverity = s)}>{t(`alerts.severity.${s}`)}</button>
+    {/each}
+  </div>
+  <div class="fh-row gap">
+    <button type="button" class="fh-btn" class:on={fAuto} aria-pressed={fAuto} onclick={() => (fAuto = !fAuto)}>{t('insightsAdmin.autoDismiss')}</button>
+    <button type="button" class="fh-btn" class:on={fFrame} aria-pressed={fFrame} onclick={() => (fFrame = !fFrame)}>{t('insightsAdmin.showOnFrame')}</button>
+    <button type="button" class="fh-btn" class:on={fActive} aria-pressed={fActive} onclick={() => (fActive = !fActive)}>{t('insightsAdmin.active')}</button>
+  </div>
+  <div class="fh-row gap">
+    <button type="button" class="fh-btn" disabled={!fEntity || fValue.trim() === ''} onclick={testRule}>{t('insightsAdmin.test')}</button>
+    {#if tested}
+      <p class="fh-note tested" role="status">
+        {#if !tested.found}{t('insightsAdmin.testMissing')}{:else}{t('insightsAdmin.testNow', { value: `${tested.value ?? '—'}${tested.unit ? ` ${tested.unit}` : ''}` })} · <b>{tested.matches ? t('insightsAdmin.testYes') : t('insightsAdmin.testNo')}</b>{/if}
+      </p>
+    {/if}
+  </div>
+  <div class="fh-row gap">
+    <button type="button" class="fh-btn primary" disabled={!canSave} onclick={saveRule}>{t('familyAdmin.save')}</button>
+    <button type="button" class="fh-btn" onclick={() => (mode = 'list')}>{t('familyAdmin.cancel')}</button>
+    {#if edit}<button type="button" class="fh-btn danger" class:armed onclick={removeRule}>{armed ? t('familyAdmin.deleteConfirm') : t('familyAdmin.delete')}</button>{/if}
+  </div>
+{:else}
+
+  <h3 class="fh-label">{t('insightsAdmin.rules')}</h3>
+  <ul class="fh-list">
+    {#each rules as r (r.id)}
+      <li class="fh-item" class:inactive={!r.active}>
+        <span class="grow">{r.message}<small>{r.entity_id} {condText(r)}{r.for_minutes ? ` · ${r.for_minutes} min` : ''} · {t(`alerts.severity.${r.severity}`)}</small></span>
+        <button type="button" class="fh-btn" onclick={() => openRule(r)}>{t('familyAdmin.edit')}</button>
+      </li>
+    {/each}
+  </ul>
+  <button type="button" class="add" disabled={!ingress} onclick={() => openRule(null)}><Icon name="plus" size={22} /> {t('insightsAdmin.addRule')}</button>
+{/if}
+
+<style>
+  .add {
+    min-height: 4rem;
+    margin-bottom: 1.4rem;
+    padding: 0 1.4rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    border: 0.12rem solid var(--ink);
+    border-radius: var(--r-lg);
+    background: transparent;
+    font-weight: 700;
+    font-size: var(--fs-sm);
+  }
+  .add:disabled {
+    opacity: 0.35;
+  }
+  .gap {
+    margin: 0.8rem 0 0.4rem;
+  }
+  .ents {
+    max-height: 14rem;
+    overflow-y: auto;
+  }
+  .inactive {
+    opacity: 0.55;
+  }
+</style>

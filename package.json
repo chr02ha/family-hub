@@ -1,0 +1,20 @@
+{
+  "name": "family-hub",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Family Hub - a family dashboard for a wall touchscreen, backed by Home Assistant",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/main.ts",
+    "dev:fake-ha": "node --experimental-strip-types --disable-warning=ExperimentalWarning dev/fake-ha.ts",
+    "dev:photos": "node --experimental-strip-types --disable-warning=ExperimentalWarning dev/make-photos.ts",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "sharp": "0.35.6"
+  }
+}

@@ -1,0 +1,18 @@
+# Standalone (no Home Assistant Supervisor). Same image as the add-on.
+services:
+  family-hub:
+    build: .
+    ports:
+      - "8099:8099"
+    environment:
+      HA_URL: ${HA_URL:?set HA_URL in .env}
+      HA_TOKEN: ${HA_TOKEN:?set HA_TOKEN in .env}
+      # Optional: an MQTT broker for the Home Assistant discovery sensors.
+      # MQTT_URL: mqtt://<YOUR_BROKER_HOST>:1883
+      # MQTT_USERNAME: ${MQTT_USERNAME}
+      # MQTT_PASSWORD: ${MQTT_PASSWORD}
+    volumes:
+      - ./data:/data
+      # Photo frame: a folder of JPEG / PNG / WebP photos, read-only.
+      # - /path/to/family-photos:/media/family-photos:ro
+    restart: unless-stopped

@@ -1,0 +1,57 @@
+# Family Hub
+
+A family dashboard for a wall-mounted touchscreen, backed by [Home Assistant](https://www.home-assistant.io/).
+Designed for a 14" 1920x1200 screen in Chromium kiosk mode (for example on a Raspberry Pi 5), with a responsive layout
+for phones through Home Assistant Ingress. UI in Romanian and English.
+
+- **Family:** chores by part of day, points, streaks, rewards, parent approval with a PIN.
+- **Agenda:** Home Assistant calendars per family member, "next up", countdowns.
+- **Notes:** shopping list and post-its, both Home Assistant To-do lists.
+- **Home:** device widgets (lights, switches, scenes, thermostats, media players, robot vacuums, cameras, sensors and
+  charts), floor plans imported from picture-elements cards, energy and car widgets, alert rules.
+- **Photo frame:** after some idle minutes, photos from a folder with clock, weather and pinned notes; also as a widget.
+- **Cameras (NVR):** 1 to 8 cameras on screen, opened from the wall or by a doorbell button.
+- **Layout:** every block moves and resizes on a free grid; custom pages; widgets can be added to any page.
+- On-screen keyboard with Romanian diacritics, four palettes, advent calendar.
+
+The browser never talks to Home Assistant: a small Node backend holds the only connection and token, exposes a fixed
+allowlist of services and only for the entities you put on the screen. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Install
+
+### As a Home Assistant add-on (Supervisor)
+
+Add the add-on repository `https://gitlab.com/chr02ha/family-hub-addon` in Settings → Add-ons → Add-on Store →
+⋮ → Repositories, then install **Family Hub**. The add-on builds this application from its release tag on your device.
+
+### Standalone Docker
+
+```bash
+cp .env.example .env        # set HA_URL and a long-lived access token (HA_TOKEN)
+docker compose up -d --build
+```
+
+Open `http://<host>:8099`. Without Ingress the first admin PIN cannot be created from the wall by design; run once with
+`TRUST_INGRESS=true` and `INGRESS_PEER=<the IP of the machine you set it up from>` to create it, then remove both.
+
+## Requirements
+
+- A recent Home Assistant (developed against 2026.12): WebSocket API, `weather.get_forecasts`, To-do lists, Local Calendar.
+- Node >= 22.18 when run outside Docker (`node:sqlite`, TypeScript type stripping).
+- Optional: an MQTT broker (Mosquitto) for the Home Assistant discovery sensors (points, chores left, approvals).
+
+## Development
+
+See [ARCHITECTURE.md](ARCHITECTURE.md#developing): a fake Home Assistant in `dev/` lets you run everything, including
+the end-to-end tests, without a real installation.
+
+## Privacy
+
+Family Hub stores first names or nicknames, chores and points, post-it looks, floor plans and settings in its own
+SQLite database (`/data`, included in Home Assistant backups). Calendar events and notes stay in Home Assistant.
+Photos are read from a folder you choose and never copied into `/data`.
+
+## Licence
+
+[MIT](LICENSE). Icons from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0); fonts Figtree,
+Barlow Condensed, Instrument Serif and Caveat (SIL Open Font License), bundled through `@fontsource`.

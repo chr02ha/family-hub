@@ -1,0 +1,182 @@
+/* Palette tokens. A "palette" is data only (colors); a "style" (layout) is code. */
+:root {
+  /* Stacking layers (not colours, but shared by every palette): phone nav < sheets < toasts < photo frame < keyboard. */
+  --z-nav: 20;
+  --z-sheet: 40;
+  --z-toast: 45;
+  --z-frame: 50;
+  --z-ring: 55; /* the kitchen timer notice: over the photo frame, which stays on */
+  --z-keyboard: 60;
+  /* Design scale: shared by every palette. 1rem = 16 px at 1920x1200 (0.157 mm per px on the 14"
+     wall), 12.5 px on phones. Text never below --fs-xs on the wall; values read at a glance use --fs-sm or more. */
+  --fs-xs: 1rem; /* captions, hints (16 px) */
+  --fs-sm: 1.125rem; /* body, labels, secondary values (18 px) */
+  --fs-md: 1.375rem; /* item names, buttons in sheets (22 px) */
+  --fs-lg: 1.75rem; /* card values, sub-headings (28 px) */
+  --fs-xl: 2.5rem; /* block and sheet titles (40 px) */
+  --fs-2xl: 4rem; /* hero values (64 px) */
+  /* Touch targets: --tap-sm only for edit chrome and secondary round buttons (45 px), --tap for every control (58 px,
+     45 px on phones), --tap-md / --tap-lg for main tiles and the tool buttons. */
+  --tap-sm: 2.8rem;
+  --tap: 3.6rem;
+  --tap-md: 4.4rem;
+  --tap-lg: 4.8rem;
+  /* Spacing (4-step) and radii (control, card, sheet). */
+  --sp-1: 0.4rem;
+  --sp-2: 0.8rem;
+  --sp-3: 1.2rem;
+  --sp-4: 2rem;
+  --r-sm: 0.9rem;
+  --r-md: 1.6rem;
+  --r-lg: 2.2rem;
+  --wall: #efefef;
+  --paper: #ffffff;
+  --ink: #111111;
+  --ink-soft: #5b5b5b;
+  --hero: #0e0e0e;
+  --on-hero: #ffffff;
+  --card: #c9d0d6;
+  --rule: #d9d9d9;
+  --accent: #3b6fa8;
+  --danger: #b3261e;
+  --ok: #2e7d4f;
+  --pending: #b26a00;
+  /* "On" devices on the floor plans and in the icon row (HA's warm yellow), with readable ink. */
+  --lit: #f2b400;
+  --on-lit: #111111;
+  /* Member colours (keys c1..c8 stored in members.color). Readable on --paper in both palettes. */
+  --m-c1: #d9534f;
+  --m-c2: #2f7fc1;
+  --m-c3: #3a9d5d;
+  --m-c4: #c27c0e;
+  --m-c5: #8e5cc2;
+  --m-c6: #d0478f;
+  --m-c7: #1f9aa0;
+  --m-c8: #6b7280;
+  /* Photo widget frames: a physical frame's colours, the same in every palette (a frame is an object). */
+  --pf-void: #1b1b1b;
+  --pf-mat: #f7f4ec;
+  --pf-edge: #2b2b2b;
+  --pf-bevel: rgba(0, 0, 0, 0.35);
+  --pf-black: #141414;
+  --pf-black-hi: #3b3b3b;
+  --pf-wood: #8a5a33;
+  --pf-wood-hi: #b98454;
+  --pf-wood-lo: #5b391d;
+  --pf-wood-grain: rgba(60, 35, 15, 0.16);
+  /* Overlays: dim behind sheets, shadow under sheets/keyboard. */
+  --scrim: rgba(0, 0, 0, 0.45);
+  --shadow: 0 1.6rem 5rem rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.12); /* small paper on the wall (post-its) */
+  /* Post-it notes (Notes page): colour by note, text in --note-ink. */
+  --note-1: #fff38a;
+  --note-2: #ffc9d9;
+  --note-3: #c3e4fb;
+  --note-4: #cdf0ba;
+  --note-5: #ffd3a3; /* orange and lilac: only when chosen (automatic colours use 1-4) */
+  --note-6: #e2d3fa;
+  --note-ink: #23201a;
+  /* Real post-it look: darker glue band on top, a faint fold, the lifted bottom catching light and casting
+     a shadow under its corners (--note-curl), a tight contact shadow. */
+  --note-band: rgba(0, 0, 0, 0.045);
+  --crease-hi: rgba(255, 255, 255, 0.35);
+  --crease-lo: rgba(60, 40, 0, 0.07);
+  --note-curl: rgba(0, 0, 0, 0.3);
+  --shadow-note: 0 0.08rem 0.18rem rgba(0, 0, 0, 0.16);
+  /* Push pin on pinned post-its. */
+  --pin-head: #d3302a;
+  --pin-head-hi: #ff9a8c;
+  --pin-metal: #8d949b;
+  --pin-shadow: rgba(0, 0, 0, 0.28);
+  /* Photo frame: over photos, so the same in every palette. */
+  --frame-chip: rgba(0, 0, 0, 0.45);
+  --frame-dim: rgba(0, 0, 0, 0.65);
+  --frame-shadow: rgba(0, 0, 0, 0.7);
+  --font-display: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-hand: 'Caveat', 'Segoe Print', 'Comic Sans MS', cursive;
+  --font-body: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+[data-palette='night'] {
+  --note-1: #5b5222;
+  --note-2: #5b3341;
+  --note-3: #264559;
+  --note-4: #33502b;
+  --note-5: #5e4024;
+  --note-6: #45375e;
+  --note-ink: #f4f1e6;
+  --note-band: rgba(0, 0, 0, 0.14);
+  --crease-hi: rgba(255, 255, 255, 0.07);
+  --crease-lo: rgba(0, 0, 0, 0.2);
+  --note-curl: rgba(0, 0, 0, 0.7);
+  --shadow-note: 0 0.08rem 0.18rem rgba(0, 0, 0, 0.5);
+  --pin-head: #c0392b;
+  --pin-head-hi: #e8857a;
+  --pin-shadow: rgba(0, 0, 0, 0.55);
+  --wall: #121315;
+  --paper: #1c1d20;
+  --ink: #f2f2f2;
+  --ink-soft: #a0a3a8;
+  --hero: #000000;
+  --on-hero: #ffffff;
+  --card: #2a2f36;
+  --rule: #2c2d31;
+  --accent: #7fb0e6;
+  --danger: #ff7a70;
+  --ok: #5cc48a;
+  --pending: #f0a640;
+  --m-c1: #ff7b72;
+  --m-c2: #6cb6ff;
+  --m-c3: #6fdd8b;
+  --m-c4: #f0b54a;
+  --m-c5: #c39bff;
+  --m-c6: #ff85c0;
+  --m-c7: #56d4dd;
+  --m-c8: #a8adb5;
+}
+
+/* Warm paper (Broadsheet in sepia) and high contrast (low vision, bright rooms). */
+[data-palette='warm'] {
+  --wall: #ece4d6;
+  --paper: #fbf7ef;
+  --ink: #2b2118;
+  --ink-soft: #6b5a48;
+  --hero: #2b2118;
+  --on-hero: #fbf7ef;
+  --card: #d9cbb3;
+  --rule: #dccfb9;
+  --accent: #8a4b1f;
+  --danger: #a3261b;
+  --ok: #3f6f2f;
+  --pending: #9a5b00;
+}
+[data-palette='contrast'] {
+  --note-ink: #000000;
+  /* Softer folds: the text must keep its contrast. */
+  --crease-hi: rgba(255, 255, 255, 0.3);
+  --crease-lo: rgba(0, 0, 0, 0.05);
+  --wall: #ffffff;
+  --paper: #ffffff;
+  --ink: #000000;
+  --ink-soft: #1a1a1a;
+  --hero: #000000;
+  --on-hero: #ffffff;
+  --card: #e6e6e6;
+  --rule: #000000;
+  --accent: #0040c0;
+  --danger: #b00000;
+  --ok: #005a1e;
+  --pending: #7a4100;
+}
+
+/* Accent (setting `accent`): the highlight of "on" devices, focus rings, alerts and drag outlines,
+   on top of any palette. `--on-lit` is the ink on that colour (contrast >= 4.5:1). Keys must match server ACCENTS. */
+[data-accent='amber'] { --lit: #f2b400; --on-lit: #111111; --accent: #f2b400; }
+[data-accent='orange'] { --lit: #f57c1f; --on-lit: #111111; --accent: #f57c1f; }
+[data-accent='coral'] { --lit: #ef5b4c; --on-lit: #111111; --accent: #ef5b4c; }
+[data-accent='pink'] { --lit: #ec5f9e; --on-lit: #111111; --accent: #ec5f9e; }
+[data-accent='violet'] { --lit: #7b5cf0; --on-lit: #ffffff; --accent: #7b5cf0; }
+[data-accent='blue'] { --lit: #3d8bfd; --on-lit: #111111; --accent: #3d8bfd; }
+[data-accent='teal'] { --lit: #19b3a6; --on-lit: #111111; --accent: #19b3a6; }
+[data-accent='green'] { --lit: #4cbf55; --on-lit: #111111; --accent: #4cbf55; }
