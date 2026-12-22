@@ -43,7 +43,8 @@ Open `http://<host>:8099`. Without Ingress the first admin PIN cannot be created
 ## Development
 
 See [ARCHITECTURE.md](ARCHITECTURE.md#developing): a fake Home Assistant in `dev/` lets you run everything, including
-the end-to-end tests, without a real installation.
+the end-to-end tests, without a real installation. The four reusable responsive UI profiles and their limits are
+documented in [docs/ui-testing.md](docs/ui-testing.md).
 
 ## Privacy
 
