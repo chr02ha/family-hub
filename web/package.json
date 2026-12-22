@@ -9,7 +9,8 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "e2e": "npm run build && playwright test",
-    "e2e:stack": "playwright test e2e/00-stack.spec.ts"
+    "e2e:stack": "playwright test e2e/00-stack.spec.ts",
+    "e2e:ui-audit": "playwright test --config playwright.ui-audit.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.0.0",

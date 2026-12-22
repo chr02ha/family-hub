@@ -75,6 +75,7 @@ const common = {
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: '**/ui-audit.spec.ts',
   outputDir: './test-results',
   globalTeardown: './e2e/teardown.ts',
   fullyParallel: false,

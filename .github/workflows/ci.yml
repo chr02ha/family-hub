@@ -68,6 +68,11 @@ jobs:
         working-directory: web
         run: npx playwright test
 
+      - name: Run responsive UI audit profiles
+        if: always()
+        working-directory: web
+        run: npm run e2e:ui-audit
+
       - name: Upload Playwright results on failure
         if: failure()
         uses: actions/upload-artifact@v4
