@@ -13,6 +13,7 @@ export default defineConfig({
   ...base,
   testDir: `${auditDir}/e2e`,
   testMatch: '**/ui-audit.spec.ts',
+  testIgnore: [],
   outputDir: `${auditDir}/test-results/ui-audit`,
   globalTeardown: `${auditDir}/e2e/teardown.ts`,
   projects: [
