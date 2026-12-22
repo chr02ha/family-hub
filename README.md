@@ -46,6 +46,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md#developing): a fake Home Assistant in `dev
 the end-to-end tests, without a real installation. The four reusable responsive UI profiles and their limits are
 documented in [docs/ui-testing.md](docs/ui-testing.md).
 
+Contributor and operations runbooks are in [docs/contributing.md](docs/contributing.md) and
+[docs/operations.md](docs/operations.md). The component rules are in [docs/ui-components.md](docs/ui-components.md).
+
 ## Privacy
 
 Family Hub stores first names or nicknames, chores and points, post-it looks, floor plans and settings in its own
