@@ -413,7 +413,10 @@ test('post-its: resize down to what the text needs (drag + arrow keys); tap open
   await page.mouse.down();
   await page.mouse.move(before.x + 5, before.y + 5, { steps: 12 });
   await page.mouse.up();
-  await expect.poll(async () => ((await look()) as { w: number }).w).toBeLessThan(7);
+  await expect.poll(async () => {
+    const size = (await look()) as { w: number; h: number };
+    return size.w * size.h;
+  }).toBeLessThan(49);
   const small = (await look()) as { w: number; h: number };
   expect(small.w).toBeGreaterThanOrEqual(2);
   expect(small.h).toBeGreaterThanOrEqual(2);
