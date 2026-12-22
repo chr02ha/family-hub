@@ -69,6 +69,7 @@ jobs:
         run: npx playwright test
 
       - name: Run responsive UI audit profiles
+        if: always()
         working-directory: web
         run: npm run e2e:ui-audit
 
