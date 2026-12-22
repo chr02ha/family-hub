@@ -21,11 +21,13 @@ async function put(request: APIRequestContext, info: TestInfo, path: string, bod
 }
 
 test('advent: a page of doors; today opens with a tap, the next ones stay shut and empty; edit mode changes a text', async ({ page, request }, info) => {
-  const now = new Date();
-  const today = now.getDate();
-  const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  // Use the browser's configured timezone (Europe/Bucharest), not the runner's UTC date.
+  const { today, dim, month } = await page.evaluate(() => {
+    const now = new Date();
+    return { today: now.getDate(), dim: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), month: now.getMonth() + 1 };
+  });
   const tomorrow = today < dim ? today + 1 : null;
-  await put(request, info, '/settings', { modules: { advent: true }, advent: { month: now.getMonth() + 1, from: 1, to: 31, members: [], auto: true } });
+  await put(request, info, '/settings', { modules: { advent: true }, advent: { month, from: 1, to: 31, members: [], auto: true } });
   if (tomorrow) await put(request, info, `/admin/advent/doors/${tomorrow}`, { text: 'Secretul de mâine', icon: '🎄' });
   try {
     await page.goto('./');
