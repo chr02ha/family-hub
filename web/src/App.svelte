@@ -357,7 +357,7 @@
             {/if}
             <button type="button" class="tabbtn" aria-current={on ? 'page' : undefined} onclick={() => tabClick(w)}
               use:longpress={app.editing || !wide ? null : () => ((chosen = w.id), setFull(true))}
-              aria-label={app.editing && on ? t('pages.renameTab', { name: w.title }) : undefined}>
+              aria-label={app.editing && on ? t('pages.renameTab', { name: w.title }) : w.title}>
               <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d={pageIconPath(w.id)} fill="currentColor" /></svg>
               <span class="label">{w.title}</span>
               {#if app.editing && on}<svg class="ren" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} fill="currentColor" /></svg>{/if}
@@ -790,16 +790,17 @@
       border-radius: 0;
       box-shadow: var(--shadow);
     }
-    /* Tabs share the bar (min 4.4rem = 55 px) and swipe sideways when they do not fit; long names end with "…".
-       Targets keep about 8 px between them (Material spacing). */
+    /* Phone navigation uses icons only; each tab keeps its title as an accessible name. Four module tabs and the two
+       edit/admin actions fit at the iPhone 16 Pro width. Larger page sets can still swipe horizontally. */
     .pages {
       overflow-x: auto;
       justify-content: flex-start;
-      gap: var(--sp-2);
+      gap: var(--sp-1);
     }
     .tab {
-      flex: 1 0 var(--tap-md);
-      max-width: 7rem;
+      flex: 1 1 var(--tap-sm);
+      min-width: var(--tap-sm);
+      max-width: 6rem;
       border-radius: var(--r-sm);
     }
     .tabbtn,
@@ -812,7 +813,7 @@
       justify-content: center;
       gap: 0.1rem;
       width: 100%;
-      min-width: var(--tap-md);
+      min-width: var(--tap-sm);
       min-height: var(--tap-md);
       padding: 0.2rem 0.4rem;
       border: 0;
@@ -822,6 +823,10 @@
       font: inherit;
       font-size: var(--fs-xs);
       font-weight: 700;
+    }
+    .tabbtn .label,
+    .addpage .label {
+      display: none;
     }
     /* The current page keeps the pill's paper-on-ink text (works in every palette). */
     .tab.on .tabbtn {
@@ -841,8 +846,8 @@
     }
     .pages .nav-admin {
       position: sticky;
-      right: calc(var(--k, 0) * (var(--tap-md) + var(--sp-2)));
-      flex: 0 0 var(--tap-md);
+      right: calc(var(--k, 0) * (var(--tap) + var(--sp-1)));
+      flex: 0 0 var(--tap);
       z-index: 1;
       background: var(--paper);
     }
