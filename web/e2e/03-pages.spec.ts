@@ -583,6 +583,15 @@ test('phone (Ingress, 390x844): one column, bottom navigation, no sideways scrol
   test.skip(isKiosk(info), 'phones reach the app through Ingress');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
+  const nav = page.locator('nav.pages');
+  const tabs = nav.locator('button.tabbtn');
+  await expect(tabs).toHaveCount(4);
+  await expect.poll(() => nav.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  for (const tab of await tabs.all()) {
+    await expect(tab).toHaveAttribute('aria-label', /.+/);
+    await expect(tab.locator('.pi')).toBeVisible();
+    await expect(tab.locator('.label')).toBeHidden();
+  }
   for (const [label, name] of [['Familie', 'family'], ['Agendă', 'agenda'], ['Notițe', 'notes'], ['Casă', 'home']] as const) {
     await goTo(page, label);
     await page.waitForLoadState('networkidle');
