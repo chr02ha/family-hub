@@ -252,21 +252,8 @@
   // ---- free grid (edit mode): global blocks keep their place on every page.
   // Widgets: blocks can be turned off (neighbours take the room) or added from other pages.
   const globals = $derived(globalBlocks(app.settings.layout, app.settings.quote_enabled));
-  // An empty page (a new one) shows a hint block in the page area; it has no handles and is never stored.
-  const EMPTY = 'page.empty';
-  const pageIds = $derived(blocksOf(current.id));
-  const stored = $derived(arrange(app.settings.layout, current.id, pageIds.length ? pageIds : [EMPTY], globals));
-  // A global block with nothing to show (no alerts, no thought today) gives its room to the other
-  // global blocks while it is empty, like a hidden one; only on screen, never stored. While arranging it stays, so it
-  // can still be moved.
-  const empties = $derived(app.arranging ? [] : globals.filter((id) => (id === 'alerts' && !ins.alerts.length && !ins.closed.length) || (id === 'quote' && !ag.quote)));
-  const placed = $derived.by(() => {
-    if (!empties.length) return stored;
-    const freed = empties.map((id) => stored.get(id)).filter((r) => !!r);
-    const rest: Placed = new Map([...stored].filter(([k]) => !empties.includes(k)));
-    return fill(rest, freed, (k) => !isGlobal(k) || k === 'nav' || k === 'tools');
-  });
-  // Full screen: only on the big screen (phones already show one column) and never while editing.
+  // On phones, keep the persistent dashboard widgets on the first tab only. The page navigation
+  // and its controls stay available on every tab so users can still switch pages and edit them.
   let wide = $state(typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
   $effect(() => {
     const q = window.matchMedia('(min-width: 768px)');
@@ -274,6 +261,24 @@
     q.addEventListener('change', on);
     return () => q.removeEventListener('change', on);
   });
+  const pageGlobals = $derived(
+    wide || current.id === pages[0]?.id ? globals : globals.filter((id) => id === 'nav' || id === 'tools'),
+  );
+  // An empty page (a new one) shows a hint block in the page area; it has no handles and is never stored.
+  const EMPTY = 'page.empty';
+  const pageIds = $derived(blocksOf(current.id));
+  const stored = $derived(arrange(app.settings.layout, current.id, pageIds.length ? pageIds : [EMPTY], pageGlobals));
+  // A global block with nothing to show (no alerts, no thought today) gives its room to the other
+  // global blocks while it is empty, like a hidden one; only on screen, never stored. While arranging it stays, so it
+  // can still be moved.
+  const empties = $derived(app.arranging ? [] : pageGlobals.filter((id) => (id === 'alerts' && !ins.alerts.length && !ins.closed.length) || (id === 'quote' && !ag.quote)));
+  const placed = $derived.by(() => {
+    if (!empties.length) return stored;
+    const freed = empties.map((id) => stored.get(id)).filter((r) => !!r);
+    const rest: Placed = new Map([...stored].filter(([k]) => !empties.includes(k)));
+    return fill(rest, freed, (k) => !isGlobal(k) || k === 'nav' || k === 'tools');
+  });
+  // Full screen: only on the big screen (phones already show one column) and never while editing.
   const fsOn = $derived(full.on && wide && !app.editing);
   // The page's own blocks, their bounding box stretched over the whole screen (same proportions inside it).
   const fsGrid = $derived.by(() => {
