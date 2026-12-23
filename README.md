@@ -37,7 +37,7 @@ Open `http://<host>:8099`. Without Ingress the first admin PIN cannot be created
 ## Requirements
 
 - A recent Home Assistant (developed against 2026.12): WebSocket API, `weather.get_forecasts`, To-do lists, Local Calendar.
-- Node >= 22.18 when run outside Docker (`node:sqlite`, TypeScript type stripping).
+- Node.js 26 LTS and npm 12.2.3 when run outside Docker (`node:sqlite`, TypeScript type stripping). See the [maintenance and security policy](docs/maintenance-security.md).
 - Optional: an MQTT broker (Mosquitto) for the Home Assistant discovery sensors (points, chores left, approvals).
 
 ## Development

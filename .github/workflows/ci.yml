@@ -20,15 +20,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22.18'
+          node-version: '26'
+          package-manager-cache: false
+
+      - name: Set up npm
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
       - name: Install backend dependencies
         run: npm ci
+
+      - name: Audit backend dependencies
+        run: npm audit
 
       - name: Run backend tests
         run: npm test
@@ -38,12 +45,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22.18'
+          node-version: '26'
+          package-manager-cache: false
+
+      - name: Set up npm
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
       - name: Install backend dependencies
         run: npm ci
@@ -51,6 +62,10 @@ jobs:
       - name: Install web dependencies
         working-directory: web
         run: npm ci
+
+      - name: Audit web dependencies
+        working-directory: web
+        run: npm audit
 
       - name: Check Svelte and TypeScript
         working-directory: web
@@ -75,9 +90,19 @@ jobs:
 
       - name: Upload Playwright results on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-results
           path: web/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  docker:
+    name: Build Node.js 26 Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build Docker image
+        run: docker build --tag family-hub:ci .

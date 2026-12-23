@@ -7,7 +7,7 @@ database. User documentation is in the add-on repository (`DOCS.md`).
 
 ```
 Dockerfile, docker-compose.yml   one image for the Home Assistant add-on and for standalone Docker
-server/                          backend: Node >= 22.18 built-ins only (+ `sharp`, imported only by server/photos.ts)
+server/                          backend: Node.js 26 LTS built-ins only (+ `sharp`, imported only by server/photos.ts)
   main.ts                        wiring + graceful shutdown
   config.ts                      environment + /data/options.json -> Config (never logs the token)
   http.ts, http-util.ts          router, SSE hub, static files, security headers, CSRF + Host guard
@@ -247,7 +247,7 @@ Calendar events are **not** stored: read from HA on demand (in-memory cache), de
 
 ## Developing
 
-Requirements: Node >= 22.18. Everything below runs against the fake Home Assistant in `dev/`, no real HA needed.
+Requirements: Node.js 26 LTS and npm 12.2.3. Everything below runs against the fake Home Assistant in `dev/`, no real HA needed.
 
 ```bash
 npm ci && (cd web && npm ci)

@@ -1,4 +1,4 @@
-// Storage: node:sqlite (built into Node 22+, no native modules to compile on aarch64).
+// Storage: node:sqlite (built into the supported Node.js 26 runtime; no native modules to compile on aarch64).
 // COMPLIANCE (GDPR / data minimization): migration 1 stores only app settings and a PIN hash - no
 // personal data. Tables that will hold personal data (members, notes, events) arrive in
 // later migrations and must carry the same kind of comment.

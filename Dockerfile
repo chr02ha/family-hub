@@ -1,10 +1,11 @@
 # Family Hub: one image for the Home Assistant add-on and for standalone Docker.
 
 # Stage 1: build the web UI (needs the network for npm; the runtime image does not).
-FROM node:22-bookworm-slim AS web
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
 WORKDIR /build
 # SECURITY: npm ci installs exactly the reviewed lockfile (no version drift at build time).
 COPY web/package.json web/package-lock.json ./
+RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
@@ -12,13 +13,14 @@ RUN npm run build
 # Stage 2: backend dependencies. The only runtime dependency is `sharp` (photo frame); its prebuilt libvips binary
 # for the build platform (linux-arm64 / linux-x64, glibc) comes from npm.
 # SECURITY: lockfile only, no dev dependencies, no install scripts (not needed by sharp >= 0.33).
-FROM node:22-bookworm-slim AS backend-deps
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS backend-deps
 WORKDIR /deps
 COPY package.json package-lock.json ./
+RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
 # Stage 3: runtime. Everything else in the backend is Node built-ins (node:sqlite, node:http, WebSocket).
-FROM node:22-bookworm-slim
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 ENV NODE_ENV=production \
     PORT=8099 \
     DATA_DIR=/data \

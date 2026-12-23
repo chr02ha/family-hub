@@ -6,7 +6,7 @@ responsive profiles are in [ui-testing.md](ui-testing.md).
 
 ## First local setup
 
-Use Node.js 22.18 or newer. Install the two lockfile-pinned dependency sets:
+Use Node.js 26 LTS and npm 12.2.3. Install the two lockfile-pinned dependency sets:
 
 ```sh
 npm ci

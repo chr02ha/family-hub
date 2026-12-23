@@ -9,6 +9,7 @@ Read this first at the start of a coding session. Use the linked source document
 | Overall design, API, database, security boundaries | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Local setup, fake Home Assistant, safe change patterns, CI workflow | [docs/contributing.md](docs/contributing.md) |
 | Install, backups, recovery, troubleshooting | [docs/operations.md](docs/operations.md) |
+| Runtime, dependency updates, and security maintenance | [docs/maintenance-security.md](docs/maintenance-security.md) |
 | UI tokens, components, accessibility | [docs/ui-components.md](docs/ui-components.md) |
 | Responsive profiles and local visual audit | [docs/ui-testing.md](docs/ui-testing.md) |
 | App tags and Home Assistant add-on update flow | [docs/release-process.md](docs/release-process.md) |
