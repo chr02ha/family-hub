@@ -48,6 +48,7 @@
   import { ordered, sortable } from './lib/sortable';
   import { swipe } from './lib/swipe';
   import { t, tn } from './lib/i18n.svelte';
+  import { tick } from 'svelte';
   import type { AgendaEvent, Countdown } from './lib/agenda.svelte';
   import { dash, showToast } from './lib/dashboard.svelte';
   import { app, nvrReady, start, stopEditing } from './lib/store.svelte';
@@ -170,12 +171,40 @@
   $effect(() => {
     if (devSheet.alert && devSheet.id) framing = false;
   });
-  // Swipe left / right = next / previous page (not while arranging: blocks are being dragged then).
+  // Horizontal swipe changes tabs at any point; vertical navigation waits for the page scroll boundary.
+  let pageMotion = $state<'' | 'next' | 'previous'>('');
+  let verticalSwitchAt = 0;
+  let motionSeq = 0;
+  let motionTimer: ReturnType<typeof setTimeout> | undefined;
   function swipePage(dir: -1 | 1): void {
     const next = pages[pages.findIndex((w) => w.id === current.id) + dir];
     if (!next) return;
     chosen = next.id;
     swallowUntil = Date.now() + 400; // the mouse release must not also press what is under it
+  }
+  function scrollPage(dir: -1 | 1): boolean {
+    const now = Date.now();
+    if (wide || app.arranging || now - verticalSwitchAt < 450) return false;
+    if (adminOpen || dimId !== null || parent !== null || evt !== undefined || cd !== undefined || editPin || devSheet.id !== null || nvrOpen || framing || morning) return false;
+    const index = pages.findIndex((w) => w.id === current.id);
+    const next = pages[index + dir];
+    if (!next) return false;
+    verticalSwitchAt = now;
+    chosen = next.id;
+    const seq = ++motionSeq;
+    void finishVerticalTransition(dir, seq);
+    return true;
+  }
+  async function finishVerticalTransition(dir: -1 | 1, seq: number): Promise<void> {
+    await tick();
+    const root = document.scrollingElement ?? document.documentElement;
+    const max = Math.max(root.scrollHeight, document.body.scrollHeight) - window.innerHeight;
+    window.scrollTo(0, dir > 0 ? 0 : Math.max(0, max));
+    pageMotion = dir > 0 ? 'next' : 'previous';
+    clearTimeout(motionTimer);
+    motionTimer = setTimeout(() => {
+      if (seq === motionSeq) pageMotion = '';
+    }, 320);
   }
   function addWidgetsHere(): void {
     withEdit(() => {
@@ -256,6 +285,10 @@
   // On phones, keep the persistent dashboard widgets on the first tab only. The page navigation
   // and its controls stay available on every tab so users can still switch pages and edit them.
   let wide = $state(typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
+  const verticalNavEnabled = $derived(
+    !wide && !app.arranging && !adminOpen && dimId === null && parent === null && evt === undefined && cd === undefined &&
+    !editPin && devSheet.id === null && !nvrOpen && !framing && !morning,
+  );
   $effect(() => {
     const q = window.matchMedia('(min-width: 768px)');
     const on = (): void => void (wide = q.matches);
@@ -499,7 +532,8 @@
 {/snippet}
 
 {#if app.ready}
-  <main class="stage" class:full={fsOn} use:swipe={{ enabled: !app.arranging && pages.length > 1, onswipe: swipePage }} use:longpress={pageHold}>
+  <main class="stage" class:full={fsOn} class:mobile-next={pageMotion === 'next'} class:mobile-previous={pageMotion === 'previous'}
+    use:swipe={{ enabled: !app.arranging && pages.length > 1, onswipe: swipePage, onvertical: verticalNavEnabled ? scrollPage : undefined }} use:longpress={pageHold}>
     <!-- One level-1 heading per screen: the page name (visually hidden; the tabs show it). -->
     <h1 class="sr-only">{current.title}</h1>
     {#if fsOn}
@@ -778,6 +812,20 @@
 
   /* Phones through Ingress (< 768 px): blocks one under the other (GridStage), bottom navigation. */
   @media (max-width: 767px) {
+    .stage.mobile-next :global(.blk:not([data-block='nav'], [data-block='tools'])) {
+      animation: section-next 260ms ease-out both;
+    }
+    .stage.mobile-previous :global(.blk:not([data-block='nav'], [data-block='tools'])) {
+      animation: section-previous 260ms ease-out both;
+    }
+    @keyframes section-next {
+      from { opacity: 0.55; transform: translateY(1.2rem); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes section-previous {
+      from { opacity: 0.55; transform: translateY(-1.2rem); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     .tools .tcell {
       display: none;
     }
