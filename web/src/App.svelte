@@ -793,10 +793,6 @@
       justify-content: space-around;
       gap: 0.2rem;
       padding: 0.5rem 0.4rem calc(0.5rem + env(safe-area-inset-bottom));
-      /* Home Assistant owns the device safe area outside the Ingress iframe. Avoid reserving it twice. */
-      :global(html[data-embedded='true']) & {
-        padding-bottom: 0.5rem;
-      }
       border-radius: 0;
       box-shadow: var(--shadow);
     }
@@ -806,6 +802,10 @@
       overflow-x: auto;
       justify-content: flex-start;
       gap: var(--sp-1);
+    }
+    /* Home Assistant owns the device safe area outside its Ingress iframe. */
+    :global(html[data-embedded='true']) .pages {
+      padding-bottom: 0.5rem;
     }
     .tab {
       flex: 1 1 var(--tap-sm);
