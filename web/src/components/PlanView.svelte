@@ -426,4 +426,24 @@
       box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--danger) 50%, transparent);
     }
   }
+  /* On phones the plan follows the image's natural aspect ratio. A fixed viewport height
+     leaves a large blank panel after wide plans and pushes the next widget far down. */
+  @media (max-width: 767px) {
+    .cell:not(.full) {
+      height: auto;
+      grid-template-rows: auto;
+    }
+    .cell:not(.full).titled {
+      grid-template-rows: auto auto;
+    }
+    .cell:not(.full) .box {
+      display: block;
+      container-type: normal;
+    }
+    .cell:not(.full) .stage {
+      width: 100%;
+      height: auto;
+      aspect-ratio: var(--ar);
+    }
+  }
 </style>
