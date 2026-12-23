@@ -69,7 +69,7 @@ test('Family Hub stays usable in the requested screen and HA-menu profiles', asy
     return {
       viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
       document: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight },
-      nav: rect(nav), stage: rect(stage),
+      nav: rect(nav), navPaddingBottom: nav ? parseFloat(getComputedStyle(nav).paddingBottom) : null, embedded: document.documentElement.dataset.embedded, stage: rect(stage),
       tabs: [...document.querySelectorAll('nav.pages button.tabbtn .label')].map((e) => e.textContent?.trim()),
       blocks: [...document.querySelectorAll('[data-block]')].map((e) => ({ id: e.getAttribute('data-block'), rect: rect(e) })),
     };
