@@ -21,8 +21,8 @@ allowlist of services and only for the entities you put on the screen. See [ARCH
 
 ### As a Home Assistant add-on (Supervisor)
 
-Add the add-on repository `https://gitlab.com/chr02ha/family-hub-addon` in Settings → Add-ons → Add-on Store →
-⋮ → Repositories, then install **Family Hub**. The add-on builds this application from its release tag on your device.
+Add the add-on repository [`chr02ha/family-hub-addon`](https://github.com/chr02ha/family-hub-addon) in Settings → Add-ons → Add-on Store →
+⋮ → Repositories, then install **Family Hub**. The add-on builds this application from the matching `vMAJOR.MINOR.PATCH` release tag. See [the release and update process](docs/release-process.md) for maintainers.
 
 ### Standalone Docker
 
@@ -48,6 +48,7 @@ documented in [docs/ui-testing.md](docs/ui-testing.md).
 
 Contributor and operations runbooks are in [docs/contributing.md](docs/contributing.md) and
 [docs/operations.md](docs/operations.md). The component rules are in [docs/ui-components.md](docs/ui-components.md).
+Maintainer release steps are in [docs/release-process.md](docs/release-process.md); future coding sessions should start at [AGENTS.md](AGENTS.md).
 
 ## Privacy
 
