@@ -54,7 +54,7 @@ test('Family Hub stays usable in the requested screen and HA-menu profiles', asy
     return {
       viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
       document: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight },
-      nav: rect(nav), stage: rect(stage),
+      nav: rect(nav), navPaddingBottom: nav ? parseFloat(getComputedStyle(nav).paddingBottom) : null, embedded: document.documentElement.dataset.embedded, stage: rect(stage),
       tabs: [...document.querySelectorAll('nav.pages button.tabbtn .label')].map((e) => e.textContent?.trim()),
       blocks: [...document.querySelectorAll('[data-block]')].map((e) => ({ id: e.getAttribute('data-block'), rect: rect(e) })),
     };
@@ -80,6 +80,8 @@ test('Family Hub stays usable in the requested screen and HA-menu profiles', asy
   expect(appGeometry.nav, 'Primary navigation should be present').not.toBeNull();
   if (phone) {
     expect(appGeometry.nav!.bottom, 'Phone navigation should remain reachable at the bottom of its app viewport').toBeLessThanOrEqual(appGeometry.viewport.height + 2);
+    expect(appGeometry.embedded, 'The mobile app should detect the simulated HA Ingress iframe').toBe(withMenu ? 'true' : 'false');
+    if (withMenu) expect(appGeometry.navPaddingBottom, 'The HA shell owns the bottom safe area outside the iframe').toBeLessThanOrEqual(8);
   }
 
   const tabs = frame.locator('nav.pages button.tabbtn');
