@@ -31,6 +31,7 @@
   "admin.open": "Administrare",
   "admin.close": "Închide",
   "admin.title": "Administrare",
+  "admin.section": "Secțiune de administrare",
   "admin.enterPin": "Introdu PIN-ul de părinte",
   "admin.createPin": "Alege un PIN nou (4–8 cifre)",
   "admin.confirmPin": "Repetă PIN-ul",

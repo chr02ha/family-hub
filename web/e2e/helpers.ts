@@ -56,7 +56,8 @@ export async function openAdmin(page: Page, info: TestInfo): Promise<void> {
   // Not in edit mode: there the settings button gives its place to "arrange".
   await page.locator('.tools').getByRole('button', { name: 'Administrare' }).click();
   if (isKiosk(info)) await typePin(page, ensureKioskPin());
-  await expect(page.getByRole('tablist')).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: /Administrare|Admin/ })).toBeVisible();
+  await expect(page.getByRole('dialog').locator('.tabs:visible, .mobile-tabs select:visible')).toBeVisible();
 }
 
 export async function adminTab(page: Page, name: RegExp): Promise<void> {

@@ -155,6 +155,18 @@
     <!-- Title and tabs stay on top while the tab scrolls (General is long). -->
     <div class="head">
     <h2>{t('admin.title')}</h2>
+    <label class="mobile-tabs">
+      <span class="sr-only">{t('admin.section')}</span>
+      <select aria-label={t('admin.section')} bind:value={tab}>
+        <option value="general">{t('admin.tabGeneral')}</option>
+        {#if moduleOn('family')}<option value="family">{t('admin.tabFamily')}</option>{/if}
+        {#if moduleOn('agenda')}<option value="agenda">{t('admin.tabAgenda')}</option>{/if}
+        <option value="insights">{t('admin.tabInsights')}</option>
+        <option value="devices">{t('admin.tabDevices')}</option>
+        <option value="home">{t('admin.tabHome')}</option>
+        {#if moduleOn('advent')}<option value="advent">{t('admin.tabAdvent')}</option>{/if}
+      </select>
+    </label>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" aria-selected={tab === 'general'} class:on={tab === 'general'} onclick={() => (tab = 'general')}>{t('admin.tabGeneral')}</button>
       <!-- A module turned off (Admin → General → Module) has no tab. -->
@@ -422,6 +434,20 @@
     font-size: var(--fs-xl); /* one sheet-title size everywhere */
     line-height: 1.1;
   }
+  .mobile-tabs {
+    display: none;
+  }
+  .mobile-tabs select {
+    width: 100%;
+    min-height: var(--tap);
+    padding: 0 1rem;
+    border: 0.12rem solid var(--rule);
+    border-radius: var(--r-sm);
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+  }
   .tabs {
     display: flex;
     gap: 0.6rem;
@@ -586,5 +612,14 @@
   .err {
     color: var(--danger);
     font-weight: 600;
+  }
+  @media (max-width: 767px) {
+    .tabs {
+      display: none;
+    }
+    .mobile-tabs {
+      display: block;
+      margin-bottom: 0.8rem;
+    }
   }
 </style>
