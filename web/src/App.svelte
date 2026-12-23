@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 10697)
-Total output lines: 1012
-
 <script lang="ts">
   import AdminSheet from './components/AdminSheet.svelte';
   import AlertsBar from './components/AlertsBar.svelte';
@@ -397,14 +394,51 @@ Total output lines: 1012
         {#each pages as w (w.id)}
           {@const on = w.id === current.id}
           <span class="tab" class:on data-sort-id={w.id}>
-   …697 tokens truncated…          aria-label={app.editing ? t('edit.done') : t('edit.start')}>
+            {#if app.editing && pages.length > 1}
+              <button type="button" class="grip" data-sort-handle aria-label={t('edit.drag', { name: w.title })}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiDragVertical} fill="currentColor" /></svg>
+              </button>
+            {/if}
+            <button type="button" class="tabbtn" aria-current={on ? 'page' : undefined} onclick={() => tabClick(w)}
+              use:longpress={app.editing || !wide ? null : () => ((chosen = w.id), setFull(true))}
+              aria-label={app.editing && on ? t('pages.renameTab', { name: w.title }) : w.title}>
+              <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d={pageIconPath(w.id)} fill="currentColor" /></svg>
+              <span class="label">{w.title}</span>
+              {#if app.editing && on}<svg class="ren" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} fill="currentColor" /></svg>{/if}
+            </button>
+          </span>
+        {/each}
+        {#if app.editing}
+          <button type="button" class="addpage" onclick={() => (pageEdit = null)} aria-label={t('pages.new')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPlus} fill="currentColor" /></svg>
+            <span class="label">{t('pages.add')}</span>
+          </button>
+        {/if}
+        <!-- Phones: the page tabs swipe sideways together with these actions. -->
+        {#if nvrReady() && !app.editing}
+          <button type="button" class="nav-admin first nav-nvr" onclick={() => ((nvrCall = { camera: null, seq: nvrCall.seq + 1, button: false }), (nvrOpen = true))} aria-label={t('nvr.open')}>
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiCctv} fill="currentColor" /></svg>
+          </button>
+        {/if}
+        {#if app.editing}
+          <button type="button" class="nav-admin first" class:arranging={app.arranging} aria-pressed={app.arranging} onclick={toggleArrange}
+            aria-label={t('layout.arrange')}>
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiViewDashboardEditOutline} fill="currentColor" /></svg>
+          </button>
+        {:else}
+          <button type="button" class="nav-admin first" onclick={() => (adminOpen = true)}>
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiCogOutline} fill="currentColor" /></svg> {t('nav.admin')}
+          </button>
+        {/if}
+        <button type="button" class="nav-admin nav-edit" class:editing={app.editing} aria-pressed={app.editing} onclick={toggleEdit}
+          aria-label={app.editing ? t('edit.done') : t('edit.start')}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
             <path d="M13.5 6.5l4 4" />
           </svg>
         </button>
         {#if app.editing && app.arranging}
-          <button type="button" class="nav-admin" style:--k={0} onclick={() => (adding = true)} aria-label={t('widgets.title')}>
+          <button type="button" class="nav-admin" onclick={() => (adding = true)} aria-label={t('widgets.title')}>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiViewGridPlusOutline} fill="currentColor" /></svg>
           </button>
         {/if}
