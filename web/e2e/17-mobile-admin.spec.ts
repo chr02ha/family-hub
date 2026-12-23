@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { closeSheet } from './helpers';
+import { closeSheet, isKiosk } from './helpers';
 
 test('admin sections use a dropdown on mobile and tabs on desktop', async ({ page }, info) => {
   test.skip(isKiosk(info), 'mobile Admin is opened from the Ingress navigation bar');
