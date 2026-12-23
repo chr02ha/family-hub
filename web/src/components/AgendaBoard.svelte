@@ -258,7 +258,7 @@
             <h3 class:today={d.key === a.day}>{relativeDay(d.key, a.day)}</h3>
             {#each d.events as e (e.uid ?? e.summary + e.start)}
               <button type="button" class="ev" class:clash={clashes.has(e)} onclick={() => onevent(e)}
-                aria-label={clashes.has(e) ? `${when(e)} ${e.summary}. ${t('agenda.clash')}` : undefined}>
+                aria-label={clashes.has(e) ? `${when(e)} ${t('agenda.clashShort')} ${e.summary}. ${t('agenda.clash')}` : undefined}>
                 <span class="etime">{when(e)}{#if clashes.has(e)}<span class="clashmark" aria-hidden="true">⚠ {t('agenda.clashShort')}</span>{/if}</span>
                 <span class="esum">{e.summary}</span>
               </button>
