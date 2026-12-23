@@ -182,21 +182,25 @@
     chosen = next.id;
     swallowUntil = Date.now() + 400; // the mouse release must not also press what is under it
   }
-  async function scrollPage(dir: -1 | 1): Promise<void> {
+  function scrollPage(dir: -1 | 1): boolean {
     const now = Date.now();
-    if (wide || app.arranging || now - verticalSwitchAt < 450) return;
-    if (adminOpen || dimId !== null || parent !== null || evt !== undefined || cd !== undefined || editPin || devSheet.id !== null || nvrOpen || framing || morning) return;
+    if (wide || app.arranging || now - verticalSwitchAt < 450) return false;
+    if (adminOpen || dimId !== null || parent !== null || evt !== undefined || cd !== undefined || editPin || devSheet.id !== null || nvrOpen || framing || morning) return false;
     const index = pages.findIndex((w) => w.id === current.id);
     const next = pages[index + dir];
-    if (!next) return;
+    if (!next) return false;
     verticalSwitchAt = now;
     chosen = next.id;
+    const seq = ++motionSeq;
+    void finishVerticalTransition(dir, seq);
+    return true;
+  }
+  async function finishVerticalTransition(dir: -1 | 1, seq: number): Promise<void> {
     await tick();
     const root = document.scrollingElement ?? document.documentElement;
     const max = Math.max(root.scrollHeight, document.body.scrollHeight) - window.innerHeight;
     window.scrollTo(0, dir > 0 ? 0 : Math.max(0, max));
     pageMotion = dir > 0 ? 'next' : 'previous';
-    const seq = ++motionSeq;
     clearTimeout(motionTimer);
     motionTimer = setTimeout(() => {
       if (seq === motionSeq) pageMotion = '';
