@@ -24,7 +24,7 @@ and recreate the container. Do not leave ingress trust enabled on a network-faci
 Install and update the add-on through the repository listed in the README. The Supervisor provides the HA connection
 and token. Keep `TRUST_INGRESS` enabled only in the Supervisor-fronted add-on environment, where the backend can verify
 the peer address. Add-on packaging, release tags, and Supervisor options are maintained in the linked add-on
-repository, not in this application repository.
+repository, not in this application repository. The tag-to-manifest sync and update detection sequence is documented in [release-process.md](release-process.md).
 
 ## Photos and MQTT
 
