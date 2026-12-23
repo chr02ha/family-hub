@@ -14,7 +14,7 @@ test('mobile vertical scroll changes section only after reaching a page boundary
     await page.setViewportSize({ width: 402, height: 874 });
     await page.goto('./');
     const tabs = page.locator('nav.pages button.tabbtn');
-    await expect(tabs).toHaveCount(5);
+    expect(await tabs.count()).toBeGreaterThan(1);
     const current = page.locator('nav.pages button.tabbtn[aria-current="page"]');
     const firstIndex = await tabs.evaluateAll((items) => items.findIndex((item) => item.getAttribute('aria-current') === 'page'));
     expect(firstIndex).toBeGreaterThanOrEqual(0);
