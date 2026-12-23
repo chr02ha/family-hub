@@ -7,7 +7,7 @@ export interface SwipeOptions {
   /** -1 = previous page (finger moved right), 1 = next page (finger moved left). */
   onswipe: (dir: -1 | 1) => void;
   /** -1 = previous section at the top, 1 = next section at the bottom. */
-  onvertical?: (dir: -1 | 1) => void;
+  onvertical?: (dir: -1 | 1) => boolean | void;
 }
 
 const OWN_GESTURE = 'input, textarea, select, [role="slider"], [role="dialog"], [data-sort-handle], [data-noswipe], .gh, nav.pages';
@@ -68,10 +68,9 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
     const dx = x - s.x;
     const dy = y - s.y;
     const min = parseFloat(getComputedStyle(document.documentElement).fontSize) * 5;
-    if (Date.now() - s.t > 700) return;
     // A text selection made with the mouse is not a swipe.
     if (String(window.getSelection() ?? '').trim()) return;
-    if (Math.abs(dx) >= min && Math.abs(dx) >= Math.abs(dy) * 1.8) {
+    if (Date.now() - s.t <= 700 && Math.abs(dx) >= min && Math.abs(dx) >= Math.abs(dy) * 1.8) {
       opts.onswipe(dx < 0 ? 1 : -1);
       return;
     }
@@ -108,9 +107,11 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
     const edges = pageEdges();
     const dir: -1 | 1 = e.deltaY > 0 ? 1 : -1;
     if ((dir === 1 && edges.bottom) || (dir === -1 && edges.top)) {
-      e.preventDefault();
-      wheelLockedUntil = Date.now() + 450;
-      opts.onvertical(dir);
+      const handled = opts.onvertical(dir);
+      if (handled !== false) {
+        e.preventDefault();
+        wheelLockedUntil = Date.now() + 450;
+      }
     }
   };
   const cancel = (): void => void (start = null);
