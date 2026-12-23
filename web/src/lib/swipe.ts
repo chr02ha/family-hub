@@ -47,6 +47,7 @@ function pageEdges(): ScrollEdges {
 export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
   let opts = initial;
   let start: Start | null = null;
+  let wheelLockedUntil = 0;
 
   const begin = (target: EventTarget | null, x: number, y: number): void => {
     start = null;
@@ -98,12 +99,17 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
   };
   const wheel = (e: WheelEvent): void => {
     if (!opts.enabled || !opts.onvertical || !e.deltaY) return;
+    if (Date.now() < wheelLockedUntil) {
+      e.preventDefault();
+      return;
+    }
     const el = e.target instanceof Element ? e.target : null;
     if (!el || el.closest(OWN_GESTURE) || scrollsSideways(el, node) || hasNestedVerticalScroller(el, node)) return;
     const edges = pageEdges();
     const dir: -1 | 1 = e.deltaY > 0 ? 1 : -1;
     if ((dir === 1 && edges.bottom) || (dir === -1 && edges.top)) {
       e.preventDefault();
+      wheelLockedUntil = Date.now() + 450;
       opts.onvertical(dir);
     }
   };
