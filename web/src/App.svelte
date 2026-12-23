@@ -281,6 +281,10 @@
   // On phones, keep the persistent dashboard widgets on the first tab only. The page navigation
   // and its controls stay available on every tab so users can still switch pages and edit them.
   let wide = $state(typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
+  const verticalNavEnabled = $derived(
+    !wide && !app.arranging && !adminOpen && dimId === null && parent === null && evt === undefined && cd === undefined &&
+    !editPin && devSheet.id === null && !nvrOpen && !framing && !morning,
+  );
   $effect(() => {
     const q = window.matchMedia('(min-width: 768px)');
     const on = (): void => void (wide = q.matches);
@@ -525,7 +529,7 @@
 
 {#if app.ready}
   <main class="stage" class:full={fsOn} class:mobile-next={pageMotion === 'next'} class:mobile-previous={pageMotion === 'previous'}
-    use:swipe={{ enabled: !app.arranging && pages.length > 1, onswipe: swipePage, onvertical: scrollPage }} use:longpress={pageHold}>
+    use:swipe={{ enabled: !app.arranging && pages.length > 1, onswipe: swipePage, onvertical: verticalNavEnabled ? scrollPage : undefined }} use:longpress={pageHold}>
     <!-- One level-1 heading per screen: the page name (visually hidden; the tabs show it). -->
     <h1 class="sr-only">{current.title}</h1>
     {#if fsOn}
