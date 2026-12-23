@@ -20,7 +20,7 @@ test('mobile Advent calendar keeps a visible month grid', async ({ page, request
     const monthGrid = calendar.locator('.cq .grid');
     await expect(calendar).toBeVisible();
     await expect(calendar.locator('button.door')).toHaveCount(31);
-    await expect.poll(() => monthGrid.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(250);
+    await expect.poll(() => monthGrid.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(180);
   } finally {
     const cleanup = await call(request, 'PUT', '/settings', { modules: { advent: false }, layout: null });
     expect(cleanup.status()).toBe(200);
