@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { closeSheet, openAdmin } from './helpers';
+import { closeSheet } from './helpers';
 
 test('admin sections use a dropdown on mobile and tabs on desktop', async ({ page }, info) => {
+  test.skip(isKiosk(info), 'mobile Admin is opened from the Ingress navigation bar');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
-  await openAdmin(page, info);
+  await page.locator('nav.pages button.nav-admin.first').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
 
   const dialog = page.getByRole('dialog');
   const section = dialog.getByLabel('Secțiune de administrare');
