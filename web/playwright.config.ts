@@ -60,7 +60,9 @@ if (!process.env.FH_E2E_PHOTOS) {
   writeFileSync(join(photos, 'c.png'), png(1600, 1000, 200));
 }
 
-export const PORTS = { fakeHa: 8223, ingress: 8199, kiosk: 8200 } as const;
+const portBase = Number(process.env.FH_E2E_PORT_BASE ?? 8199);
+if (!Number.isInteger(portBase) || portBase < 1024 || portBase > 65509) throw new Error('FH_E2E_PORT_BASE must be an integer from 1024 to 65509');
+export const PORTS = { fakeHa: portBase + 24, ingress: portBase, kiosk: portBase + 1 } as const;
 
 const app = resolve(import.meta.dirname, '..');
 const node = `"${process.execPath}" --experimental-strip-types --disable-warning=ExperimentalWarning`;

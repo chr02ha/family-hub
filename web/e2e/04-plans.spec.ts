@@ -316,7 +316,6 @@ test('pages: rename a page, create one with widgets (straight into arranging), r
   await page.goto('./');
   const bootSettings = async () => ((await (await request.get('./api/bootstrap')).json()) as any).settings;
   const activeLabel = page.locator('nav.pages .tab.on .label');
-  const original = (await activeLabel.textContent())!.trim();
   const pencil = page.locator('.tools button.pen');
   await expect(page.getByRole('button', { name: 'Pagină nouă' })).toHaveCount(0); // only in edit mode
   await pencil.click();
@@ -324,7 +323,11 @@ test('pages: rename a page, create one with widgets (straight into arranging), r
   await shot(page, info, '24-tabs-edit');
 
   // The current tab opens its editor: new name + icon.
-  await page.getByRole('button', { name: `Redenumește pagina: ${original}` }).click();
+  // Whichever page is current once loaded (the first one can change while the data arrives).
+  const activeTab = page.locator('nav.pages .tab.on .tabbtn');
+  await expect(activeTab).toHaveAttribute('aria-label', /^Redenumește pagina: /);
+  await activeTab.click();
+  const original = (await activeLabel.textContent())!.trim();
   const dlg = page.getByRole('dialog', { name: 'Editează pagina' });
   await dlg.getByLabel('Nume').fill('Copiii noștri');
   await dlg.getByRole('button', { name: 'Inimă' }).click();

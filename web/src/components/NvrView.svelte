@@ -211,6 +211,9 @@
     grid-template-rows: minmax(0, 1fr) auto;
     background: var(--hero);
     color: var(--on-hero);
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
   }
   .wait {
     display: grid;
@@ -348,5 +351,13 @@
   .fh-seg button.on {
     background: var(--on-hero);
     color: var(--hero);
+  }
+  @media (max-width: 767px) {
+    /* base.css gives ordinary mobile dialogs margins; NVR is an immersive full screen view. */
+    .nvr {
+      width: 100vw !important;
+      max-width: none !important;
+      max-height: none !important;
+    }
   }
 </style>

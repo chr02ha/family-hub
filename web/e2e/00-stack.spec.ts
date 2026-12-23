@@ -1,6 +1,7 @@
 // Stack smoke test: needs no browser (APIRequestContext only), so it also runs where Chromium
 // cannot be downloaded. Proves the webServer wiring, the two actors and the fake HA control API.
 import { expect, test } from '@playwright/test';
+import { PORTS } from '../playwright.config';
 import { fakeHa } from './fake';
 
 test('stack: actor matches the project, HA connected, fresh DB', async ({ request }, info) => {
@@ -14,7 +15,7 @@ test('stack: actor matches the project, HA connected, fresh DB', async ({ reques
 });
 
 test('stack: fake HA control API refuses a wrong token', async ({ request }) => {
-  const r = await request.get('http://127.0.0.1:8223/__fake/calls', { headers: { 'x-fake-ha-token': 'wrong' } });
+  const r = await request.get(`http://127.0.0.1:${PORTS.fakeHa}/__fake/calls`, { headers: { 'x-fake-ha-token': 'wrong' } });
   expect(r.status()).toBe(401);
 });
 

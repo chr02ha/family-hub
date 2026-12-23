@@ -41,6 +41,9 @@ test('quality: every page passes axe (WCAG 2.2 AA), 44 px targets and the 16 px 
 test('quality: screenshot baselines of the four pages (kiosk)', async ({ page }, info) => {
   test.skip(!isKiosk(info), 'one actor is enough for the look');
   // The baselines are made by the whole suite (`npm run e2e -- --update-snapshots`): the pages hold what earlier specs left.
+  // The agenda hides events that have ended, so the browser clock is held at midday: the look must not depend on the run hour.
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest' }).format(new Date());
+  await page.clock.setFixedTime(new Date(`${day}T12:15:00+02:00`));
   await page.goto('./');
   await expect(page.locator('nav.pages')).toBeVisible();
   for (const name of await shownPages(page)) {
