@@ -21,6 +21,11 @@ do not adopt alpha, beta, or release-candidate versions in production workflows.
   after the relevant checks pass; investigate security advisories promptly and prioritize critical or high severity fixes.
 - CI runs `npm audit` for both dependency trees. Fix reported vulnerabilities or document a time-limited, reviewed
   exception with the affected package and mitigation.
+- Use the newest stable release supported by the complete toolchain. TypeScript stays on the latest TypeScript 6 release
+  for now: the current Svelte checker calls TypeScript 7 integration experimental and does not check `.svelte` files
+  without an extra content-mapper package. Revisit this when the Svelte integration is stable.
+- Svelte currently reports deprecations for existing `class:` directives and `use:` actions. They remain supported in
+  the selected stable Svelte release; migrate them before a Svelte major removes them, and do not suppress new warnings.
 - Pin third-party GitHub Actions to a full commit SHA and include the upstream release version in a comment. Dependabot
   keeps these immutable pins current.
 - Pin the official Node.js container by manifest digest on a supported Debian slim release. Dependabot checks for new
