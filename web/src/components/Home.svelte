@@ -49,7 +49,7 @@
   /* Phones (< 768 px, Ingress): blocks follow each other (GridStage); a plan needs a height of its own. */
   @media (max-width: 767px) {
     .planbox {
-      height: 70vh;
+      height: auto;
     }
   }
 </style>
