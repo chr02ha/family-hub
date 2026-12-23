@@ -14,12 +14,12 @@ test('mobile Home stacks two floor plans and device widgets without viewport-hei
   try {
     for (const [card, name] of [[0, 'Mobile parter'], [1, 'Mobile etaj']] as const) {
       const response = await call(request, 'POST', '/admin/plans/import', { dashboard: hub!.url_path, card, name });
-      expect(response.status(), await response.text()).toBe(201);
+      expect(response.status()).toBe(201);
       planIds.push(((await response.json()) as { id: number }).id);
     }
 
     const groupResponse = await call(request, 'POST', '/admin/groups', { name: 'Widget mobil', style: 'tiles' });
-    expect(groupResponse.status(), await groupResponse.text()).toBe(201);
+    expect(groupResponse.status()).toBe(201);
     groupId = ((await groupResponse.json()) as { id: number }).id;
     const binding = await call(request, 'POST', '/admin/bindings', { entity_id: 'light.living', group: groupId });
     expect([201, 409]).toContain(binding.status());
@@ -44,13 +44,14 @@ test('mobile Home stacks two floor plans and device widgets without viewport-hei
       },
     };
     const settings = await call(request, 'PUT', '/settings', { modules: { family: true, agenda: true, notes: true, home: true, nvr: true }, layout });
-    expect(settings.status(), await settings.text()).toBe(200);
+    expect(settings.status()).toBe(200);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('./');
     await page.locator('nav.pages button.tabbtn').filter({ hasText: 'Casă' }).click();
 
     const plans = planIds.map((id) => page.locator(`[data-block="plan:${id}"]`));
+    for (const plan of plans) await expect.poll(() => plan.locator('.stage img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     const boxes = await Promise.all(plans.map((plan) => plan.locator('.planbox').boundingBox()));
     const images = await Promise.all(plans.map((plan) => plan.locator('.stage img').boundingBox()));
     for (let i = 0; i < plans.length; i++) {
