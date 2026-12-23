@@ -41,3 +41,16 @@ The suite starts the fake HA and two local Family Hub backends from `web/playwri
 Playwright writes one PNG screenshot and a JSON geometry/error summary per project under `web/test-results/ui-audit/`. A trace is saved for a failing test. The tests check that the app and primary navigation render, there is no horizontal document overflow, the phone navigation stays within its app viewport, switching to the last tab works, and there are no uncaught browser errors or failed requests.
 
 Open the PNGs at their captured size when reviewing. The fixture data is intentionally sparse, so empty dashboard space is expected. Treat these checks as responsive smoke coverage; visual judgment and testing in the actual HA frontend, Safari, and on the target hardware remain separate follow-up checks.
+
+## Regression test index
+
+The main E2E suite is ordered so shared fixtures and setup run before feature-specific specs. Start with the narrow spec that owns the behavior, then run the full suite and the four-profile audit for UI changes.
+
+| Behavior | Spec |
+| --- | --- |
+| App shell, page navigation, global mobile widgets | `web/e2e/18-mobile-global-widgets.spec.ts` |
+| Home plan image sizing and spacing before device widgets | `web/e2e/19-mobile-plan-spacing.spec.ts` |
+| Shared app quality rules and visual snapshots | `web/e2e/10-quality.spec.ts` |
+| Responsive smoke profiles (viewport, overflow, navigation, browser errors) | `web/e2e/ui-audit.spec.ts` with `playwright.ui-audit.config.ts` |
+
+On mobile, shared items such as the clock, weather and thought of the day belong on the first page only; navigation and editing tools remain available across pages. The plan spacing regression keeps the plan at its image ratio and checks that following device widgets do not inherit an oversized blank area.
