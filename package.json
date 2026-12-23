@@ -4,9 +4,10 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "packageManager": "npm@12.2.3",
   "description": "Family Hub - a family dashboard for a wall touchscreen, backed by Home Assistant",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=26.0.0 <27"
   },
   "scripts": {
     "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/main.ts",
