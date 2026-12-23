@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 8448)
+Total output lines: 315
+
 # Family Hub architecture
 
 Reference for contributors: how the pieces fit, the security invariants every change must keep, the HTTP API and the
@@ -7,7 +10,7 @@ database. User documentation is in the add-on repository (`DOCS.md`).
 
 ```
 Dockerfile, docker-compose.yml   one image for the Home Assistant add-on and for standalone Docker
-server/                          backend: Node >= 22.18 built-ins only (+ `sharp`, imported only by server/photos.ts)
+server/                          backend: Node.js 26 LTS built-ins only (+ `sharp`, imported only by server/photos.ts)
   main.ts                        wiring + graceful shutdown
   config.ts                      environment + /data/options.json -> Config (never logs the token)
   http.ts, http-util.ts          router, SSE hub, static files, security headers, CSRF + Host guard
@@ -138,49 +141,7 @@ SQLite in `/data/family-hub.db` (WAL), migrations in `server/db.ts`.
 | GET `/api/health` | public | liveness (used by Docker HEALTHCHECK and the watchdog) |
 | GET `/api/bootstrap` | public | settings, HA status, actor, admin flag, pinSet |
 | GET `/api/events` | public | SSE: `hello`, `ha`, `settings`, `weather`, `entity`, `bindings` |
-| GET `/api/weather` | public | current + forecast from the chosen weather entity |
-| GET `/api/weather/week` | public | weather sheet: `{hourly: [...] (the card's, when hourly), daily: [...] (up to 7, own 30 min cache)}` |
-| GET `/api/dashboard?page=main` | public | bindings + `EntityView` map |
-| POST `/api/control` | public (kiosk) | allowlisted service call on a bound entity |
-| POST `/api/admin/pin` | first: ingress only; later: admin | set/change PIN |
-| POST `/api/admin/login` / `logout` | public / session | PIN session (429 `locked` or `busy`) |
-| GET `/api/admin/ha-entities?domain=` | admin | entity list for one domain (weather picker) |
-| GET `/api/admin/catalog` | admin | offered entities `{entity_id, name, kind, area_id}` + areas; sensors also `device_class`, `unit` (tile picker filter) |
-| POST `/api/admin/bindings` | admin | `{entity_id, group?, display?: 'chart'}` (only these keys) into a device widget (default: the first, created if none); max 150 items, 24 charts (409 `too_many_charts`); 404 `group_not_found`, 400 `chart_sensors_only` / `invalid_display`; the same entity may be in several widgets (409 inside one) |
-| PATCH/DELETE `/api/admin/bindings/:id` | admin | `{label?, icon?, show_name?: boolean, display?: 'chart'|null (sensors), period?: 15m…30d|null (sensors), presets?: 1-3 numbers 5-35 step 0.5|null (climate), size?: 's'|'w'|'l'|null (tile size; 400 `invalid_size`)}` / remove |
-| PUT `/api/admin/bindings-order` | admin | reorder one widget (must list every id of that widget) |
-| GET/POST `/api/admin/groups`; PATCH/DELETE `/api/admin/groups/:id` | admin | device widgets `{id, name|null (1-40), style tiles|icons}`, max 12 (409 `too_many`); delete removes its items. `GET /api/dashboard` returns `groups` and bindings with `group_id`, `display` |
-| PUT `/api/settings` | admin | accent (`amber|orange|coral|pink|violet|blue|teal|green`, `ACCENTS`), hour_cycle `h12|h23`, block_titles (`[{id, name: 1-40 chars|null, show: bool}]`, page blocks incl. `home.energy|car` + `plan:<id>`), quote_enabled, todo_shopping / todo_notes / todo_quotes (`todo.*` or null = automatic), layout (grid, see "Layout" below; `{global, pages, off?, add?}`; null = default), pages_order (page ids, custom ones too), page_info (`[{id, name, icon}]`: built-in page renamed / re-iconed, custom pages `p<n>` with a name; 1-24 chars, no control chars, icon key `[a-z0-9-]`, max 8 custom; deleting a page prunes its layout + tab order on the server), plans_layout (unused since the grid), language, hour_cycle, palette, weather_entity, time_zone, mqtt_enabled, frame_enabled, frame_idle_minutes (1-120), frame_interval_s (10-600), night_dim, night_start/night_end (HH:MM), agenda_view `members|week`, auto_night, good_morning, home_return_minutes (0-60), clock_zone2 (IANA zone|null), frame_albums (folder names, max 50|null), frame_on_this_day, radio_presets (`[{name 1-40, url http(s) ≤300, no credentials}]`, max 12, 400 `invalid_radio_presets`); nvr_cameras (`camera.*` ids, max 16, unique, each offered: 400 `invalid_nvr_cameras`); nvr_layout (`'all'`|1|2|4|6|8, first view of the NVR); photo_widget (`{border none|thin|white|black|wood, interval_s 10-600, fit cover|contain}`, partial allowed, 400 `invalid_photo_widget`); home (2026-12-17, `server/home-config.ts`, 400 `invalid_<key>`): energy `{solar, load, grid, battery_soc, battery_power, forecast_today, forecast_tomorrow: sensor.*|null}`, car `{range, level, locked, mileage}`, buttons (≤20 `{entity_id event.*, event_type, action frame|next_page|chore|nvr, chore_id, member_id, camera_id (nvr only: one of nvr_cameras or null = grid)}`; 400 `invalid_buttons`, removing a used NVR camera 400 `camera_in_button`), auto_ticks (≤10 `{entity_id, min, chore_id, member_id}`), triggers (≤20 virtual buttons, `{when: {entity_id, op is|not|above|below, value}, and: cond|null, from/to HH:MM|null, action, chore_id, member_id, camera_id}`; 400 `invalid_triggers`), modules (`{family, agenda, notes, home, nvr}` booleans, partial allowed; 400 `invalid_modules` / `no_page_module`), notify_approvals (≤4 `mobile_app_*`), announce_tts (`tts.*`|null). `GET /api/admin/catalog?all=1` includes entities silent > 7 days (otherwise `hidden_stale` counts them); `PATCH /api/admin/bindings/:id` also `links` (cameras) |
-| GET `/api/family/history?member_id=` | public | points history: balance, week total, last 50 ledger rows `{kind, amount, ref chore|reward|streak|other, title, icon, at}`, rewards; 400 `invalid_member`, 404 `member_not_found` |
-| GET `/api/family` | public | today's board: members (points, streak, left, goal), chores with slots, pending count |
-| POST `/api/family/chores/:id/complete` / `undo` | public (kiosk) | `{member_id}`; member must be responsible today; undo = same day; 30 taps / 10 s |
-| GET `/api/admin/backup` | admin | JSON attachment `family-hub-backup-YYYY-MM-DD.json` `{format, version: 1, schema, created_at, settings, tables, images}`; never `secret:*` / `internal:*` |
-| POST `/api/admin/restore` | admin | body = a backup (cap 96 MB): replaces settings + every `BACKUP_TABLES` table + plan images in one transaction (ledger triggers lifted inside it only), keeps the PIN; first writes `DATA_DIR/backups/before-restore-*.json` (0600, last 3). 400 `not_a_backup` / `unsupported_version` / `invalid_settings` / `unknown_table` / `unknown_column` / `invalid_image_name` / `missing_image` / `invalid_backup` (a constraint refused a row), 409 `backup_too_new` / `busy`, 415 `unsupported_image`. Then SSE `reload` |
-| GET `/api/admin/family` | admin | members, chores, rewards (editors) |
-| POST/PATCH/DELETE `/api/admin/{members,chores,rewards}[/:id]` | admin | CRUD (validated, unknown keys refused) |
-| PUT `/api/admin/{members,chores,rewards}-order` | admin | reorder |
-| GET `/api/admin/approvals`; POST `/api/admin/approvals/:id/{approve,reject}` | admin | parent approval |
-| POST `/api/admin/rewards/:id/redeem` | admin | spend points (409 `insufficient_points`) |
-| GET `/api/admin/ledger?member_id=` | admin | audit trail (last 200) |
-
-| GET `/api/agenda` | public | next up, upcoming events (14 days, linked calendars only, summary + times only), countdowns, pinned notes |
-| GET `/api/quote?skip=0-99` | public | `{text, list}`: today's thought (open items of the quotes list, family time zone) or `{text: null, list: null}` when off / missing |
-| GET `/api/notes`; POST `/api/notes/:id/toggle` | public (kiosk) | `{notes: [{id: HA uid, kind, text, pinned, done}], lists: {shopping, notes}}` (entity or null = missing); tick a shopping item (HA status) |
-| GET/POST/PATCH/DELETE `/api/admin/notes[/:uid]` | admin | post-its also `due: YYYY-MM-DD|null` (HA `due_date`, 409 `todo_not_supported` without the feature, 400 `invalid_due`; shopping refused); HA To-do items (kind change = move to the other list); POST `/api/admin/notes/clear-done` (`todo.remove_completed_items`); PUT `/api/admin/notes-order` (every shown uid; each list reordered in HA, shopping first); PUT `/api/admin/notes/:uid/look` `{color: 1-6|null, fold: bool|null, w: 2-24|null, h: 2-24|null, x?, y?}` (sizes both null = default; x 0-99 / y 0-999 together or both missing = keep the place, 400 `invalid_place`); PUT `/api/admin/notes-places` `{places: [{id, x, y}]}` (1-200, each uid once, post-its only: 400 `invalid_places` / `invalid_place` / `not_a_note`, 404) (post-its only, 400 `not_a_note`; local, never sent to HA; post-its carry `look`). 503 `todo_unavailable`, 409 `todo_not_supported` (list lacks the feature), 502 `ha_error` |
-| GET/POST/PATCH/DELETE `/api/admin/countdowns[/:id]` | admin | CRUD |
-| GET/PUT `/api/admin/calendars` | admin | available HA calendars + links `{entity_id, member_id|null}` (max 20) |
-| POST/PATCH `/api/admin/events`; POST `/api/admin/events/delete` | admin | Local Calendar writes. POST `{member_id: id|null, summary, all_day, start, end, countdown?: days|hours|minutes|seconds|null}` (countdown = tag on the same event, also on PATCH): the server picks the member's own linked calendar, else the shared one (tag), else 409 `no_calendar`. PATCH also `{calendar, uid, recurrence_id?}` (current calendar must be linked, 403 `calendar_not_linked`); a new member in another calendar = create there + delete here (409 `cannot_move_recurring` for one occurrence of a series). HA failure 502 `ha_error` |
-
-| GET `/api/frame/next` | public | `{slide: {id, layout: full|pair|backdrop} | null, count}`; renders the next one ahead (20 / min) |
-| GET `/api/frame/image/:id` | public | rendered 1920x1200 JPEG by random 24-hex id (no metadata) |
-| GET `/api/camera/:entity/snapshot` | public (kiosk) | JPEG/PNG of a bound or NVR camera; `?w=320|640|1280` = HA-scaled (400 `invalid_width`) (1 s cache per width, 900 HA fetches / min, cached answers free; 400 `invalid_entity`, 403 `not_bound`, 415, 502); `no-store` |
-| GET `/api/camera/:entity/stream` | public (kiosk) | live MJPEG of a bound or NVR camera with the stream feature (max 10, 429 `too_many_streams`; 502 `not_a_stream`; 10 min cap) |
-| GET `/api/nvr` | public (kiosk) | NVR view: `{cameras: [{entity_id, name, stream, available}]}` in the `nvr_cameras` order |
-| GET `/api/media/:entity/art` | public (kiosk) | cover art of a bound media player (404 `no_art`) |
-| POST `/api/media/radio` | public (kiosk) | `{entity_id, preset: index}` → `media_player.play_media` with the preset URL (400 `invalid_body` / `invalid_preset`, 403 `not_bound`, 429) |
-| GET `/api/stats` | public | tiles `{id, entity_id, name, value, unit, points[24]}` (hourly mean/change, last full 24 h) |
-| POST `/api/valve` | public (kiosk) | `{entity_id, minutes 0-60}` (0 = close) on a bound valve; 403 `not_bound`, 429 |
-| POST `/api/media/join` / `/api/media/announce` / `/api/vacuum/rooms` | public (kiosk) | `{entity_id, members}` (bound, group feature; [] = unjoin) / `{entity_ids 1-6, message 1-150}` (409 `no_tts`) / `{entity_id, rooms}` (Dreame, ids on its map) |
+| GET `…2448 tokens truncated…(bound, group feature; [] = unjoin) / `{entity_ids 1-6, message 1-150}` (409 `no_tts`) / `{entity_id, rooms}` (Dreame, ids on its map) |
 | GET `/api/admin/home/unavailable|sources`, `/api/admin/home/companions/<camera>` | admin | silent entities on the wall (oldest first); event buttons + types, TTS engines, phones; a camera's privacy switches / night selects / trigger sensors |
 | GET `/api/history?entity_id=&period=` | public (kiosk) | long press: one entity the wall shows (`visible` set: widgets, plans, rooms, energy / car; never cameras: 403 `not_visible`) → `{type: 'series', unit, period, step_s, kind, points}` for a number (statistics; raw history when HA has none and the period is ≤ 24 h) or `{type: 'states', period, changes: [{at ms, state ≤60, text: HA word|null}]}` (≤ 100, no repeats; 15m / 30m / 30d refused for words: 400 `invalid_period`); 400 `invalid_entity`, 429 (shared with the charts), 503 |
 | GET `/api/advent` | public (kiosk) | module `advent` only (403 `module_off`): `{year, month, from, to, today, up_to, in_season, calendars: ids ([0] = shared), doors: [{day, reached, text|null, icon|null}], opened: {cal: days}}`; text / icon of a door not reached only for admins |
@@ -247,7 +208,7 @@ Calendar events are **not** stored: read from HA on demand (in-memory cache), de
 
 ## Developing
 
-Requirements: Node >= 22.18. Everything below runs against the fake Home Assistant in `dev/`, no real HA needed.
+Requirements: Node.js 26 LTS and npm 12.2.3. Everything below runs against the fake Home Assistant in `dev/`, no real HA needed.
 
 ```bash
 npm ci && (cd web && npm ci)
