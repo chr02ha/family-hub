@@ -43,7 +43,8 @@ test('mobile vertical scroll changes section only after reaching a page boundary
     await expect(page.locator('main.stage')).not.toHaveClass(/mobile-next/);
 
     // Wait out the one-gesture cooldown, then scroll up at the top to return to the preceding section and its bottom edge.
-    await page.waitForTimeout(150);\n    await page.mouse.wheel(0, -120);
+    await page.waitForTimeout(150);
+    await page.mouse.wheel(0, -120);
     await expect(tabs.nth(firstIndex)).toHaveAttribute('aria-current', 'page');
     await expect.poll(() => page.evaluate(() => {
       const root = document.scrollingElement ?? document.documentElement;
