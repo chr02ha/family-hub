@@ -57,7 +57,7 @@ export async function openAdmin(page: Page, info: TestInfo): Promise<void> {
   await page.locator('.tools').getByRole('button', { name: 'Administrare' }).click();
   if (isKiosk(info)) await typePin(page, ensureKioskPin());
   await expect(page.getByRole('dialog').getByRole('heading', { name: /Administrare|Admin/ })).toBeVisible();
-  await expect(page.getByRole('dialog').locator('.tabs, .mobile-tabs select').first()).toBeVisible();
+  await expect(page.getByRole('dialog').locator('.tabs:visible, .mobile-tabs select:visible')).toBeVisible();
 }
 
 export async function adminTab(page: Page, name: RegExp): Promise<void> {
