@@ -214,6 +214,7 @@
     // Automatic night palette between night_start and night_end (the chosen one the rest of the day).
     document.documentElement.dataset.palette = app.settings.auto_night && inNight(app.now) ? 'night' : app.settings.palette;
     document.documentElement.dataset.accent = app.settings.accent ?? 'amber';
+    document.documentElement.dataset.embedded = String(window.self !== window.top);
     document.documentElement.lang = app.settings.language;
   });
 
@@ -801,6 +802,10 @@
       overflow-x: auto;
       justify-content: flex-start;
       gap: var(--sp-1);
+    }
+    /* Home Assistant owns the device safe area outside its Ingress iframe. */
+    :global(html[data-embedded='true']) .pages {
+      padding-bottom: 0.5rem;
     }
     .tab {
       flex: 1 1 var(--tap-sm);
