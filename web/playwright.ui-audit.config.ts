@@ -1,9 +1,9 @@
 // Four local visual smoke profiles: iPhone 16 Pro and 1920x1200 touchscreen,
 // each with and without the Home Assistant navigation shell.
 import { defineConfig, devices } from '@playwright/test';
-import base from './playwright.config.ts';
+import base, { PORTS } from './playwright.config.ts';
 
-const ingress = 'http://127.0.0.1:8199/';
+const ingress = `http://127.0.0.1:${PORTS.ingress}/`;
 const wall = { width: 1920, height: 1200 };
 const phone = { width: 402, height: 874 };
 const iphone = devices['iPhone 16 Pro'];

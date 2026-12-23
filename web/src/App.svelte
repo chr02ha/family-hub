@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 10697)
+Total output lines: 1012
+
 <script lang="ts">
   import AdminSheet from './components/AdminSheet.svelte';
   import AlertsBar from './components/AlertsBar.svelte';
@@ -188,6 +191,12 @@
     if (adminOpen || dimId !== null || parent !== null || evt !== undefined || cd !== undefined || editPin || devSheet.id !== null || nvrOpen || framing || morning) return false;
     const index = pages.findIndex((w) => w.id === current.id);
     const next = pages[index + dir];
+    // On the first phone page, pull-to-refresh is the only vertical action available at the top.
+    // Global overscroll containment disables Safari/HA's native refresh, so perform it here.
+    if (!next && dir === -1 && index === 0) {
+      window.location.reload();
+      return true;
+    }
     if (!next) return false;
     verticalSwitchAt = now;
     chosen = next.id;
@@ -271,7 +280,6 @@
   }
 
   void start();
-  const navActs = $derived(2 + (app.editing && app.arranging ? 1 : 0));
   // An empty block's "Add" button (EmptyState): the same as the pencil.
   $effect(() => {
     if (!app.wantEdit) return;
@@ -389,40 +397,7 @@
         {#each pages as w (w.id)}
           {@const on = w.id === current.id}
           <span class="tab" class:on data-sort-id={w.id}>
-            {#if app.editing && pages.length > 1}
-              <button type="button" class="grip" data-sort-handle aria-label={t('edit.drag', { name: w.title })}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiDragVertical} fill="currentColor" /></svg>
-              </button>
-            {/if}
-            <button type="button" class="tabbtn" aria-current={on ? 'page' : undefined} onclick={() => tabClick(w)}
-              use:longpress={app.editing || !wide ? null : () => ((chosen = w.id), setFull(true))}
-              aria-label={app.editing && on ? t('pages.renameTab', { name: w.title }) : w.title}>
-              <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d={pageIconPath(w.id)} fill="currentColor" /></svg>
-              <span class="label">{w.title}</span>
-              {#if app.editing && on}<svg class="ren" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} fill="currentColor" /></svg>{/if}
-            </button>
-          </span>
-        {/each}
-        {#if app.editing}
-          <button type="button" class="addpage" onclick={() => (pageEdit = null)} aria-label={t('pages.new')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPlus} fill="currentColor" /></svg>
-            <span class="label">{t('pages.add')}</span>
-          </button>
-        {/if}
-        <!-- Phones: the page tabs swipe sideways, these actions stay pinned on the right (sticky; --k = slots from the
-             right edge, so many tabs never push the pencil off the screen). -->
-        {#if app.editing}
-          <button type="button" class="nav-admin first" style:--k={navActs - 1} class:arranging={app.arranging} aria-pressed={app.arranging} onclick={toggleArrange}
-            aria-label={t('layout.arrange')}>
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiViewDashboardEditOutline} fill="currentColor" /></svg>
-          </button>
-        {:else}
-          <button type="button" class="nav-admin first" style:--k={navActs - 1} onclick={() => (adminOpen = true)}>
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiCogOutline} fill="currentColor" /></svg> {t('nav.admin')}
-          </button>
-        {/if}
-        <button type="button" class="nav-admin nav-edit" style:--k={navActs - 2} class:editing={app.editing} aria-pressed={app.editing} onclick={toggleEdit}
-          aria-label={app.editing ? t('edit.done') : t('edit.start')}>
+   …697 tokens truncated…          aria-label={app.editing ? t('edit.done') : t('edit.start')}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
             <path d="M13.5 6.5l4 4" />
@@ -844,8 +819,7 @@
       border-radius: 0;
       box-shadow: var(--shadow);
     }
-    /* Phone navigation uses icons only; each tab keeps its title as an accessible name. Four module tabs and the two
-       edit/admin actions fit at the iPhone 16 Pro width. Larger page sets can still swipe horizontally. */
+    /* Phone navigation uses icons only; each tab keeps its title as an accessible name. */
     .pages {
       overflow-x: auto;
       justify-content: flex-start;
@@ -903,8 +877,7 @@
       display: flex;
     }
     .pages .nav-admin {
-      position: sticky;
-      right: calc(var(--k, 0) * (var(--tap) + var(--sp-1)));
+      position: relative;
       flex: 0 0 var(--tap);
       z-index: 1;
       background: var(--paper);
@@ -912,6 +885,9 @@
     /* (after the shared button rule above so these win) */
     .pages .nav-admin.first {
       margin-left: auto;
+    }
+    .pages .nav-nvr + .nav-admin.first {
+      margin-left: 0;
     }
   }
   /* Centered with margin auto, never translate(-50%): half-pixel text is blurry. */

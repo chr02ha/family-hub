@@ -331,7 +331,26 @@
     }
   }
   /* Small doors: no texts (the big view still shows them), no "today" label (the pulse / edge marks today). */
-  @container (max-width: 52rem) or (max-height: 30rem) {
+  @container (max-width: 52rem) {
+    .txt,
+    .tag {
+      display: none;
+    }
+    .num.small {
+      position: static;
+      font-size: clamp(1rem, min(3.4cqw, 5cqh), 2rem);
+      color: inherit;
+    }
+    .chk {
+      display: inline;
+      font-size: clamp(1.2rem, min(4cqw, 6cqh), 2.4rem);
+      line-height: 1;
+    }
+    .door.edit .chk {
+      display: none;
+    }
+  }
+  @container (max-height: 30rem) {
     .txt,
     .tag {
       display: none;
@@ -420,6 +439,19 @@
   .door.edit .txt {
     color: var(--ink-soft);
   }
+  /* Keep the compact labels hidden after the base .txt rule above in the cascade. */
+  @container (max-width: 52rem) {
+    .door .txt,
+    .door .tag {
+      display: none;
+    }
+  }
+  @container (max-height: 30rem) {
+    .door .txt,
+    .door .tag {
+      display: none;
+    }
+  }
   /* The door leaf swings open once, from its left edge (reduced motion: it fades). */
   .leaf {
     position: absolute;
@@ -440,6 +472,18 @@
   @keyframes pulse {
     50% {
       box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--lit) 35%, transparent);
+    }
+  }
+  @media (max-width: 767px) {
+    .days,
+    .grid {
+      grid-template-columns: repeat(7, minmax(var(--tap), 1fr));
+    }
+    .grid {
+      grid-template-rows: repeat(var(--weeks), minmax(var(--tap), 1fr));
+    }
+    .door {
+      min-height: var(--tap);
     }
   }
   @media (prefers-reduced-motion: reduce) {
