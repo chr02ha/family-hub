@@ -520,4 +520,21 @@
     color: var(--ink);
     box-shadow: inset 0 0 0 0.12rem var(--rule);
   }
+
+  /* Phones stack blocks at their content height, so the calendar cannot use a size-contained flex area. */
+  @media (max-width: 767px) {
+    .board {
+      height: auto;
+    }
+    .cq {
+      flex: none;
+      min-height: auto;
+      container-type: inline-size;
+    }
+    .grid {
+      flex: none;
+      min-height: auto;
+      grid-template-rows: repeat(var(--weeks), minmax(var(--tap-sm), auto));
+    }
+  }
 </style>
