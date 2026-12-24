@@ -51,8 +51,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
-    // This screen was removed (or never paired): start over, which shows the pairing screen.
-    if (res.status === 401 && data.error === 'pairing_required') location.reload();
+    // This screen was removed (or never paired): main.ts reloads on the new hash and shows the pairing screen.
+    if (res.status === 401 && data.error === 'pairing_required') location.hash = 'unpaired';
     if (res.status === 401 && data.error === 'admin_required' && adminToken) {
       adminToken = null;
       onAdminExpired();

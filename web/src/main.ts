@@ -21,10 +21,15 @@ async function isPaired(): Promise<boolean> {
   }
 }
 
+// A QR scanned while the app is open, or api() finding this screen unpaired, changes only the hash.
+window.addEventListener('hashchange', () => location.reload());
+
 const target = document.getElementById('app')!;
 const code = /^#pair=([A-Za-z0-9]{6})$/.exec(location.hash)?.[1];
 if (code) mount(PairApprove, { target, props: { code: code.toUpperCase() } });
-else if (await isPaired()) mount(App, { target });
-else mount(Pairing, { target });
-// A QR scanned while the app is already open changes only the hash.
-window.addEventListener('hashchange', () => location.reload());
+// A paired screen starts at once; only one the server has refused asks first.
+else if (location.hash !== '#unpaired') mount(App, { target });
+else if (await isPaired()) {
+  history.replaceState(null, '', location.pathname + location.search);
+  mount(App, { target });
+} else mount(Pairing, { target });
