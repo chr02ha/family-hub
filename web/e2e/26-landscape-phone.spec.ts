@@ -18,6 +18,10 @@ async function drag(page: Page, x: number, y: number, dy: number): Promise<void>
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (dy * i) / 12 }] });
     await page.waitForTimeout(16);
   }
+  // Hold still before lifting: no momentum scroll, during which the next tap would only stop the page.
+  await page.waitForTimeout(150);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + dy }] });
+  await page.waitForTimeout(150);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
 }
