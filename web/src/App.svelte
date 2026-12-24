@@ -172,7 +172,7 @@
     if (devSheet.alert && devSheet.id) framing = false;
   });
   // Horizontal swipe changes tabs at any point; vertical navigation waits for the page scroll boundary.
-  let pageMotion = $state<'' | 'next' | 'previous'>('');
+  let pageMotion = $state<'' | 'next' | 'previous' | 'swipe-next' | 'swipe-previous'>('');
   let verticalSwitchAt = 0;
   let motionSeq = 0;
   let motionTimer: ReturnType<typeof setTimeout> | undefined;
@@ -180,7 +180,20 @@
     const next = pages[pages.findIndex((w) => w.id === current.id) + dir];
     if (!next) return;
     chosen = next.id;
-    swallowUntil = Date.now() + 400; // the mouse release must not also press what is under it
+    swallowUntil = Date.now() + 250; // the release must not also press what is under it
+    if (!wide) {
+      const seq = ++motionSeq;
+      void finishHorizontalTransition(dir, seq);
+    }
+  }
+  async function finishHorizontalTransition(dir: -1 | 1, seq: number): Promise<void> {
+    await tick();
+    window.scrollTo(0, 0);
+    pageMotion = dir > 0 ? 'swipe-next' : 'swipe-previous';
+    clearTimeout(motionTimer);
+    motionTimer = setTimeout(() => {
+      if (seq === motionSeq) pageMotion = '';
+    }, 240);
   }
   function scrollPage(dir: -1 | 1): boolean {
     const now = Date.now();
@@ -549,6 +562,7 @@
 
 {#if app.ready}
   <main class="stage" class:full={fsOn} class:mobile-next={pageMotion === 'next'} class:mobile-previous={pageMotion === 'previous'}
+    class:mobile-swipe-next={pageMotion === 'swipe-next'} class:mobile-swipe-previous={pageMotion === 'swipe-previous'}
     use:swipe={{ enabled: !app.arranging && pages.length > 1, onswipe: swipePage, onvertical: verticalNavEnabled ? scrollPage : undefined }} use:longpress={pageHold}>
     <!-- One level-1 heading per screen: the page name (visually hidden; the tabs show it). -->
     <h1 class="sr-only">{current.title}</h1>
@@ -637,6 +651,7 @@
   }
   .stage {
     min-height: 100vh;
+    touch-action: pan-y;
   }
   /* Full screen: a strip at the bottom for the X and the page dots (nothing of the page lies under them). */
   .stage.full :global(.grid) {
@@ -842,6 +857,20 @@
       from { opacity: 0.55; transform: translateY(-1.2rem); }
       to { opacity: 1; transform: translateY(0); }
     }
+    .stage.mobile-swipe-next :global(.blk:not([data-block='nav'], [data-block='tools'])) {
+      animation: section-swipe-next 200ms ease-out both;
+    }
+    .stage.mobile-swipe-previous :global(.blk:not([data-block='nav'], [data-block='tools'])) {
+      animation: section-swipe-previous 200ms ease-out both;
+    }
+    @keyframes section-swipe-next {
+      from { opacity: 0.65; transform: translateX(1.6rem); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes section-swipe-previous {
+      from { opacity: 0.65; transform: translateX(-1.6rem); }
+      to { opacity: 1; transform: translateX(0); }
+    }
     .tools .tcell {
       display: none;
     }
@@ -859,6 +888,7 @@
       padding: 0.5rem 0.4rem calc(0.5rem + env(safe-area-inset-bottom));
       border-radius: 0;
       box-shadow: var(--shadow);
+      touch-action: pan-x;
     }
     /* Phone navigation uses icons only; each tab keeps its title as an accessible name. */
     .pages {
