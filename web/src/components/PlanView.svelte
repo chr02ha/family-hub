@@ -426,15 +426,15 @@
       box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--danger) 50%, transparent);
     }
   }
-  /* On phones the plan follows the image's natural aspect ratio. A fixed viewport height
-     leaves a large blank panel after wide plans and pushes the next widget far down. */
+  /* On phones the image is in the flow and gives the plan its height. No grid rows and no aspect-ratio:
+     iOS Safari can keep the landscape height after turning back to portrait, leaving large gaps. */
   @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .cell:not(.full) {
+      display: block;
       height: auto;
-      grid-template-rows: auto;
     }
-    .cell:not(.full).titled {
-      grid-template-rows: auto auto;
+    .cell:not(.full) figcaption {
+      margin-bottom: 0.6rem;
     }
     .cell:not(.full) .box {
       display: block;
@@ -442,9 +442,13 @@
     }
     .cell:not(.full) .stage {
       width: 100%;
-      height: auto;
-      aspect-ratio: var(--ar);
+      aspect-ratio: auto;
       touch-action: pan-y pinch-zoom;
+    }
+    .cell:not(.full) img {
+      position: static;
+      display: block;
+      height: auto;
     }
   }
 </style>

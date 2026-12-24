@@ -60,6 +60,13 @@ test('mobile Home stacks two floor plans and device widgets without viewport-hei
       expect(boxes[i]!.height - images[i]!.height, `plan ${i + 1} should not reserve a blank viewport-sized area`).toBeLessThan(80);
     }
 
+    // Turned sideways and back: each plan's block follows its image again.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const plan of plans) {
+      await expect.poll(async () => (await plan.locator('.planbox').boundingBox())!.height - (await plan.locator('.stage img').boundingBox())!.height).toBeLessThan(80);
+    }
+
     const device = page.locator(`[data-block="group:${groupId}"]`);
     const secondPlan = await plans[1]!.boundingBox();
     const deviceBox = await device.boundingBox();
