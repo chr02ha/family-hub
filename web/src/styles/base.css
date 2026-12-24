@@ -84,12 +84,18 @@ textarea {
   html {
     font-size: 12.5px;
   }
+  * {
+    overscroll-behavior: auto;
+  }
+  html,
   body {
-    overflow: auto;
+    overflow: visible;
+    overflow-x: clip;
   }
   [role='dialog'] {
     width: calc(100vw - 1.6rem) !important;
     max-height: calc(100vh - 2rem) !important;
+    overscroll-behavior: contain;
   }
 }
 

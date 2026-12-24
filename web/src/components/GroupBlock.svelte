@@ -404,6 +404,11 @@
       grid-template-rows: none;
       grid-auto-rows: 11rem;
     }
+    .tgrid.scroll,
+    .chips.grow {
+      flex: none;
+      overflow-y: visible;
+    }
   }
   .spacer {
     flex: 1;

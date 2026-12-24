@@ -104,6 +104,7 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       opts.onswipe(dx < 0 ? 1 : -1);
       return;
     }
+    if (fromCancel) return;
     const edges = s.edges;
     if (!edges || scrollDelta > EDGE_EPS || Math.abs(dy) < min || Math.abs(dy) < Math.abs(dx) * VERT_RATIO) return;
     // At the bottom, an upward finger motion asks for the next page; at the top, downward asks for the previous one.
@@ -157,7 +158,7 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
     }
   };
   const cancel = (): void => {
-    if (start && (start.lastX !== start.x || start.lastY !== start.y)) {
+    if (start && start.axis === 'x' && (start.lastX !== start.x || start.lastY !== start.y)) {
       end(start.lastX, start.lastY, true);
     } else {
       start = null;
