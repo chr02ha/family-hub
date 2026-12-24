@@ -173,3 +173,15 @@ test('NVR: a physical button (the doorbell) opens the cameras, one camera alone;
     await setCams(request, info, [], { buttons: [] });
   }
 });
+
+test('NVR: a live stream that never sends a picture falls back to snapshots', async ({ page, request }, info) => {
+  await setCams(request, info, ['camera.gate']);
+  // Never answered: the browser sees neither a frame nor an error.
+  await page.route('**/api/camera/camera.gate/stream*', () => {});
+  await page.goto('./');
+  await page.locator('.tools').getByRole('button', { name: 'Camere' }).click();
+  await page.locator('.nvr').getByRole('button', { name: 'Rezoluție mare (live)' }).click();
+  await expect(tiles(page)).toContainText('Live indisponibil acum', { timeout: 15_000 });
+  await expect(tiles(page).locator('img')).toHaveAttribute('src', /^blob:/);
+  await setCams(request, info, []);
+});

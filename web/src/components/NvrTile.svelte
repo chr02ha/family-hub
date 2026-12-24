@@ -56,12 +56,23 @@
     liveFails += 1;
     if (liveFails < 2) setTimeout(() => (retry += 1), 3000);
   }
+  // A stream can connect and never send a frame: no error event then, only a black tile. No picture in time = give up.
+  const FIRST_FRAME_MS = 10_000;
+  let img = $state<HTMLImageElement>();
+  $effect(() => {
+    void streamSrc;
+    if (!useLive) return;
+    const wait = setTimeout(() => {
+      if (img && !img.naturalWidth) liveFails = 2;
+    }, FIRST_FRAME_MS);
+    return () => clearTimeout(wait);
+  });
   /** Removing the src makes the browser close the stream at once (not when the element is collected). */
   const closeOnDestroy = (node: HTMLImageElement): { destroy: () => void } => ({ destroy: () => node.removeAttribute('src') });
 </script>
 
 {#if useLive}
-  <img src={streamSrc} alt={t('camera.alt', { name })} onerror={streamFailed} use:closeOnDestroy />
+  <img bind:this={img} src={streamSrc} alt={t('camera.alt', { name })} onerror={streamFailed} use:closeOnDestroy />
 {:else if shown}
   <img src={shown} alt={t('camera.alt', { name })} />
 {:else}

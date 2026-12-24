@@ -27,11 +27,20 @@
   // svelte-ignore state_referenced_locally
   const live = !!dash.entities[entityId]?.stream;
   const src = $derived(live && !failed ? `./api/camera/${entityId}/stream` : `./api/camera/${entityId}/snapshot?t=${tick}`);
+  // A stream can connect and never send a frame (no error event): fall back to pictures after 10 s.
+  let img = $state<HTMLImageElement>();
+  $effect(() => {
+    if (!live) return;
+    const wait = setTimeout(() => {
+      if (img && !img.naturalWidth) failed = true;
+    }, 10_000);
+    return () => clearTimeout(wait);
+  });
 </script>
 
 <svelte:window onkeydown={(ev) => ev.key === 'Escape' && onclose()} />
 <div class="camfull" role="dialog" aria-modal="true" aria-label={e?.name ?? entityId} use:portal>
-  <img {src} alt={t('camera.alt', { name: e?.name ?? entityId })} onerror={() => (failed = true)} />
+  <img bind:this={img} {src} alt={t('camera.alt', { name: e?.name ?? entityId })} onerror={() => (failed = true)} />
   <div class="bar">
     <span class="name">{e?.name ?? entityId}{#if live && !failed}<span class="live">● {t('camera.live')}</span>{/if}</span>
     <span class="acts">
