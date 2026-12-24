@@ -91,6 +91,7 @@ textarea {
   body {
     overflow: visible;
     overflow-x: clip;
+    overscroll-behavior-y: contain;
   }
   [role='dialog'] {
     width: calc(100vw - 1.6rem) !important;

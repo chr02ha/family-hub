@@ -651,7 +651,7 @@
   }
   .stage {
     min-height: 100vh;
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
   }
   /* Full screen: a strip at the bottom for the X and the page dots (nothing of the page lies under them). */
   .stage.full :global(.grid) {
@@ -888,7 +888,7 @@
       padding: 0.5rem 0.4rem calc(0.5rem + env(safe-area-inset-bottom));
       border-radius: 0;
       box-shadow: var(--shadow);
-      touch-action: pan-x;
+      touch-action: pan-x pinch-zoom;
     }
     /* Phone navigation uses icons only; each tab keeps its title as an accessible name. */
     .pages {
