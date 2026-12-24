@@ -257,7 +257,7 @@
         <div class="srow">
           <span class="lbl">{t(`modules.${m}`)}{#if lastPage}<small>{t('modules.last')}</small>{/if}</span>
           <button type="button" class="sw" class:on={moduleOn(m)} role="switch" aria-checked={moduleOn(m)} aria-label={t(`modules.${m}`)} disabled={lastPage}
-            onclick={() => save({ modules: { ...app.settings.modules, [m]: !moduleOn(m) } })}><span></span></button>
+            onclick={() => save({ modules: { [m]: !moduleOn(m) } as Settings['modules'] })}><span></span></button>
         </div>
       {/each}
       <div class="srow">
