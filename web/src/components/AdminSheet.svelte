@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
@@ -140,7 +141,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={close}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={t('admin.title')}>
+<div class="sheet" role="dialog" aria-modal="true" use:dialog={close} aria-label={t('admin.title')}>
   <button type="button" class="close" onclick={close} aria-label={t('admin.close')}>✕</button>
 
   {#if mode === 'login'}
@@ -256,7 +257,7 @@
         <div class="srow">
           <span class="lbl">{t(`modules.${m}`)}{#if lastPage}<small>{t('modules.last')}</small>{/if}</span>
           <button type="button" class="sw" class:on={moduleOn(m)} role="switch" aria-checked={moduleOn(m)} aria-label={t(`modules.${m}`)} disabled={lastPage}
-            onclick={() => save({ modules: { ...app.settings.modules, [m]: !moduleOn(m) } })}><span></span></button>
+            onclick={() => save({ modules: { [m]: !moduleOn(m) } as Settings['modules'] })}><span></span></button>
         </div>
       {/each}
       <div class="srow">

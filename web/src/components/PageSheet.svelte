@@ -1,6 +1,7 @@
 <script lang="ts">
   // Edit mode: create a page (id null) or rename / re-icon one; a page the family created can also be deleted.
   // COMPLIANCE: the name is a short tab title typed by the family (settings only, see lib/pages.svelte.ts).
+  import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { t } from '../lib/i18n.svelte';
   import { portal } from '../lib/portal';
@@ -69,7 +70,7 @@
 
 <div use:portal>
   <div class="scrim" role="presentation" onclick={onclose}></div>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="page-title">
+  <div class="sheet" role="dialog" aria-modal="true" use:dialog={onclose} aria-labelledby="page-title">
     <button type="button" class="fh-btn close" onclick={onclose} aria-label={t('admin.close')}>✕</button>
     <h2 id="page-title">{id === null ? t('pages.new') : t('pages.editTitle')}</h2>
     <form onsubmit={submit}>

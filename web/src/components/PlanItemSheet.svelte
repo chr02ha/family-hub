@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialog } from '../lib/dialog';
   import { portal } from '../lib/portal';
   // Edit mode: add a device / value to a floor plan, or change / remove one.
   // SECURITY: writes go to admin endpoints with the edit-mode session; the server validates every field
@@ -93,7 +94,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose} use:portal></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={init ? t('plans.editItem') : t('plans.addItem', { name: plan.name })} use:portal>
+<div class="sheet" role="dialog" aria-modal="true" aria-label={init ? t('plans.editItem') : t('plans.addItem', { name: plan.name })} use:portal use:dialog={onclose}>
   <button type="button" class="fh-btn close" onclick={onclose} aria-label={t('admin.close')}>✕</button>
   <h2>{init ? (dash.entities[init.entity_id]?.name ?? init.entity_id) : t('plans.addItem', { name: plan.name })}</h2>
 

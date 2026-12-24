@@ -130,7 +130,7 @@
     return a.events
       .filter((e) => e !== cur && !(cur && e.uid === cur.uid && e.start === cur.start && e.calendar === cur.calendar))
       .filter((e) => (e.all_day ? dayKey(e, tz) >= a.day : Date.parse(e.end) > nowMs))
-      .sort((x, y) => (dayKey(x, tz) === dayKey(y, tz) ? Number(!x.all_day) - Number(!y.all_day) || x.start.localeCompare(y.start) : dayKey(x, tz).localeCompare(dayKey(y, tz))))
+      .sort((x, y) => (dayKey(x, tz) === dayKey(y, tz) ? Number(!x.all_day) - Number(!y.all_day) || Date.parse(x.start) - Date.parse(y.start) : dayKey(x, tz).localeCompare(dayKey(y, tz))))
       .slice(0, 3);
   });
   // An event countdown is the event itself: tapping it opens the event (for everyone, like in a column).

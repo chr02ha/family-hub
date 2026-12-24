@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialog } from '../lib/dialog';
   import { control, dash, displayName } from '../lib/dashboard.svelte';
   import { t } from '../lib/i18n.svelte';
   import { effect } from '../lib/media';
@@ -86,7 +87,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={t('dimmer.title')}>
+<div class="sheet" role="dialog" aria-modal="true" use:dialog={onclose} aria-label={t('dimmer.title')}>
   <button type="button" class="close" onclick={onclose} aria-label={t('admin.close')}>✕</button>
   <h2>{binding ? displayName(binding) : (e?.name ?? entityId)}</h2>
   <p class="pct">{pct}<small>%</small></p>

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Good-morning screen: the first touch on the wall after the night window shows the day at a glance:
   // date, weather, today's events and the thought of the day. Any touch (or 60 s) returns to the dashboard.
+  import { dialog } from '../lib/dialog';
   import { onDestroy } from 'svelte';
   import { ag } from '../lib/agenda.svelte';
   import { todayDoor } from '../lib/advent.svelte';
@@ -18,7 +19,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="gm" role="dialog" tabindex="-1" aria-modal="true" aria-label={t('morning.title')} onpointerdown={(e) => { e.preventDefault(); e.stopPropagation(); onclose(); }} onkeydown={onclose}>
+<div class="gm" role="dialog" tabindex="-1" aria-modal="true" use:dialog={onclose} aria-label={t('morning.title')} onpointerdown={(e) => { e.preventDefault(); e.stopPropagation(); onclose(); }} onkeydown={onclose}>
   <div class="inner">
     <h1>{t('morning.title')}</h1>
     <p class="date">{weekdayLabel(app.now)}, {dateLabel(app.now)}</p>

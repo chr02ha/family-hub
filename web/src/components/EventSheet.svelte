@@ -2,6 +2,7 @@
   // Tap on an event: details for everyone. In dashboard edit mode (PIN on the wall): edit or delete;
   // with `event === null`: create a new one in a linked calendar.
   // SECURITY: writes go to admin endpoints; the session comes from edit mode, never from this sheet.
+  import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import { dayKey, loadAgenda, loadCalendarLinks, type AgendaEvent, type CalendarLink } from '../lib/agenda.svelte';
@@ -62,7 +63,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={event?.summary ?? t('agendaAdmin.addEvent')}>
+<div class="sheet" role="dialog" aria-modal="true" use:dialog={onclose} aria-label={event?.summary ?? t('agendaAdmin.addEvent')}>
   <button type="button" class="fh-btn close" onclick={onclose} aria-label={t('admin.close')}>✕</button>
   {#if mode === 'edit'}
     <h2>{event ? t('familyAdmin.edit') : t('agendaAdmin.addEvent')}</h2>

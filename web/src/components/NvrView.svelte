@@ -8,6 +8,7 @@
   // COMPLIANCE: camera pictures can show people. Nothing is stored; pictures exist only while this view is open, and it
   // closes by itself after 30 minutes without a touch (no stream left running all night).
   // SECURITY: the browser only gets names and a live flag; pictures come from the backend, for the chosen cameras only.
+  import { dialog } from '../lib/dialog';
   import { onDestroy, onMount } from 'svelte';
   import { api } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
@@ -47,6 +48,8 @@
   let solo = $state<{ layout: number; start: number } | null>(null);
   /** High resolution on demand: off each time the view opens. */
   let hd = $state(false);
+  /** Cameras whose live stream has sent a picture. */
+  let playing = $state<Record<string, boolean>>({});
   let lastTouch = Date.now();
   /** Opened by a button and not touched since: the short idle close applies. */
   let byButton = false;
@@ -147,7 +150,7 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
-<div class="nvr" role="dialog" tabindex="-1" aria-modal="true" aria-label={t('nvr.title')} use:portal onpointerdown={() => ((lastTouch = Date.now()), (byButton = false))}>
+<div class="nvr" role="dialog" tabindex="-1" aria-modal="true" aria-label={t('nvr.title')} use:portal use:dialog onpointerdown={() => ((lastTouch = Date.now()), (byButton = false))}>
   {#if cams === null}
     <div class="wait" role="status">{t('plans.loading')}</div>
   {:else if !n}
@@ -158,11 +161,11 @@
         <li class="cam">
           <button type="button" class="tile" onclick={() => focus(i)} disabled={size === 1} aria-label={size === 1 ? c.name : t('nvr.alone', { name: c.name })}>
             {#if c.available}
-              <NvrTile id={c.entity_id} name={c.name} {width} live={live(c)} />
+              <NvrTile id={c.entity_id} name={c.name} {width} live={live(c)} onplaying={(on) => (playing[c.entity_id] = on)} />
             {:else}
               <span class="off">{t('nvr.offline')}</span>
             {/if}
-            <span class="name">{c.name}{#if c.available && live(c)}<span class="live"> ● {t('camera.live')}</span>{/if}</span>
+            <span class="name">{c.name}{#if c.available && live(c) && playing[c.entity_id]}<span class="live"> ● {t('camera.live')}</span>{/if}</span>
           </button>
         </li>
       {/each}
@@ -353,6 +356,16 @@
     color: var(--hero);
   }
   @media (max-width: 767px) {
+    /* The title on its own row, so it does not break word by word next to the buttons. */
+    .bar {
+      flex-wrap: wrap;
+    }
+    .title {
+      white-space: nowrap;
+    }
+    .acts {
+      width: 100%;
+    }
     /* base.css gives ordinary mobile dialogs margins; NVR is an immersive full screen view. */
     .nvr {
       width: 100vw !important;

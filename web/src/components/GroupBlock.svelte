@@ -310,7 +310,9 @@
     min-height: 0;
     overflow-y: auto;
     justify-content: center;
-    align-content: center;
+    align-content: safe center;
+    /* Room for the ring around a lit chip: this box scrolls, so it would cut it. */
+    padding: 0.4rem 0;
   }
   .slot {
     position: relative;

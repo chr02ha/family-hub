@@ -1,6 +1,7 @@
 <script lang="ts">
   // Dashboard edit mode: add / edit / delete a countdown without opening Admin.
   // SECURITY: writes go to admin endpoints with the edit-mode session; the sheet closes when it ends.
+  import { dialog } from '../lib/dialog';
   import { loadAgenda, type Countdown } from '../lib/agenda.svelte';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -18,7 +19,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={item ? item.title : t('agendaAdmin.addCountdown')}>
+<div class="sheet" role="dialog" aria-modal="true" use:dialog={onclose} aria-label={item ? item.title : t('agendaAdmin.addCountdown')}>
   <button type="button" class="fh-btn close" onclick={onclose} aria-label={t('admin.close')}>✕</button>
   <h2>{item ? t('familyAdmin.edit') : t('agendaAdmin.addCountdown')}</h2>
   <CountdownForm {item} ondone={done} />
