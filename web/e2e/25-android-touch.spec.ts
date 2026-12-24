@@ -66,10 +66,11 @@ test('S26 Ultra: the page scrolls from the floor plan and the device widget, and
       await expect(current(page)).toHaveAttribute('aria-label', home);
     }
 
-    await finger(page, 340, 450, -220, 0);
+    // Home is the last page: back to the previous one first.
+    await finger(page, 70, 450, 220, 0);
     await expect(current(page)).not.toHaveAttribute('aria-label', home);
     await page.waitForTimeout(500);
-    await finger(page, 70, 450, 220, 0);
+    await finger(page, 340, 450, -220, 0);
     await expect(current(page)).toHaveAttribute('aria-label', home);
   } finally {
     if (planId !== null) await call(request, 'DELETE', `/admin/plans/${planId}`);
