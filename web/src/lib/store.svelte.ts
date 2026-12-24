@@ -232,6 +232,7 @@ function connectEvents(): void {
     app.serverConnected = false;
     if (es.readyState !== EventSource.CLOSED) return; // the browser is already retrying
     es.close();
+    void api('/bootstrap').catch(() => {}); // refused because the screen was removed? api() reloads into pairing
     setTimeout(connectEvents, sseRetryMs);
     sseRetryMs = Math.min(sseRetryMs * 2, 60_000);
   });

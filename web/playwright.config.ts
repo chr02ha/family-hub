@@ -14,6 +14,12 @@ import { join, resolve } from 'node:path';
 // so all of them see the same token and data dirs as the servers started by the runner.
 process.env.FH_E2E_TOKEN ??= randomBytes(16).toString('hex');
 process.env.FH_E2E_DATA ??= mkdtempSync(join(tmpdir(), 'fh-e2e-'));
+// The kiosk project is a paired wall screen (e2e/pair-setup.ts registers this token); random per run.
+process.env.FH_E2E_SCREEN ??= randomBytes(32).toString('base64url');
+const pairedWall = {
+  cookies: [{ name: 'fh_screen', value: process.env.FH_E2E_SCREEN, domain: '127.0.0.1', path: '/', expires: -1, httpOnly: true, secure: false, sameSite: 'Strict' as const }],
+  origins: [],
+};
 
 /** Solid-gradient PNG (no people, no metadata) so the photo frame has something to show. */
 function png(w: number, h: number, hue: number): Buffer {
@@ -79,6 +85,7 @@ export default defineConfig({
   testDir: './e2e',
   testIgnore: '**/ui-audit.spec.ts',
   outputDir: './test-results',
+  globalSetup: './e2e/pair-setup.ts',
   globalTeardown: './e2e/teardown.ts',
   fullyParallel: false,
   workers: 1, // one shared fake HA and one DB per actor: tests run in order
@@ -117,6 +124,6 @@ export default defineConfig({
   ],
   projects: [
     { name: 'ingress', use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1200 }, baseURL: `http://127.0.0.1:${PORTS.ingress}/` } },
-    { name: 'kiosk', use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1200 }, baseURL: `http://127.0.0.1:${PORTS.kiosk}/` } },
+    { name: 'kiosk', use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1200 }, baseURL: `http://127.0.0.1:${PORTS.kiosk}/`, storageState: pairedWall } },
   ],
 });

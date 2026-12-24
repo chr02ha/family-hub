@@ -4,13 +4,15 @@
 // - "ingress" actor: request arrives from the Supervisor ingress proxy (peer 172.30.32.2).
 //   Home Assistant already authenticated that user and the add-on sets panel_admin, so this
 //   actor is treated as admin without a PIN.
-// - "direct" actor: anyone on the LAN who reaches the published port (the kiosk). Admin
+// - "direct" actor: anyone on the LAN who reaches the published port. It gets nothing from /api
+//   (except health and the pairing routes) until a parent has paired that screen (screens.ts). Admin
 //   actions need a PIN session (X-Admin-Token header, kept in memory by the page).
 // - The ingress peer check uses the TCP peer address only; the X-Ingress-Path header is
 //   client-controlled and is never trusted.
 // - Every mutating request must carry "X-FH: 1". Browsers cannot add custom headers
 //   cross-site without a CORS preflight, which this server never answers, so it blocks CSRF.
 import { createServer } from 'node:http';
+import { createScreens } from './screens.ts';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { isIP } from 'node:net';
@@ -203,6 +205,47 @@ export function createApp(deps: AppDeps): App {
 
   const pinSet = (): boolean => getSecret(db, 'pin_hash') !== null;
 
+  // SECURITY: one place checks a PIN, so login and pairing approval share the same budget.
+  // Answers the request itself (429) or throws (401) when refused.
+  const checkPin = async (req: IncomingMessage, res: ServerResponse, pin: unknown): Promise<boolean> => {
+    const stored = getSecret(db, 'pin_hash');
+    if (!stored) throw new HttpError(409, 'pin_not_set');
+    const locked = (): boolean => {
+      const lock = limiter.remainingLockMs();
+      if (lock > 0) sendJson(res, 429, { error: 'locked', retry_after_s: Math.ceil(lock / 1000) });
+      return lock > 0;
+    };
+    if (locked()) return false;
+    // Reserve the attempt synchronously, before the async scrypt check (see LoginLimiter).
+    if (!limiter.tryBegin()) {
+      if (!locked()) sendJson(res, 429, { error: 'busy', retry_after_s: 1 });
+      return false;
+    }
+    let ok = false;
+    try {
+      ok = isValidPinFormat(pin) && (await verifyPin(pin, stored));
+    } finally {
+      limiter.finish(ok);
+    }
+    if (ok) return true;
+    log.warn('admin pin refused', { actor: actorOf(req) });
+    // The failure that starts the lock says so at once, so the wall shows the countdown instead of "wrong PIN".
+    if (locked()) return false;
+    throw new HttpError(401, 'wrong_pin');
+  };
+
+  const screens = createScreens({
+    db,
+    log,
+    now: deps.now ? () => deps.now!().getTime() : undefined,
+    language: () => readSettings(db).language,
+    pinSet,
+    isIngress: (req) => actorOf(req) === 'ingress',
+    isAdmin,
+    requireAdmin,
+    checkPin,
+  });
+
   const familyRoute = createFamilyRoutes({
     db,
     ha,
@@ -303,6 +346,7 @@ export function createApp(deps: AppDeps): App {
       throw new HttpError(403, 'csrf');
     }
 
+    if (await screens.route(req, res, method, path, url)) return true;
     if (await familyRoute(req, res, method, path, url)) return true;
     if (await agendaRoute(req, res, method, path)) return true;
     if (await plansRoute(req, res, method, path)) return true;
@@ -358,6 +402,7 @@ export function createApp(deps: AppDeps): App {
     }
 
     if (method === 'GET' && path === '/api/bootstrap') {
+      if (actorOf(req) === 'direct') screens.renew(req, res);
       sendJson(res, 200, {
         settings: readSettings(db),
         ha: { configured: ha !== null, connected: ha?.connected ?? false },
@@ -430,37 +475,9 @@ export function createApp(deps: AppDeps): App {
     }
 
     if (method === 'POST' && path === '/api/admin/login') {
-      const stored = getSecret(db, 'pin_hash');
-      if (!stored) throw new HttpError(409, 'pin_not_set');
-      const lock = limiter.remainingLockMs();
-      if (lock > 0) {
-        sendJson(res, 429, { error: 'locked', retry_after_s: Math.ceil(lock / 1000) });
-        return true;
-      }
+      if (!pinSet()) throw new HttpError(409, 'pin_not_set');
       const body = (await readJson(req)) as { pin?: unknown };
-      // SECURITY: reserve the attempt synchronously, before the async scrypt check (see LoginLimiter).
-      if (!limiter.tryBegin()) {
-        const wait = limiter.remainingLockMs();
-        sendJson(res, 429, wait > 0 ? { error: 'locked', retry_after_s: Math.ceil(wait / 1000) } : { error: 'busy', retry_after_s: 1 });
-        return true;
-      }
-      let ok = false;
-      try {
-        ok = isValidPinFormat(body.pin) && (await verifyPin(body.pin, stored));
-      } finally {
-        limiter.finish(ok);
-      }
-      if (!ok) {
-        log.warn('admin login failed', { actor: actorOf(req) });
-        // SECURITY: same budget (the limiter already counted this failure); only the answer changes: the
-        // failure that starts the lock says so at once, so the wall shows the countdown instead of "wrong PIN".
-        const lock = limiter.remainingLockMs();
-        if (lock > 0) {
-          sendJson(res, 429, { error: 'locked', retry_after_s: Math.ceil(lock / 1000) });
-          return true;
-        }
-        throw new HttpError(401, 'wrong_pin');
-      }
+      if (!(await checkPin(req, res, body.pin))) return true;
       sendJson(res, 200, { token: sessions.create(), idle_timeout_s: sessions.idleMs / 1000 });
       return true;
     }
@@ -786,6 +803,12 @@ export function createApp(deps: AppDeps): App {
         throw new HttpError(403, 'bad_host');
       }
       const url = new URL(req.url ?? '/', 'http://localhost');
+      // SECURITY: an unpaired LAN browser gets the app's own files and nothing else, not even read-only.
+      if (actorOf(req) === 'direct' && url.pathname.startsWith('/api/') && url.pathname !== '/api/health' && !url.pathname.startsWith('/api/pair/')) {
+        const screen = screens.identify(req);
+        if (screen === null) throw new HttpError(401, 'pairing_required');
+        screens.track(screen, res);
+      }
       if (await route(req, res, url)) return;
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed');
       serveStatic(req, res, url.pathname);

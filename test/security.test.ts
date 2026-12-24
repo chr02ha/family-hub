@@ -9,10 +9,10 @@ import { startStack } from './helpers.ts';
 const H = { 'content-type': 'application/json', 'x-fh': '1' };
 
 /** fetch() cannot set Host, so use node:http directly. */
-function getWithHost(base: string, path: string, host: string | null): Promise<number> {
+function getWithHost(base: string, path: string, host: string | null, cookie = ''): Promise<number> {
   const u = new URL(base);
   return new Promise((resolve, reject) => {
-    const req = request({ host: u.hostname, port: u.port, path, method: 'GET', setHost: host !== null, headers: host === null ? {} : { host } }, (res) => {
+    const req = request({ host: u.hostname, port: u.port, path, method: 'GET', setHost: host !== null, headers: { ...(host === null ? {} : { host }), ...(cookie ? { cookie } : {}) } }, (res) => {
       res.resume();
       resolve(res.statusCode ?? 0);
     });
@@ -68,7 +68,7 @@ test('http: direct clients with a foreign Host (DNS rebinding) are refused; loca
     // Node itself answers 400 to HTTP/1.1 without Host; either way it never reaches the app.
     assert.ok([400, 403].includes(await getWithHost(s.base, '/api/bootstrap', null)), 'missing Host');
     for (const host of ['127.0.0.1:8100', '192.168.1.20:8100', '[::1]:8100', 'localhost:8100', 'homeassistant.local:8100', 'homeassistant:8100', 'pi.home.arpa', 'HUB.example.net:8100']) {
-      assert.equal(await getWithHost(s.base, '/api/bootstrap', host), 200, host);
+      assert.equal(await getWithHost(s.base, '/api/bootstrap', host, s.screenCookie), 200, host);
     }
   } finally {
     await s.stop();

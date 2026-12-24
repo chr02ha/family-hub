@@ -406,6 +406,20 @@ export const MIGRATIONS: Migration[] = [
     name: 'binding_size',
     sql: `ALTER TABLE ha_bindings ADD COLUMN size TEXT CHECK (size IS NULL OR size IN ('s', 'w', 'l'));`,
   },
+  {
+    // Paired screens (screens.ts). COMPLIANCE: device label, LAN address and dates only; the token
+    // itself is never stored, only its hash.
+    id: 21,
+    name: 'screens',
+    sql: `CREATE TABLE screens (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      address TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL
+    ) STRICT;`,
+  },
 ];
 
 /** `upTo` exists for tests of a data-copying migration (start from an older schema). */

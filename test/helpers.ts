@@ -1,5 +1,5 @@
 import type { PhotoFrame } from '../server/photos.ts';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +15,18 @@ export const silentLog = createLogger('error', () => {});
 export function randomToken(): string {
   return randomBytes(16).toString('hex');
 }
+
+// The wall screen in the tests is a paired one: requests made with fetch() carry its cookie.
+// Tests of unpaired access send their own `cookie` header (or use node:http).
+const screenCookies = new Map<string, string>(); // origin -> cookie
+const realFetch = globalThis.fetch;
+globalThis.fetch = ((input: any, init: RequestInit = {}) => {
+  const cookie = screenCookies.get(new URL(input instanceof Request ? input.url : String(input)).origin);
+  if (!cookie) return realFetch(input, init);
+  const headers = new Headers(init.headers ?? (input instanceof Request ? input.headers : undefined));
+  if (!headers.has('cookie')) headers.set('cookie', cookie);
+  return realFetch(input, { ...init, headers });
+}) as typeof fetch;
 
 export function waitFor(cond: () => boolean, ms = 3000): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -57,8 +69,15 @@ export async function startStack(opts: { weatherFeatures?: number; notesList?: b
   const app = createApp({ config, db, ha, log: silentLog, now: opts.now, onFamilyChange: opts.onFamilyChange, frame: opts.frame });
   await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${(app.server.address() as { port: number }).port}`;
+  const screenToken = randomBytes(32).toString('base64url');
+  const at = new Date().toISOString();
+  db.prepare('INSERT INTO screens (name, address, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)')
+    .run('test wall', '127.0.0.1', createHash('sha256').update(screenToken).digest('hex'), at, at);
+  const screenCookie = `fh_screen=${screenToken}`;
+  screenCookies.set(base, screenCookie);
   return {
     base,
+    screenCookie,
     fake,
     ha,
     db,
