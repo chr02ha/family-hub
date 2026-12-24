@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
@@ -140,7 +141,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={close}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={t('admin.title')}>
+<div class="sheet" role="dialog" aria-modal="true" use:dialog={close} aria-label={t('admin.title')}>
   <button type="button" class="close" onclick={close} aria-label={t('admin.close')}>✕</button>
 
   {#if mode === 'login'}

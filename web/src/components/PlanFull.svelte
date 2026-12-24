@@ -1,6 +1,7 @@
 <script lang="ts">
   // One floor plan on the whole screen. Devices work as on the block (tap = toggle / sheet); arrows or a
   // swipe go to the other levels; ✕, Escape, edit mode or 2 idle minutes close it (the wall must not stay stuck here).
+  import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { mdiChevronLeft, mdiChevronRight, mdiClose } from '@mdi/js';
   import { dash, type Plan } from '../lib/dashboard.svelte';
@@ -50,7 +51,7 @@
 
 {#if plan}
   <div use:portal>
-    <div class="planfull" role="dialog" aria-modal="true" aria-label={nameOf(plan)} tabindex="-1"
+    <div class="planfull" role="dialog" aria-modal="true" use:dialog aria-label={nameOf(plan)} tabindex="-1"
       onpointerdown={poke} use:swipe={{ enabled: plans.length > 1, onswipe: (d) => go(d) }}>
       <header>
         <h2>{nameOf(plan)}</h2>

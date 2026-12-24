@@ -190,7 +190,7 @@
     const next = pages[index + dir];
     // On the first phone page, pull-to-refresh is the only vertical action available at the top.
     // Global overscroll containment disables Safari/HA's native refresh, so perform it here.
-    if (!next && dir === -1 && index === 0) {
+    if (!next && dir === -1 && index === 0 && !app.editing) {
       window.location.reload();
       return true;
     }
@@ -300,6 +300,13 @@
     q.addEventListener('change', on);
     return () => q.removeEventListener('change', on);
   });
+  // Phones: many tabs scroll sideways, so the current one is brought into view.
+  $effect(() => {
+    const id = current.id;
+    void pages.length;
+    if (wide || !app.ready) return;
+    void tick().then(() => document.querySelector(`nav.pages [data-sort-id="${CSS.escape(id)}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
+  });
   const pageGlobals = $derived(
     wide || current.id === pages[0]?.id ? globals : globals.filter((id) => id === 'nav' || id === 'tools'),
   );
@@ -389,7 +396,7 @@
     {#if pages.length > 1 || app.actor === 'ingress' || app.editing}
       <!-- One paper bar; the current page is the ink pill. Edit mode: a grip to reorder, the current tab opens its editor
            (pencil), "+" adds a page. -->
-      <nav class="pages" class:single={pages.length < 2 && !app.editing} aria-label={t('widget.pages')}
+      <nav class="pages" style:--acts={2 + (app.editing ? Number(app.arranging) : Number(nvrReady()))} class:single={pages.length < 2 && !app.editing} aria-label={t('widget.pages')}
         use:sortable={{ enabled: app.editing, ids: pages.map((w) => w.id), onchange: (ids) => (tabOrder = ids), ondrop: saveTabs }}>
         {#each pages as w (w.id)}
           {@const on = w.id === current.id}
@@ -414,23 +421,23 @@
             <span class="label">{t('pages.add')}</span>
           </button>
         {/if}
-        <!-- Phones: the page tabs swipe sideways together with these actions. -->
+        <!-- Phones: the page tabs swipe sideways; these actions stay pinned on the right (--k = slots from the edge). -->
         {#if nvrReady() && !app.editing}
-          <button type="button" class="nav-admin first nav-nvr" onclick={() => ((nvrCall = { camera: null, seq: nvrCall.seq + 1, button: false }), (nvrOpen = true))} aria-label={t('nvr.open')}>
+          <button type="button" class="nav-admin first nav-nvr" style:--k={2} onclick={() => ((nvrCall = { camera: null, seq: nvrCall.seq + 1, button: false }), (nvrOpen = true))} aria-label={t('nvr.open')}>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiCctv} fill="currentColor" /></svg>
           </button>
         {/if}
         {#if app.editing}
-          <button type="button" class="nav-admin first" class:arranging={app.arranging} aria-pressed={app.arranging} onclick={toggleArrange}
+          <button type="button" class="nav-admin first" style:--k={app.arranging ? 2 : 1} class:arranging={app.arranging} aria-pressed={app.arranging} onclick={toggleArrange}
             aria-label={t('layout.arrange')}>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiViewDashboardEditOutline} fill="currentColor" /></svg>
           </button>
         {:else}
-          <button type="button" class="nav-admin first" onclick={() => (adminOpen = true)}>
+          <button type="button" class="nav-admin first" style:--k={1} onclick={() => (adminOpen = true)}>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiCogOutline} fill="currentColor" /></svg> {t('nav.admin')}
           </button>
         {/if}
-        <button type="button" class="nav-admin nav-edit" class:editing={app.editing} aria-pressed={app.editing} onclick={toggleEdit}
+        <button type="button" class="nav-admin nav-edit" style:--k={app.editing && app.arranging ? 1 : 0} class:editing={app.editing} aria-pressed={app.editing} onclick={toggleEdit}
           aria-label={app.editing ? t('edit.done') : t('edit.start')}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
@@ -438,7 +445,7 @@
           </svg>
         </button>
         {#if app.editing && app.arranging}
-          <button type="button" class="nav-admin" onclick={() => (adding = true)} aria-label={t('widgets.title')}>
+          <button type="button" class="nav-admin" style:--k={0} onclick={() => (adding = true)} aria-label={t('widgets.title')}>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiViewGridPlusOutline} fill="currentColor" /></svg>
           </button>
         {/if}
@@ -856,6 +863,7 @@
     /* Phone navigation uses icons only; each tab keeps its title as an accessible name. */
     .pages {
       overflow-x: auto;
+      scroll-padding-right: calc(var(--acts, 2) * (var(--tap) + var(--sp-1)));
       justify-content: flex-start;
       gap: var(--sp-1);
     }
@@ -911,7 +919,8 @@
       display: flex;
     }
     .pages .nav-admin {
-      position: relative;
+      position: sticky;
+      right: calc(var(--k, 0) * (var(--tap) + var(--sp-1)));
       flex: 0 0 var(--tap);
       z-index: 1;
       background: var(--paper);

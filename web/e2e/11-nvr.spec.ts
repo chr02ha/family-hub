@@ -181,6 +181,7 @@ test('NVR: a live stream that never sends a picture falls back to snapshots', as
   await page.goto('./');
   await page.locator('.tools').getByRole('button', { name: 'Camere' }).click();
   await page.locator('.nvr').getByRole('button', { name: 'Rezoluție mare (live)' }).click();
+  await expect(tiles(page)).not.toContainText('● live');
   await expect(tiles(page)).toContainText('Live indisponibil acum', { timeout: 15_000 });
   await expect(tiles(page).locator('img')).toHaveAttribute('src', /^blob:/);
   await setCams(request, info, []);

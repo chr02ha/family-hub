@@ -1,5 +1,6 @@
 <script lang="ts">
   // Centered sheet over a scrim, moved to <body> (opened from inside grid blocks). Closes itself when edit mode ends.
+  import { dialog } from '../lib/dialog';
   import type { Snippet } from 'svelte';
   import { portal } from '../lib/portal';
   import { app } from '../lib/store.svelte';
@@ -15,7 +16,7 @@
 
 <div use:portal>
   <div class="scrim" role="presentation" onclick={onclose}></div>
-  <div class="sheet" class:wide role="dialog" aria-modal="true" aria-label={label}>
+  <div class="sheet" class:wide role="dialog" aria-modal="true" use:dialog={onclose} aria-label={label}>
     {#if close}<button type="button" class="fh-btn close" onclick={onclose} aria-label={t('admin.close')}>✕</button>{/if}
     {@render children()}
   </div>

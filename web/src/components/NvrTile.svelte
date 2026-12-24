@@ -7,7 +7,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../lib/i18n.svelte';
 
-  let { id, name, width, live, every = 1000 }: { id: string; name: string; width: 320 | 640 | 1280 | null; live: boolean; every?: number } = $props();
+  let { id, name, width, live, every = 1000, onplaying }: { id: string; name: string; width: 320 | 640 | 1280 | null; live: boolean; every?: number; onplaying?: (on: boolean) => void } = $props();
 
   let shown = $state(''); // the picture on screen (a finished one, never a half-loaded request)
   // Its blob URL lives across size changes: the old picture stays until the new size arrived.
@@ -59,13 +59,25 @@
   // A stream can connect and never send a frame: no error event then, only a black tile. No picture in time = give up.
   const FIRST_FRAME_MS = 10_000;
   let img = $state<HTMLImageElement>();
+  let started = $state(false);
   $effect(() => {
     void streamSrc;
-    if (!useLive) return;
-    const wait = setTimeout(() => {
-      if (img && !img.naturalWidth) liveFails = 2;
-    }, FIRST_FRAME_MS);
-    return () => clearTimeout(wait);
+    if (!useLive) {
+      started = false;
+      return;
+    }
+    const since = Date.now();
+    const poll = setInterval(() => {
+      if (img?.naturalWidth) started = true;
+      else if (Date.now() - since >= FIRST_FRAME_MS) liveFails = 2;
+      else return;
+      clearInterval(poll);
+    }, 250);
+    return () => clearInterval(poll);
+  });
+  $effect(() => {
+    onplaying?.(useLive && started);
+    return () => onplaying?.(false);
   });
   /** Removing the src makes the browser close the stream at once (not when the element is collected). */
   const closeOnDestroy = (node: HTMLImageElement): { destroy: () => void } => ({ destroy: () => node.removeAttribute('src') });
@@ -73,6 +85,7 @@
 
 {#if useLive}
   <img bind:this={img} src={streamSrc} alt={t('camera.alt', { name })} onerror={streamFailed} use:closeOnDestroy />
+  {#if !started}<span class="wait">{t('plans.loading')}</span>{/if}
 {:else if shown}
   <img src={shown} alt={t('camera.alt', { name })} />
 {:else}

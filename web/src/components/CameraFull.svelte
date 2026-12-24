@@ -2,6 +2,7 @@
   // A camera on the whole screen: live MJPEG through the backend when the camera has a stream, else the
   // snapshot every 5 s. Closes with the button, Escape, or by itself after 5 minutes (no stream left open).
   // COMPLIANCE: nothing is stored; the picture exists only while this view is open.
+  import { dialog } from '../lib/dialog';
   import { onDestroy } from 'svelte';
   import { control, dash } from '../lib/dashboard.svelte';
   import { selectOption } from '../lib/media';
@@ -29,20 +30,25 @@
   const src = $derived(live && !failed ? `./api/camera/${entityId}/stream` : `./api/camera/${entityId}/snapshot?t=${tick}`);
   // A stream can connect and never send a frame (no error event): fall back to pictures after 10 s.
   let img = $state<HTMLImageElement>();
+  let shown = $state(false);
   $effect(() => {
-    if (!live) return;
-    const wait = setTimeout(() => {
-      if (img && !img.naturalWidth) failed = true;
-    }, 10_000);
-    return () => clearTimeout(wait);
+    const since = Date.now();
+    const poll = setInterval(() => {
+      if (img?.naturalWidth) shown = true;
+      else if (live && !failed && Date.now() - since >= 10_000) failed = true;
+      else return;
+      if (shown) clearInterval(poll);
+    }, 250);
+    return () => clearInterval(poll);
   });
 </script>
 
 <svelte:window onkeydown={(ev) => ev.key === 'Escape' && onclose()} />
-<div class="camfull" role="dialog" aria-modal="true" aria-label={e?.name ?? entityId} use:portal>
+<div class="camfull" role="dialog" aria-modal="true" aria-label={e?.name ?? entityId} use:portal use:dialog>
   <img bind:this={img} {src} alt={t('camera.alt', { name: e?.name ?? entityId })} onerror={() => (failed = true)} />
+  {#if !shown}<span class="wait">{t('plans.loading')}</span>{/if}
   <div class="bar">
-    <span class="name">{e?.name ?? entityId}{#if live && !failed}<span class="live">● {t('camera.live')}</span>{/if}</span>
+    <span class="name">{e?.name ?? entityId}{#if live && !failed && shown}<span class="live">● {t('camera.live')}</span>{/if}</span>
     <span class="acts">
       {#if priv}
         <button type="button" class="fh-btn shut" aria-pressed={priv.state === 'on'}
@@ -72,6 +78,14 @@
     width: 100vw;
     height: 100vh;
     height: 100dvh;
+  }
+  .wait {
+    position: absolute;
+    top: 45%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: var(--fs-md);
   }
   img {
     width: 100%;

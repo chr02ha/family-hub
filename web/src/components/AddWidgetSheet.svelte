@@ -1,5 +1,6 @@
 <script lang="ts">
   // Arrange mode "+": turn widgets of this page (and of the other pages) on or off.
+  import { dialog } from '../lib/dialog';
   import { t } from '../lib/i18n.svelte';
   import { portal } from '../lib/portal';
   import { newDeviceWidget } from '../lib/widgets.svelte';
@@ -18,7 +19,7 @@
 
 <div use:portal>
   <div class="scrim" role="presentation" onclick={onclose}></div>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addw-title">
+  <div class="sheet" role="dialog" aria-modal="true" use:dialog={onclose} aria-labelledby="addw-title">
     <button type="button" class="fh-btn close" onclick={onclose} aria-label={t('admin.close')}>✕</button>
     <h2 id="addw-title">{t('widgets.title')}</h2>
     <p class="fh-note">{t('widgets.hint')}</p>

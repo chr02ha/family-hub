@@ -1,6 +1,7 @@
 <script lang="ts">
   // Parent decisions from the wall: approve/reject chores, redeem a reward. Always behind the PIN
   // (or HA Ingress); on the kiosk the PIN session ends when the sheet closes.
+  import { dialog } from '../lib/dialog';
   import { api } from '../lib/api';
   import { fam, loadFamily, type BoardMember } from '../lib/family.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -79,7 +80,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={close}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={t('family.parentTitle')}>
+<div class="sheet" role="dialog" aria-modal="true" use:dialog={close} aria-label={t('family.parentTitle')}>
   <button type="button" class="fh-btn close" onclick={close} aria-label={t('admin.close')}>✕</button>
   {#if !app.admin}
     {#if !app.pinSet}
