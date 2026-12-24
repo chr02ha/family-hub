@@ -15,9 +15,15 @@ test.use({
 const current = (page: Page) => page.locator('nav.pages button.tabbtn[aria-current="page"]');
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
+/** One finger dragged across the screen in steps (synthesizeScrollGesture does not scroll in headless Chromium). */
 async function finger(page: Page, x: number, y: number, dx: number, dy: number): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.synthesizeScrollGesture', { x, y, xDistance: dx, yDistance: dy, gestureSourceType: 'touch', speed: 800, preventFling: true });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 12, y: y + (dy * i) / 12 }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
 }
 
