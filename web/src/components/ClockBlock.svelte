@@ -71,7 +71,7 @@
     background: var(--lit);
     color: var(--on-lit);
   }
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .cq {
       height: auto;
       container-type: inline-size;
@@ -148,7 +148,7 @@
   }
   /* Phones: no grid height to fill, so the time would take a quarter of the screen. One compact row:
      time with the date beside it, sizes from the width only. */
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .clock {
       display: flex;
       align-items: center;

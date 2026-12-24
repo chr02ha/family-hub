@@ -355,7 +355,7 @@
     background: var(--on-hero);
     color: var(--hero);
   }
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     /* The title on its own row, so it does not break word by word next to the buttons. */
     .bar {
       flex-wrap: wrap;

@@ -79,7 +79,7 @@ textarea {
 
 /* Phones (Ingress). The wall layout scales with the viewport; a phone gets a readable fixed base
    and page scroll instead. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   /* 12.5px so the 3.6rem touch targets stay >= 44 CSS px on phones. */
   html {
     font-size: 12.5px;

@@ -466,7 +466,7 @@
     font-size: var(--fs-sm);
   }
   /* Phones (< 768 px, Ingress): one column, the page scrolls (App.svelte). */
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     /* The bonus list ends the column (bottom of the page): the undo toast goes to the top there. */
     .toast {
       top: 1rem;

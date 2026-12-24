@@ -614,7 +614,7 @@
     color: var(--danger);
     font-weight: 600;
   }
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .tabs {
       display: none;
     }

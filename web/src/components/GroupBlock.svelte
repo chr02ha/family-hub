@@ -55,7 +55,7 @@
     return [1, 1];
   };
   let room = $state({ w: 0, h: 0, rem: 16 });
-  const phone = typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)') : null;
+  const phone = typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px), (pointer: coarse) and (max-height: 500px)') : null;
   let isPhone = $state(phone?.matches ?? false);
   let chipRoom = $state({ w: 0, h: 0, rem: 16 });
   const measure = (el: HTMLElement, which: 'grid' | 'chips' = 'grid'): { destroy: () => void } => {
@@ -398,7 +398,7 @@
     margin: 0;
     font-size: var(--fs-md);
   }
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .tgrid {
       flex: none;
       grid-template-rows: none;
