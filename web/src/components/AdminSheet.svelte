@@ -14,6 +14,7 @@
   import HomeAdmin from './HomeAdmin.svelte';
   import AdventAdmin from './AdventAdmin.svelte';
   import Select from './Select.svelte';
+  import ScreensAdmin from './ScreensAdmin.svelte';
   import { ZONES2, zoneCity } from '../lib/zones';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -333,6 +334,11 @@
         {@render sw(app.settings.mqtt_enabled, t('admin.mqtt'), (v) => save({ mqtt_enabled: v }))}
       </div>
       <RadioAdmin />
+    </details>
+
+    <details class="sec">
+      <summary>{t('screens.title')}</summary>
+      <ScreensAdmin />
     </details>
 
     <details class="sec">

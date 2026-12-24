@@ -31,7 +31,14 @@ cp .env.example .env        # set HA_URL and a long-lived access token (HA_TOKEN
 docker compose up -d --build
 ```
 
-Open `http://<host>:8099`. Without Ingress the first admin PIN cannot be created from the wall by design; run once with
+### Pairing screens
+
+A browser that opens the direct port sees only a QR code and a short code until a parent approves it: scan the QR with
+a phone and enter the parent PIN, or type the code in Home Assistant under Admin → General → Screens (create the PIN
+there first). Screens stay paired until removed from that list. After updating from a version without pairing, every
+existing wall screen or direct-access phone has to be paired once. Home Assistant Ingress needs no pairing.
+
+Standalone: open `http://<host>:8099`. Without Ingress the first admin PIN cannot be created from the wall by design; run once with
 `TRUST_INGRESS=true` and `INGRESS_PEER=<the IP of the machine you set it up from>` to create it, then remove both.
 
 ## Requirements

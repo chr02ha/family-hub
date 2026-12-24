@@ -62,6 +62,15 @@ SQLite in `/data/family-hub.db` (WAL), migrations in `server/db.ts`.
   (the kiosk): admin actions need a PIN session. **Never trust `X-Ingress-Path` or any header for
   identity; only the socket peer.**
 - **First PIN can only be created from `ingress`.** The kiosk can never set the first PIN.
+- **Screen pairing** (`server/screens.ts`): a `direct` request to `/api/*` without a paired screen cookie gets
+  401 `pairing_required`, reads included. Public: static app files, `/api/health` and `/api/pair/*`
+  (`start`, `poll`, `request?code=`, `approve`). The new screen receives a 6-character code (5 min, shown with a QR
+  `#pair=CODE`) and a secret only it holds; approval needs ingress, a PIN session or the PIN itself (same limiter as
+  login); only the holder of the secret then gets the `fh_screen` cookie (HttpOnly, SameSite=Strict, 400 days,
+  renewed on load), stored server-side as SHA-256. Pending requests are in memory (30, 3 per address). Admin lists
+  and removes screens (`GET/DELETE /api/admin/screens[/<id>]`); removal closes that screen's open responses
+  (events, camera streams). Screens are not in backups. The direct port is plain HTTP, so someone who can
+  intercept LAN traffic can still copy the cookie. Tests: `test/screens.test.ts`.
 - **PIN:** 4-8 digits, scrypt (N=16384) with salt, only the hash is stored (`secret:pin_hash`).
   Global login limiter: 5 failures -> 5 min lock (even the right PIN is refused while locked); the failure that
   starts the lock already answers 429 `locked` with `retry_after_s`.

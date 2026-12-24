@@ -15,6 +15,7 @@ export default defineConfig({
   testMatch: '**/ui-audit.spec.ts',
   testIgnore: [],
   outputDir: `${auditDir}/test-results/ui-audit`,
+  globalSetup: `${auditDir}/e2e/pair-setup.ts`,
   globalTeardown: `${auditDir}/e2e/teardown.ts`,
   projects: [
     {
