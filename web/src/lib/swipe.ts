@@ -11,13 +11,30 @@ export interface SwipeOptions {
 }
 
 const OWN_GESTURE = 'input, textarea, select, [role="slider"], [role="dialog"], [data-sort-handle], [data-noswipe], .gh, nav.pages';
+const EDGE_EPS = 6;
+const OVERFLOW_EPS = 6;
+const EDGE_BACK_PX = 24;
+const SWIPE_MAX_MS = 1000;
+const HORIZ_RATIO = 1.35;
+const VERT_RATIO = 1.35;
+const SCROLL_DRIFT_MAX = 12;
 
 type ScrollEdges = { top: boolean; bottom: boolean };
-type Start = { x: number; y: number; t: number; target: Element; edges: ScrollEdges | null };
+type Start = {
+  x: number;
+  y: number;
+  lastX: number;
+  lastY: number;
+  t: number;
+  scrollTop: number;
+  axis: 'x' | 'y' | null;
+  target: Element;
+  edges: ScrollEdges | null;
+};
 
 function scrollsSideways(el: Element | null, root: Element): boolean {
   for (let e = el; e && e !== root; e = e.parentElement) {
-    if (e.scrollWidth > e.clientWidth + 1) {
+    if (e.scrollWidth > e.clientWidth + OVERFLOW_EPS) {
       const ox = getComputedStyle(e).overflowX;
       if (ox === 'auto' || ox === 'scroll') return true;
     }
@@ -28,7 +45,7 @@ function scrollsSideways(el: Element | null, root: Element): boolean {
 function hasNestedVerticalScroller(el: Element | null, root: Element): boolean {
   for (let e = el; e && e !== root; e = e.parentElement) {
     if (e === document.body || e === document.documentElement) continue;
-    if (e.scrollHeight > e.clientHeight + 1) {
+    if (e.scrollHeight > e.clientHeight + OVERFLOW_EPS) {
       const oy = getComputedStyle(e).overflowY;
       if (oy === 'auto' || oy === 'scroll') return true;
     }
@@ -36,12 +53,18 @@ function hasNestedVerticalScroller(el: Element | null, root: Element): boolean {
   return false;
 }
 
+function scrollTopNow(): number {
+  const root = document.scrollingElement ?? document.documentElement;
+  return Math.max(root.scrollTop, document.body.scrollTop, window.scrollY);
+}
+
 function pageEdges(): ScrollEdges {
   const root = document.scrollingElement ?? document.documentElement;
-  const top = Math.max(root.scrollTop, document.body.scrollTop, window.scrollY);
+  const top = scrollTopNow();
+  const viewportH = Math.max(window.innerHeight, root.clientHeight);
   const height = Math.max(root.scrollHeight, document.body.scrollHeight);
-  const max = Math.max(0, height - window.innerHeight);
-  return { top: top <= 1, bottom: max <= 1 || top >= max - 1 };
+  const max = Math.max(0, height - viewportH);
+  return { top: top <= EDGE_EPS, bottom: max <= EDGE_EPS || top >= max - EDGE_EPS };
 }
 
 export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
@@ -56,26 +79,34 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
     start = {
       x,
       y,
+      lastX: x,
+      lastY: y,
       t: Date.now(),
+      scrollTop: scrollTopNow(),
+      axis: null,
       target: el,
       edges: opts.onvertical && !hasNestedVerticalScroller(el, node) ? pageEdges() : null,
     };
   };
-  const end = (x: number, y: number): void => {
+  const end = (x: number, y: number, fromCancel = false): void => {
     const s = start;
     start = null;
     if (!s || !opts.enabled) return;
     const dx = x - s.x;
     const dy = y - s.y;
-    const min = parseFloat(getComputedStyle(document.documentElement).fontSize) * 5;
+    const min = Math.min(parseFloat(getComputedStyle(document.documentElement).fontSize) * 4, 56);
+    const scrollDelta = Math.abs(scrollTopNow() - s.scrollTop);
     // A text selection made with the mouse is not a swipe.
     if (String(window.getSelection() ?? '').trim()) return;
-    if (Date.now() - s.t <= 700 && Math.abs(dx) >= min && Math.abs(dx) >= Math.abs(dy) * 1.8) {
+    if (Date.now() - s.t <= SWIPE_MAX_MS && Math.abs(dx) >= min && Math.abs(dx) >= Math.abs(dy) * HORIZ_RATIO && scrollDelta <= SCROLL_DRIFT_MAX) {
+      // Avoid stealing Android One UI / iOS edge-back gestures when recovering from touchcancel.
+      if (fromCancel && (s.x < EDGE_BACK_PX || s.x > window.innerWidth - EDGE_BACK_PX)) return;
       opts.onswipe(dx < 0 ? 1 : -1);
       return;
     }
+    if (fromCancel) return;
     const edges = s.edges;
-    if (!edges || Math.abs(dy) < min || Math.abs(dy) < Math.abs(dx) * 1.4) return;
+    if (!edges || scrollDelta > EDGE_EPS || Math.abs(dy) < min || Math.abs(dy) < Math.abs(dx) * VERT_RATIO) return;
     // At the bottom, an upward finger motion asks for the next page; at the top, downward asks for the previous one.
     if ((dy < 0 && edges.bottom) || (dy > 0 && edges.top)) opts.onvertical?.(dy < 0 ? 1 : -1);
   };
@@ -83,6 +114,18 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
   const touchstart = (e: TouchEvent): void => {
     if (e.touches.length !== 1) return void (start = null);
     begin(e.target, e.touches[0]!.clientX, e.touches[0]!.clientY);
+  };
+  const touchmove = (e: TouchEvent): void => {
+    if (!start) return;
+    if (e.touches.length !== 1) return void (start = null);
+    const t = e.touches[0]!;
+    start.lastX = t.clientX;
+    start.lastY = t.clientY;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (!start.axis && Math.hypot(dx, dy) >= 12) {
+      start.axis = Math.abs(dx) >= Math.abs(dy) * 1.25 ? 'x' : 'y';
+    }
   };
   const touchend = (e: TouchEvent): void => {
     const t = e.changedTouches[0];
@@ -114,9 +157,16 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       }
     }
   };
-  const cancel = (): void => void (start = null);
+  const cancel = (): void => {
+    if (start && start.axis === 'x' && (start.lastX !== start.x || start.lastY !== start.y)) {
+      end(start.lastX, start.lastY, true);
+    } else {
+      start = null;
+    }
+  };
 
   node.addEventListener('touchstart', touchstart, { passive: true });
+  node.addEventListener('touchmove', touchmove, { passive: true });
   node.addEventListener('touchend', touchend, { passive: true });
   node.addEventListener('touchcancel', cancel, { passive: true });
   node.addEventListener('pointerdown', pointerdown);
@@ -128,6 +178,7 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
     },
     destroy() {
       node.removeEventListener('touchstart', touchstart);
+      node.removeEventListener('touchmove', touchmove);
       node.removeEventListener('touchend', touchend);
       node.removeEventListener('touchcancel', cancel);
       node.removeEventListener('pointerdown', pointerdown);

@@ -84,12 +84,24 @@ textarea {
   html {
     font-size: 12.5px;
   }
+  /* Inner blocks pass the scroll on to the page; the page itself does not, so the browser's own pull-to-refresh
+     stays off (the app reloads itself, and never while editing). */
+  * {
+    overscroll-behavior: auto;
+  }
+  html {
+    overscroll-behavior-y: contain;
+  }
+  html,
   body {
-    overflow: auto;
+    overflow: visible;
+    overflow-x: clip;
+    overscroll-behavior-y: contain;
   }
   [role='dialog'] {
     width: calc(100vw - 1.6rem) !important;
     max-height: calc(100vh - 2rem) !important;
+    overscroll-behavior: contain;
   }
 }
 

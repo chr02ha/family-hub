@@ -444,6 +444,7 @@
       width: 100%;
       height: auto;
       aspect-ratio: var(--ar);
+      touch-action: pan-y pinch-zoom;
     }
   }
 </style>
