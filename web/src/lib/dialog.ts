@@ -43,12 +43,18 @@ export const dialog: Action<HTMLElement, (() => void) | undefined> = (node, clos
   const wait = setTimeout(() => {
     if (!node.contains(document.activeElement)) node.focus({ preventScroll: true });
   });
+  // The content can change under the focus (PIN pad, then the settings): keep it in the top dialog.
+  const content = new MutationObserver(() => {
+    if (open[open.length - 1] === entry && document.activeElement === document.body) node.focus({ preventScroll: true });
+  });
+  content.observe(node, { childList: true, subtree: true });
   return {
     update(next) {
       entry.close = next;
     },
     destroy() {
       clearTimeout(wait);
+      content.disconnect();
       open.splice(open.indexOf(entry), 1);
       if (!open.length) window.removeEventListener('keydown', onKey, true);
       // Not back into a text field: on the wall that would bring up the on-screen keyboard.
