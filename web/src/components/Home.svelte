@@ -47,7 +47,7 @@
     height: 100%;
   }
   /* Phones (< 768 px, Ingress): blocks follow each other (GridStage); a plan needs a height of its own. */
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .planbox {
       height: auto;
     }

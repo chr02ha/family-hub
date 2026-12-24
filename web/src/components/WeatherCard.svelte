@@ -175,7 +175,7 @@
     font-size: var(--fs-xs);
     color: var(--ink);
   }
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .weather {
       container-type: normal; /* phones: the card grows with its content (size containment would collapse it) */
     }

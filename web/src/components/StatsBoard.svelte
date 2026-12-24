@@ -138,7 +138,7 @@
     pointer-events: none;
     background: linear-gradient(to right, transparent, var(--wall));
   }
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .cq {
       height: auto;
       container-type: inline-size;
@@ -309,7 +309,7 @@
     color: var(--ink-soft);
   }
   /* Phones (< 768 px, Ingress): one column, the page scrolls (App.svelte). */
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .grid,
     .grid.few {
       grid-template-columns: minmax(0, 1fr);

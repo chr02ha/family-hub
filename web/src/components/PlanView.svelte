@@ -428,7 +428,7 @@
   }
   /* On phones the plan follows the image's natural aspect ratio. A fixed viewport height
      leaves a large blank panel after wide plans and pushes the next widget far down. */
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .cell:not(.full) {
       height: auto;
       grid-template-rows: auto;

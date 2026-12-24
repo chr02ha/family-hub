@@ -29,7 +29,7 @@ export function fitZoom(el: HTMLElement, floor = FIT_FLOOR): number {
 export function fit(el: HTMLElement, enabled: boolean | number) {
   let on = enabled;
   let frame = 0;
-  const phone = window.matchMedia('(max-width: 767px)');
+  const phone = window.matchMedia('(max-width: 767px), (pointer: coarse) and (max-height: 500px)');
   const run = (): void => {
     frame = 0;
     const z = on !== false && !phone.matches ? fitZoom(el, typeof on === 'number' ? on : FIT_FLOOR) : 1;

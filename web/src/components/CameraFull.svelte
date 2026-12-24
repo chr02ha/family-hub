@@ -125,7 +125,7 @@
     background: var(--paper);
     color: var(--ink);
   }
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     /* base.css gives ordinary mobile dialogs margins; full screen camera must cover the whole HA webview. */
     .camfull {
       width: 100vw !important;

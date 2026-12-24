@@ -182,7 +182,7 @@
     font-size: var(--fs-md);
   }
   /* Phones: 1rem = 12.5px, the points button needs its own 44 px width. */
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .points {
       min-width: var(--tap);
     }
