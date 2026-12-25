@@ -27,6 +27,17 @@ async function finger(page: Page, x: number, y: number, dx: number, dy: number):
   await cdp.detach();
 }
 
+/** Waits until momentum scrolling is over: a swipe made while the page still glides is ignored, on purpose. */
+async function settled(page: Page): Promise<void> {
+  let last = NaN;
+  await expect.poll(async () => {
+    const y = await scrollY(page);
+    const still = Math.abs(y - last) < 1;
+    last = y;
+    return still;
+  }, { intervals: [150] }).toBe(true);
+}
+
 /** Scroll the element to the middle of the screen and return a point on it. */
 async function middleOf(element: Locator): Promise<{ x: number; y: number }> {
   await element.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -67,6 +78,7 @@ test('S26 Ultra: the page scrolls from the floor plan and the device widget, and
     }
 
     // Home is the last page: back to the previous one first.
+    await settled(page);
     await finger(page, 70, 450, 220, 0);
     await expect(current(page)).not.toHaveAttribute('aria-label', home);
     await page.waitForTimeout(500);
