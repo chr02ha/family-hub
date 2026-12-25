@@ -65,6 +65,14 @@ test('custom outdoor page: media player, vacuum and cameras in device widgets', 
     await expect(vac.locator('.st b')).toHaveText('Curăță');
     await vac.getByRole('button', { name: 'La bază' }).click();
     await expect.poll(async () => (await fakeHa.calls(request)).some((c) => c.service === 'return_to_base')).toBeTruthy();
+    // Compact: the commands are icons only, the power is one dropdown.
+    await expect(vac.locator('.acts')).toHaveText('');
+    const power = vac.getByRole('button', { name: /^Putere:/ });
+    // Both projects share the fake HA: pick a value other than the current one.
+    const next = (await power.getAttribute('aria-label'))!.includes('Turbo') ? 'Strong' : 'Turbo';
+    await power.click();
+    await vac.getByRole('option', { name: next }).getByRole('button').click();
+    await expect.poll(async () => (await fakeHa.calls(request)).find((c) => c.service === 'set_fan_speed')?.data.fan_speed).toBe(next);
     await shot(page, info, '42-vacuum-sheet');
     await vac.getByRole('button', { name: 'Închide' }).click();
 

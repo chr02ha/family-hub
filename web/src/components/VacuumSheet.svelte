@@ -6,6 +6,7 @@
   import { onDestroy } from 'svelte';
   import { VAC_STATE, can, cleanRooms, vacuum, vacuumSpeed } from '../lib/media';
   import P from './P.svelte';
+  import Select from './Select.svelte';
   import SheetFrame from './SheetFrame.svelte';
 
   let { entityId, onclose }: { entityId: string; onclose: () => void } = $props();
@@ -40,11 +41,13 @@
     {#if e?.status}<span>{`· ${e.status}`}</span>{/if}
   </p>
   {#if e?.error}<p class="err" role="alert">⚠ {e.error.replace(/_/g, ' ')}</p>{/if}
+  <!-- Icons only, one row: compact, and the same signs as on a remote. The name stays for screen readers. -->
   <div class="acts">
     {#each ACTIONS as [a, icon, key] (a)}
       {#if can(e, a)}
-        <button type="button" class="fh-btn act" class:primary={a === 'start' && e?.state !== 'cleaning'} onclick={() => vacuum(entityId, a)}>
-          <P d={icon} size="2.2rem" /> {t(key)}
+        <button type="button" class="fh-btn act" class:primary={a === 'start' && e?.state !== 'cleaning'} onclick={() => vacuum(entityId, a)}
+          aria-label={t(key)} title={t(key)}>
+          <P d={icon} size="2.2rem" />
         </button>
       {/if}
     {/each}
@@ -60,11 +63,9 @@
     </div>
   {/if}
   {#if can(e, 'fan_speed') && e?.fan_speeds?.length}
-    <p class="fh-label">{t('vacuum.power')}</p>
-    <div class="fh-picks picks">
-      {#each e.fan_speeds as sp (sp)}
-        <button type="button" class="fh-btn" class:on={e.fan_speed === sp} aria-pressed={e.fan_speed === sp} onclick={() => vacuumSpeed(entityId, sp)}>{sp}</button>
-      {/each}
+    <div class="power">
+      <span class="fh-label">{t('vacuum.power')}</span>
+      <Select label={t('vacuum.power')} value={e.fan_speed ?? null} options={e.fan_speeds.map((sp) => ({ value: sp, label: sp }))} onchange={(sp) => vacuumSpeed(entityId, sp)} />
     </div>
   {/if}
   {#if e?.parts && Object.keys(e.parts).length}
@@ -89,9 +90,16 @@
     font-size: var(--fs-md);
   }
   .acts {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    display: flex;
+    justify-content: center;
     gap: 0.8rem;
+  }
+  .power {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.8rem;
   }
   .picks {
     justify-content: flex-start;
@@ -128,12 +136,15 @@
     border-radius: var(--r-md);
     background: var(--card);
   }
+  /* Round, as large as the row allows (up to the main-tile size), never under the touch minimum. */
   .act {
-    min-height: 5.2rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.6rem;
-    font-size: var(--fs-md);
+    flex: 1 1 0;
+    min-width: var(--tap);
+    max-width: var(--tap-lg);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
   }
 </style>

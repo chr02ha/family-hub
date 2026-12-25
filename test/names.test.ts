@@ -1,4 +1,5 @@
 // Per device / sensor chart: hide its name on the wall. Refusals first.
+import { singleName } from '../server/dashboard.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { startStack } from './helpers.ts';
@@ -62,4 +63,10 @@ test('item size in a device widget: null = automatic, s / w / l only, partial PA
   } finally {
     await s.stop();
   }
+});
+
+test('names: a device name that HA repeats is shown once', () => {
+  assert.equal(singleName('ELA - Ground Floor ELA - Ground Floor'), 'ELA - Ground Floor');
+  assert.equal(singleName('Tom Tom'), 'Tom Tom');
+  assert.equal(singleName('Lumina living'), 'Lumina living');
 });

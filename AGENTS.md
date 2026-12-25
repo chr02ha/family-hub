@@ -16,6 +16,8 @@ Read this first at the start of a coding session. Use the linked source document
 
 ## High-value invariants
 
+- **UI: simple, intuitive, compact**, easy to use on a tablet even by a child: icon buttons for common commands,
+  dropdowns for long choices, no wasted space. See [design principles](docs/ui-components.md#design-principles).
 - The browser talks only to the Family Hub backend. The backend owns the HA token, validates every request, and exposes only the fixed service allowlist or narrower purpose-built routes.
 - Never send raw HA attributes or credentials to the browser. Preserve actor checks, entity binding checks, input bounds, CSRF and host checks.
 - Keep both locale files in sync: `web/src/locales/ro.json` and `web/src/locales/en.json`. Use the existing translation and date/time helpers.

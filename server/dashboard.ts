@@ -119,13 +119,20 @@ const rgbOf = (v: unknown): [number, number, number] | null =>
     ? (v.slice(0, 3).map((x) => Math.round(x as number)) as [number, number, number])
     : null;
 
+/** HA can join a device and an entity of the same name: "Ground floor robot Ground floor robot". Say it once. */
+export function singleName(name: string): string {
+  const half = /^(.+) \1$/.exec(name)?.[1];
+  // Only repeated phrases: a one-word repeat ("Tom Tom") can be the real name.
+  return half?.includes(' ') ? half : name;
+}
+
 export function entityView(s: HaState, ctx: ViewContext = {}): EntityView {
   const kind = kindOf(s.entity_id) ?? 'switch';
   const a = s.attributes;
   const view: EntityView = {
     entity_id: s.entity_id,
     kind,
-    name: typeof a.friendly_name === 'string' ? a.friendly_name : s.entity_id,
+    name: typeof a.friendly_name === 'string' ? singleName(a.friendly_name) : s.entity_id,
     state: s.state,
   };
   if (s.state === 'unavailable' || s.state === 'unknown') view.since = typeof s.last_changed === 'string' ? s.last_changed : null;
