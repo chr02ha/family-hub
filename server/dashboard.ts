@@ -121,7 +121,8 @@ const rgbOf = (v: unknown): [number, number, number] | null =>
 
 /** HA can join a device and an entity of the same name: "Ground floor robot Ground floor robot". Say it once. */
 export function singleName(name: string): string {
-  const half = /^(.+) \1$/.exec(name)?.[1];
+  // The two halves can differ in case or spacing ("Air purifier  Air Purifier").
+  const half = /^(.+) \1$/i.exec(name.replace(/\s+/g, ' ').trim())?.[1];
   // Only repeated phrases: a one-word repeat ("Tom Tom") can be the real name.
   return half?.includes(' ') ? half : name;
 }
