@@ -3,6 +3,16 @@
 The design system of Family Hub. Before writing a new control, use one of these. The e2e quality gate
 (`web/e2e/10-quality.spec.ts`) enforces the rules.
 
+## Design principles
+
+The wall and the tablet are used by the whole family: **a child must be able to use every everyday screen**.
+
+- **Simple.** One obvious action per thing; no settings or technical words on everyday screens.
+- **Intuitive.** Familiar icons (play, pause, stop, home) instead of sentences; the current state is visible at once.
+- **Compact.** A control takes only the room it needs, so a sheet fits without scrolling where possible. Common
+  commands are icon-only round buttons in one row (with `aria-label` and `title`); a choice with more than four
+  options is a `Select`, not a row or column of buttons. Compact never means under the touch sizes below.
+
 ## Tokens (`src/styles/tokens.css`, shared by every palette)
 
 | Group | Tokens | Rule |
@@ -40,7 +50,7 @@ The design system of Family Hub. Before writing a new control, use one of these.
 
 - **Labels.** The accessible name starts with the visible text (WCAG 2.5.3). Icon-only buttons have an `aria-label`.
   Scrolling lists are focusable and named.
-- **Focus.** One focus ring for every interactive role (`base.css`, accent colour).
+- **Focus.** One focus ring for every interactive role (`base.css`, ink colour; dark surfaces set `--focus`).
 - **Edit mode.** At most a grip and one edit target per item. Arrange mode makes the contents `inert`.
 - **Empty states.** An empty global block (no alerts, no thought) gives its room to its neighbours; it shows again
   while arranging.
