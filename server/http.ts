@@ -806,7 +806,10 @@ export function createApp(deps: AppDeps): App {
       // SECURITY: an unpaired LAN browser gets the app's own files and nothing else, not even read-only.
       if (actorOf(req) === 'direct' && url.pathname.startsWith('/api/') && url.pathname !== '/api/health' && !url.pathname.startsWith('/api/pair/')) {
         const screen = screens.identify(req);
-        if (screen === null) throw new HttpError(401, 'pairing_required');
+        if (screen === null) {
+          screens.clearIfPresent(req, res);
+          throw new HttpError(401, 'pairing_required');
+        }
         screens.track(screen, res);
       }
       if (await route(req, res, url)) return;
