@@ -67,6 +67,8 @@ test('item size in a device widget: null = automatic, s / w / l only, partial PA
 
 test('names: a device name that HA repeats is shown once', () => {
   assert.equal(singleName('ELA - Ground Floor ELA - Ground Floor'), 'ELA - Ground Floor');
+  assert.equal(singleName('Air purifier Air Purifier'), 'Air purifier');
+  assert.equal(singleName('ELA - Ground Floor\u00a0 ELA - Ground Floor '), 'ELA - Ground Floor');
   assert.equal(singleName('Tom Tom'), 'Tom Tom');
   assert.equal(singleName('Lumina living'), 'Lumina living');
 });
