@@ -48,7 +48,8 @@ button:active:not(:disabled):not([data-sort-handle]):not(.gh.move):not(.gh.size)
 }
 /* One focus ring for everything a keyboard can reach (the browser default is invisible on the dark palette). WCAG 2.4.7. */
 :is(button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex='-1']), [role='switch'], [role='tab'], [role='option'], [role='slider']):focus-visible {
-  outline: 0.2rem solid var(--accent);
+  /* Ink, not the accent: a light accent (amber) is barely visible on a light page. Dark surfaces set --focus. */
+  outline: 0.2rem solid var(--focus, var(--ink));
   outline-offset: 0.15rem;
 }
 @media (prefers-reduced-motion: reduce) {

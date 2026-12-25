@@ -2,6 +2,7 @@
   // The sensors of the energy / car widget, chosen from the widget's own pencil in edit mode (like the items
   // of a device widget), one row per value, each list with a search field.
   // SECURITY: admin session (edit mode); the server checks every entity id (server/home-config.ts).
+  import LoadError from './LoadError.svelte';
   import { api } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { app, type Settings } from '../lib/store.svelte';
@@ -10,10 +11,15 @@
 
   let { part }: { part: 'energy' | 'car' } = $props();
   let cat = $state<CatEntity[]>([]);
+  let failed = $state(false);
+  function loadCat(): void {
+    failed = false;
+    void api<{ entities: CatEntity[] }>('/admin/catalog?all=1').then((r) => (cat = r.entities)).catch(() => (failed = true));
+  }
   let err = $state('');
   $effect(() => {
     // Silent entities included: a car is often asleep / unavailable.
-    void api<{ entities: CatEntity[] }>('/admin/catalog?all=1').then((r) => (cat = r.entities)).catch(() => {});
+    loadCat();
   });
 
   const NONE: Option = { value: '', label: '—' };
@@ -52,4 +58,5 @@
     <Select search label={t(`home.${part}.${k}`)} value={cur(k)} options={o()} onchange={(v) => set(k, v)} />
   </div>
 {/each}
+{#if failed}<LoadError onretry={loadCat} />{/if}
 {#if err}<p class="fh-err" role="alert">{err}</p>{/if}

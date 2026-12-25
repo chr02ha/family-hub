@@ -133,4 +133,7 @@
       max-height: none !important;
     }
   }
+  .camfull :global(:focus-visible) {
+    --focus: var(--on-hero);
+  }
 </style>

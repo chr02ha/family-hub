@@ -149,6 +149,28 @@ test('screens: no PIN yet -> only Home Assistant can approve; codes expire; one 
   }
 });
 
+test('screens: a parent can name a screen at approval and rename it; bad names are refused', async () => {
+  const s = await startStack();
+  try {
+    const tv = browser(s.base); // ingress (trusted peer): no PIN needed
+    const start = (await tv.call('POST', '/pair/start', {})).data;
+    assert.equal((await tv.call('POST', '/pair/approve', { code: start.code, name: 'x'.repeat(41) })).status, 400);
+    assert.equal((await tv.call('POST', '/pair/approve', { code: start.code, name: '  Bucătărie ' })).status, 200);
+    await tv.call('POST', '/pair/poll', { secret: start.secret });
+    const last = async () => (await tv.call('GET', '/admin/screens')).data.screens.at(-1);
+    const added = await last();
+    assert.equal(added.name, 'Bucătărie');
+    assert.equal((await tv.call('PATCH', `/admin/screens/${added.id}`, { name: 'Hol' })).status, 200);
+    assert.equal((await last()).name, 'Hol');
+    assert.equal((await tv.call('PATCH', `/admin/screens/${added.id}`, { name: ' ' })).status, 400);
+    assert.equal((await tv.call('PATCH', '/admin/screens/9999', { name: 'Hol' })).status, 404);
+    s.config.trustIngress = false;
+    assert.equal((await tv.call('PATCH', `/admin/screens/${added.id}`, { name: 'Alt' })).status, 401);
+  } finally {
+    await s.stop();
+  }
+});
+
 test('screens: device label', () => {
   assert.equal(deviceLabel('Mozilla/5.0 (Linux; Android 16; SM-S948B) AppleWebKit/537.36 Chrome/142.0 Mobile Safari/537.36'), 'Android · Chrome');
   assert.equal(deviceLabel('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Safari/604.1'), 'iPad · Safari');

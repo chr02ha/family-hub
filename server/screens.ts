@@ -11,6 +11,7 @@
 // Screens are not part of backups: a restore keeps the screens this hub already has; a fresh install has none.
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { cleanLabel } from './bindings.ts';
 import type { Db } from './db.ts';
 import { HttpError, readJson, sendJson, windowLimiter } from './http-util.ts';
 import type { Logger } from './logger.ts';
@@ -217,8 +218,10 @@ export function createScreens(deps: ScreensDeps) {
     }
 
     if (method === 'POST' && path === '/api/pair/approve') {
-      const body = (await readJson(req)) as { code?: unknown; pin?: unknown } | null;
+      const body = (await readJson(req)) as { code?: unknown; pin?: unknown; name?: unknown } | null;
       const p = byCode(body?.code);
+      const name = cleanLabel(body?.name ?? null);
+      if (name === undefined) throw new HttpError(400, 'invalid_name');
       if (!deps.isAdmin(req)) {
         if (!deps.pinSet()) throw new HttpError(409, 'pin_not_set');
         if (!(await deps.checkPin(req, res, body?.pin))) return true;
@@ -227,6 +230,7 @@ export function createScreens(deps: ScreensDeps) {
         throw new HttpError(409, 'too_many_screens');
       }
       p.approved = true;
+      if (name) p.device = name;
       log.info('screen approved', { actor: deps.isIngress(req) ? 'ingress' : 'direct' });
       sendJson(res, 200, { ok: true, device: p.device });
       return true;
@@ -241,6 +245,15 @@ export function createScreens(deps: ScreensDeps) {
     }
 
     const one = /^\/api\/admin\/screens\/(\d+)$/.exec(path);
+    if (one && method === 'PATCH') {
+      deps.requireAdmin(req);
+      const body = (await readJson(req)) as { name?: unknown } | null;
+      const name = cleanLabel(body?.name);
+      if (!name) throw new HttpError(400, 'invalid_name');
+      if (!db.prepare('UPDATE screens SET name = ? WHERE id = ?').run(name, Number(one[1])).changes) throw new HttpError(404, 'not_found');
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
     if (one && method === 'DELETE') {
       deps.requireAdmin(req);
       const id = Number(one[1]);

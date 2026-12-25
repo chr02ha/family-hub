@@ -187,4 +187,7 @@
       min-width: var(--tap);
     }
   }
+  .card :global(:focus-visible) {
+    --focus: var(--on-hero);
+  }
 </style>

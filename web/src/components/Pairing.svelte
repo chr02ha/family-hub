@@ -8,6 +8,9 @@
 
   let code = $state('');
   let problem = $state(false);
+  let expires = $state(0);
+  let now = $state(Date.now());
+  const left = $derived(Math.max(0, Math.ceil((expires - now) / 1000)));
   const link = $derived(code ? `${location.origin}${location.pathname}#pair=${code}` : '');
 
   onMount(() => {
@@ -18,10 +21,12 @@
       let wait = 2000;
       try {
         if (!secret) {
-          const r = await api<{ code: string; secret: string; language: 'ro' | 'en' }>('/pair/start', { method: 'POST', body: {} });
+          const r = await api<{ code: string; secret: string; expires_in_s: number; language: 'ro' | 'en' }>('/pair/start', { method: 'POST', body: {} });
           app.settings.language = r.language;
           secret = r.secret;
           code = r.code;
+          now = Date.now();
+          expires = now + r.expires_in_s * 1000;
         } else {
           const r = await api<{ status: 'pending' | 'approved' | 'expired' }>('/pair/poll', { method: 'POST', body: { secret } });
           if (r.status === 'approved') return location.reload();
@@ -38,7 +43,9 @@
       if (!gone) timer = setTimeout(step, wait);
     };
     void step();
+    const second = setInterval(() => (now = Date.now()), 1000);
     return () => {
+      clearInterval(second);
       gone = true;
       clearTimeout(timer);
     };
@@ -50,6 +57,7 @@
   {#if code}
     <div class="qr"><QrCode text={link} label={t('pair.qr')} /></div>
     <p class="code" data-testid="pair-code">{code.slice(0, 3)}-{code.slice(3)}</p>
+    <p class="left">{t('pair.validFor', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })}</p>
     <ol>
       <li>{t('pair.stepPhone')}</li>
       <li>{t('pair.stepHa')}</li>
@@ -85,6 +93,11 @@
     font-size: var(--fs-2xl);
     font-weight: 700;
     letter-spacing: 0.12em;
+  }
+  .left {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: var(--fs-xs);
   }
   ol {
     margin: 0;

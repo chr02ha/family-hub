@@ -2,6 +2,7 @@
   // Settings of the advent calendar, in Admin → Advent and in its widget sheet (edit mode): month, first and
   // last door, one calendar per child (which members), each calendar's door colour, a scene / script when a door opens, show only
   // around the doors' days. SECURITY: admin session (edit mode); the server validates the shape and that the scene is offered.
+  import LoadError from './LoadError.svelte';
   import { api } from '../lib/api';
   import { fam } from '../lib/family.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -12,9 +13,14 @@
   const COLORS = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'] as const;
 
   let cat = $state<CatEntity[]>([]);
+  let failed = $state(false);
+  function loadCat(): void {
+    failed = false;
+    void api<{ entities: CatEntity[] }>('/admin/catalog').then((r) => (cat = r.entities)).catch(() => (failed = true));
+  }
   let err = $state('');
   $effect(() => {
-    void api<{ entities: CatEntity[] }>('/admin/catalog').then((r) => (cat = r.entities)).catch(() => {});
+    loadCat();
   });
   const a = $derived(app.settings.advent);
   const months = $derived(Array.from({ length: 12 }, (_, i) => ({
@@ -113,6 +119,7 @@
   <span class="fh-lbl">{t('advent.auto')}<small>{t('advent.autoHint')}</small></span>
   <button type="button" class="fh-sw" class:on={a.auto} role="switch" aria-checked={a.auto} aria-label={t('advent.auto')} onclick={() => set({ auto: !a.auto })}><span></span></button>
 </div>
+{#if failed}<LoadError onretry={loadCat} />{/if}
 {#if err}<p class="fh-err" role="alert">{err}</p>{/if}
 
 <style>

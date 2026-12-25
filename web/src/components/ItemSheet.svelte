@@ -1,6 +1,7 @@
 <script lang="ts">
   // Edit mode: one item of a device widget: name, icon, name on the wall, sensor as value or chart, remove (two taps).
   // SECURITY: admin session; the server validates every field (bindings.ts) and refuses charts for non-sensors.
+  import LoadError from './LoadError.svelte';
   import { api } from '../lib/api';
   import { dash, displayName, loadDashboard, type DashBinding } from '../lib/dashboard.svelte';
   import { PERIODS, loadStats, type Period } from '../lib/insights.svelte';
@@ -40,8 +41,13 @@
   let links = $state({ privacy: binding.links?.privacy ?? '', night: binding.links?.night ?? '', trigger: binding.links?.trigger ?? '' });
   type Ent = { entity_id: string; name: string };
   let comp = $state<{ switches: Ent[]; selects: Ent[]; triggers: Ent[] }>({ switches: [], selects: [], triggers: [] });
+  let compFailed = $state(false);
+  function loadCompanions(): void {
+    compFailed = false;
+    void api<typeof comp>(`/admin/home/companions/${binding.entity_id}`).then((r) => (comp = r)).catch(() => (compFailed = true));
+  }
   $effect(() => {
-    if (isCamera) void api<typeof comp>(`/admin/home/companions/${binding.entity_id}`).then((r) => (comp = r)).catch(() => {});
+    if (isCamera) loadCompanions();
   });
   const entOpts = (l: Ent[]) => [{ value: '', label: '—' }, ...l.map((e) => ({ value: e.entity_id, label: e.name, sub: e.entity_id }))];
   let sure = $state(false);
@@ -112,6 +118,7 @@
     <p class="fh-note">{t('climate.presetsHint')}</p>
   {/if}
   {#if isCamera}
+    {#if compFailed}<LoadError onretry={loadCompanions} />{/if}
     <p class="fh-label">{t('camera.privacy')}</p>
     <Select search label={t('camera.privacy')} value={links.privacy} options={entOpts(comp.switches)} onchange={(v) => (links.privacy = v)} />
     <p class="fh-label">{t('camera.night')}</p>

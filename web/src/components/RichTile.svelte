@@ -306,4 +306,10 @@
       font-size: var(--fs-lg);
     }
   }
+  .rich.media.on :global(:focus-visible) {
+    --focus: var(--on-hero);
+  }
+  .cam :global(:focus-visible) {
+    --focus: var(--on-hero);
+  }
 </style>

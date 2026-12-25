@@ -303,6 +303,8 @@
     flex-wrap: wrap;
     align-content: flex-start;
     gap: 0.6rem;
+    /* Room for the ring around a lit chip: the block scrolls, so it would cut it at the edge. */
+    padding: 0.4rem 0;
   }
   /* Alone in the widget: the row takes the block, the chips are centred in it at their grown size (--k). */
   .chips.grow {
@@ -311,8 +313,6 @@
     overflow-y: auto;
     justify-content: center;
     align-content: safe center;
-    /* Room for the ring around a lit chip: this box scrolls, so it would cut it. */
-    padding: 0.4rem 0;
   }
   .slot {
     position: relative;
@@ -408,6 +408,10 @@
     .chips.grow {
       flex: none;
       overflow-y: visible;
+    }
+    /* Room for a two-line name ("Deye Three phase ...") above the value. */
+    .tgrid.scroll {
+      grid-template-rows: repeat(var(--rows), 6rem);
     }
   }
   .spacer {

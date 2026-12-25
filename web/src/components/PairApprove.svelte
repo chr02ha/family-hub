@@ -21,6 +21,7 @@
   let done = $state(false);
   let gone = $state(false);
   let error = $state('');
+  let name = $state('');
   let busy = $state(false);
 
   onMount(async () => {
@@ -38,7 +39,7 @@
     busy = true;
     error = '';
     try {
-      await api('/pair/approve', { method: 'POST', body: { code, ...(pin ? { pin } : {}) } });
+      await api('/pair/approve', { method: 'POST', body: { code, ...(pin ? { pin } : {}), ...(name.trim() ? { name } : {}) } });
       done = true;
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
@@ -53,16 +54,14 @@
     }
   }
 
-  function leave(): void {
-    location.replace(location.pathname);
-  }
 </script>
 
 <main class="approve">
   {#if done}
     <h1>{t('pair.done')}</h1>
     <p>{t('pair.doneHint')}</p>
-    <button type="button" class="fh-btn" onclick={leave}>{t('pair.close')}</button>
+    <!-- No "close" button: leaving this page on an unpaired phone would show the phone's own pairing code. -->
+    <p class="hint">{t('pair.closeHint')}</p>
   {:else if gone}
     <h1>{t('pair.expired')}</h1>
     <p>{t('pair.expiredHint')}</p>
@@ -71,6 +70,7 @@
     <p><strong>{request.device}</strong> · {request.address}</p>
     <p class="code">{request.code.slice(0, 3)}-{request.code.slice(3)}</p>
     <p class="hint">{t('pair.approveWarn')}</p>
+    <input class="fh-input name" bind:value={name} maxlength="40" autocomplete="off" aria-label={t('screens.name')} placeholder={t('screens.namePlaceholder')} />
     {#if !request.needs_pin}
       <button type="button" class="fh-btn primary" disabled={busy} onclick={() => approve()}>{t('pair.approve')}</button>
       {#if error}<p class="err" role="alert">{error}</p>{/if}
@@ -115,6 +115,12 @@
   .hint {
     color: var(--ink-soft);
     font-size: var(--fs-xs);
+  }
+  .name {
+    max-width: 20rem;
+    flex: none;
+    user-select: text;
+    -webkit-user-select: text;
   }
   .err {
     color: var(--danger);

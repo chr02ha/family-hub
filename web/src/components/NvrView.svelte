@@ -373,4 +373,7 @@
       max-height: none !important;
     }
   }
+  .nvr :global(:focus-visible) {
+    --focus: var(--on-hero);
+  }
 </style>

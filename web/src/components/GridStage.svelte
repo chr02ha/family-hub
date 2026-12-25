@@ -253,7 +253,8 @@
       display: block;
       height: auto;
       min-height: 100vh;
-      padding: 1rem 1rem 7rem;
+      /* Held sideways, the notch takes one side (viewport-fit=cover). */
+      padding: 1rem max(1rem, env(safe-area-inset-right)) 7rem max(1rem, env(safe-area-inset-left));
     }
     .blk {
       margin-bottom: 1.2rem;
