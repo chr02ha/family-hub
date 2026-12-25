@@ -23,20 +23,28 @@ test('pairing: unpaired screen -> phone approves with the PIN -> dashboard -> re
     const approve = await phone.newPage();
     await approve.goto(`./#pair=${code}`);
     await expect(approve.getByRole('heading', { name: /Aprobi acest ecran|Approve this screen/ })).toBeVisible();
+    await approve.getByRole('textbox', { name: /Numele ecranului|Screen name/ }).fill('Ecran hol');
     await shot(approve, info, '27-pairing-phone');
     for (const d of ensureKioskPin()) await approve.getByRole('button', { name: d, exact: true }).click();
     await approve.getByRole('button', { name: 'OK', exact: true }).click();
     await expect(approve.getByRole('heading', { name: /Ecran aprobat|Screen approved/ })).toBeVisible();
-    // Approving did not pair the phone.
+    // No way from here to the phone's own pairing screen; approving did not pair the phone.
+    await expect(approve.getByRole('button')).toHaveCount(0);
     expect((await phone.request.get('./api/bootstrap')).status()).toBe(401);
     await expect(screen.locator('.clock')).toBeVisible({ timeout: 10_000 });
 
     await page.goto('./');
     await openAdmin(page, info);
     await adminSection(page, /Ecrane|Screens/);
-    // The newest screen is the one just paired.
+    // The newest screen is the one just paired, under the name given at approval.
     const row = page.getByRole('dialog').locator('li').filter({ hasText: /activ |last active/ }).last(); // still matches once armed
-    await row.getByRole('button').click();
+    await expect(row).toContainText('Ecran hol');
+    await row.getByRole('button', { name: /Redenumește|Rename/ }).click();
+    const renaming = page.getByRole('dialog').locator('li').last();
+    await renaming.getByRole('textbox').fill('Ecran bucătărie');
+    await renaming.getByRole('button', { name: /Salvează|Save/ }).click();
+    await expect(row).toContainText('Ecran bucătărie');
+    await row.getByRole('button', { name: /Elimină ecranul|Remove screen/ }).click();
     await row.getByRole('button', { name: /Confirmă|Confirm/ }).click();
     await expect(screen.getByRole('heading', { name: /Asociază acest ecran|Pair this screen/ })).toBeVisible({ timeout: 15_000 });
   } finally {

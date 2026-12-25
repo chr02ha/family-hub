@@ -123,7 +123,7 @@
 </script>
 
 <!-- Each plan is its own block on the free grid (moved/resized by the grid handles, not here). -->
-<figure class="cell" class:editing={app.editing && !full} class:full class:titled={!full && (pt.show || titleEditable())}>
+<figure class="cell" class:editing={app.editing && !full} class:full class:titled={!full && (pt.show || titleEditable())} class:headless={!full && !!onexpand && !app.editing && !pt.show && !titleEditable()}>
   {#if !full && onexpand && !app.editing}
     <!-- One level on the whole screen (devices still work there). -->
     <button type="button" class="expand" onclick={onexpand} aria-label={t('plans.fullscreen', { name: pt.name ?? plan.name })} title={t('plans.fullscreen', { name: pt.name ?? plan.name })}>
@@ -235,8 +235,14 @@
     grid-template-rows: minmax(0, 1fr);
     gap: 0.6rem;
   }
-  .cell.titled {
+  .cell.titled,
+  .cell.headless {
     grid-template-rows: auto minmax(0, 1fr);
+  }
+  /* No title row: the expand button takes a row of its own, so it covers neither the image nor its devices. */
+  .cell.headless .expand {
+    position: static;
+    justify-self: end;
   }
   figcaption {
     min-height: var(--tap);
@@ -432,6 +438,10 @@
     .cell:not(.full) {
       display: block;
       height: auto;
+    }
+    .cell:not(.full).headless .expand {
+      display: grid;
+      margin: 0 0 0.4rem auto;
     }
     .cell:not(.full) figcaption {
       margin-bottom: 0.6rem;

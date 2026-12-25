@@ -960,7 +960,6 @@
   "pair.approve": "Approve",
   "pair.done": "Screen approved",
   "pair.doneHint": "The new screen opens by itself in a few seconds.",
-  "pair.close": "Close",
   "pair.expired": "Code expired or wrong",
   "pair.expiredHint": "Look at the new screen: it shows a new code. Scan it again.",
   "pair.failed": "The screen could not be approved.",
@@ -974,5 +973,14 @@
   "screens.confirm": "Sure?",
   "screens.removeName": "Remove screen {name}",
   "screens.confirmName": "Confirm removing screen {name}",
-  "screens.none": "No paired screens."
+  "screens.none": "No paired screens.",
+  "pair.closeHint": "You can close this page.",
+  "pair.validFor": "Code valid for {time}",
+  "screens.name": "Screen name",
+  "screens.namePlaceholder": "Name, e.g. Kitchen (optional)",
+  "screens.rename": "Rename",
+  "screens.renameName": "Rename screen {name}",
+  "screens.save": "Save",
+  "admin.loadError": "The data could not be loaded.",
+  "admin.retry": "Try again"
 }

@@ -448,8 +448,8 @@
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiViewDashboardEditOutline} fill="currentColor" /></svg>
           </button>
         {:else}
-          <button type="button" class="nav-admin first" style:--k={1} onclick={() => (adminOpen = true)}>
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiCogOutline} fill="currentColor" /></svg> {t('nav.admin')}
+          <button type="button" class="nav-admin first" style:--k={1} onclick={() => (adminOpen = true)} aria-label={t('nav.admin')}>
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={mdiCogOutline} fill="currentColor" /></svg> <span class="label">{t('nav.admin')}</span>
           </button>
         {/if}
         <button type="button" class="nav-admin nav-edit" style:--k={app.editing && app.arranging ? 1 : 0} class:editing={app.editing} aria-pressed={app.editing} onclick={toggleEdit}
@@ -889,7 +889,7 @@
       max-height: none;
       justify-content: space-around;
       gap: 0.2rem;
-      padding: 0.5rem 0.4rem calc(0.5rem + env(safe-area-inset-bottom));
+      padding: 0.5rem max(0.4rem, env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom)) max(0.4rem, env(safe-area-inset-left));
       border-radius: 0;
       box-shadow: var(--shadow);
       touch-action: pan-x pinch-zoom;
@@ -933,7 +933,8 @@
       font-weight: 700;
     }
     .tabbtn .label,
-    .addpage .label {
+    .addpage .label,
+    .nav-admin .label {
       display: none;
     }
     /* The current page keeps the pill's paper-on-ink text (works in every palette). */

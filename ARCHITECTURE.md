@@ -68,7 +68,7 @@ SQLite in `/data/family-hub.db` (WAL), migrations in `server/db.ts`.
   `#pair=CODE`) and a secret only it holds; approval needs ingress, a PIN session or the PIN itself (same limiter as
   login); only the holder of the secret then gets the `fh_screen` cookie (HttpOnly, SameSite=Strict, 400 days,
   renewed on load), stored server-side as SHA-256. Pending requests are in memory (30, 3 per address). Admin lists
-  and removes screens (`GET/DELETE /api/admin/screens[/<id>]`); removal closes that screen's open responses
+  , renames and removes screens (`GET/PATCH/DELETE /api/admin/screens[/<id>]`; a name, up to 40 characters, can also be sent with `approve`); removal closes that screen's open responses
   (events, camera streams). Screens are not in backups. The direct port is plain HTTP, so someone who can
   intercept LAN traffic can still copy the cookie. Tests: `test/screens.test.ts`.
 - **PIN:** 4-8 digits, scrypt (N=16384) with salt, only the hash is stored (`secret:pin_hash`).

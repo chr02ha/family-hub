@@ -960,7 +960,6 @@
   "pair.approve": "Aprobă",
   "pair.done": "Ecran aprobat",
   "pair.doneHint": "Ecranul nou se deschide singur în câteva secunde.",
-  "pair.close": "Închide",
   "pair.expired": "Cod expirat sau greșit",
   "pair.expiredHint": "Uită-te pe ecranul nou: arată un cod nou. Scanează-l din nou.",
   "pair.failed": "Nu am putut aproba ecranul.",
@@ -974,5 +973,14 @@
   "screens.confirm": "Sigur?",
   "screens.removeName": "Elimină ecranul {name}",
   "screens.confirmName": "Confirmă eliminarea ecranului {name}",
-  "screens.none": "Niciun ecran asociat."
+  "screens.none": "Niciun ecran asociat.",
+  "pair.closeHint": "Poți închide această pagină.",
+  "pair.validFor": "Cod valabil încă {time}",
+  "screens.name": "Numele ecranului",
+  "screens.namePlaceholder": "Nume, ex. Bucătărie (opțional)",
+  "screens.rename": "Redenumește",
+  "screens.renameName": "Redenumește ecranul {name}",
+  "screens.save": "Salvează",
+  "admin.loadError": "Nu am putut încărca datele.",
+  "admin.retry": "Reîncearcă"
 }

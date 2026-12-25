@@ -2,6 +2,7 @@
   // Automatic ticks (Admin → Family): a sensor reaching a value ticks a
   // member's chore (e.g. the toothbrush: 120 s). The backend does it (server/home.ts), only while the family module is on.
   // SECURITY: shapes and limits checked again by the server (server/home-config.ts); only offered sensors are listed.
+  import LoadError from './LoadError.svelte';
   import { mdiTrashCanOutline } from '@mdi/js';
   import { api } from '../lib/api';
   import type { FamilyData } from '../lib/family-admin';
@@ -13,10 +14,15 @@
 
   let { fam }: { fam: FamilyData } = $props();
   let cat = $state<CatEntity[]>([]);
+  let failed = $state(false);
+  function loadCat(): void {
+    failed = false;
+    void api<{ entities: CatEntity[] }>('/admin/catalog').then((r) => (cat = r.entities)).catch(() => (failed = true));
+  }
   let err = $state('');
   let armed = $state(-1);
   $effect(() => {
-    void api<{ entities: CatEntity[] }>('/admin/catalog').then((r) => (cat = r.entities)).catch(() => {});
+    loadCat();
   });
 
   const NONE: Option = { value: '', label: '—' };
@@ -55,6 +61,7 @@
 
 <h3 class="fh-label">{t('home.ticks')}</h3>
 <p class="fh-note">{t('home.ticksHint')}</p>
+{#if failed}<LoadError onretry={loadCat} />{/if}
 {#if err}<p class="fh-err" role="alert">{err}</p>{/if}
 <ul class="fh-list">
   {#each app.settings.auto_ticks as x, i (i)}

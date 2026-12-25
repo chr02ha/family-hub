@@ -603,4 +603,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  .hero :global(:focus-visible) {
+    --focus: var(--on-hero);
+  }
 </style>

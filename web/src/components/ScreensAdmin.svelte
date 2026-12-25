@@ -15,6 +15,8 @@
   let screens = $state<Screen[]>([]);
   let code = $state('');
   let armed = $state<number | null>(null);
+  let renaming = $state<number | null>(null);
+  let draft = $state('');
   let message = $state('');
   let error = $state('');
 
@@ -40,6 +42,19 @@
       setTimeout(load, 3000);
     } catch (err) {
       error = err instanceof ApiError && err.message === 'code_not_found' ? t('pair.expired') : t('pair.failed');
+    }
+  }
+
+  async function rename(e: SubmitEvent, s: Screen): Promise<void> {
+    e.preventDefault();
+    if (!draft.trim()) return;
+    error = message = '';
+    try {
+      await api(`/admin/screens/${s.id}`, { method: 'PATCH', body: { name: draft } });
+      renaming = null;
+      await load();
+    } catch {
+      error = t('admin.saveError');
     }
   }
 
@@ -73,14 +88,25 @@
   <ul class="fh-list">
     {#each screens as s (s.id)}
       <li>
+        {#if renaming === s.id}
+          <form class="fh-row rename" onsubmit={(e) => rename(e, s)}>
+            <input class="fh-input newname" bind:value={draft} maxlength="40" autocomplete="off" aria-label={t('screens.name')} />
+            <button type="submit" class="fh-btn primary" disabled={!draft.trim()}>{t('screens.save')}</button>
+          </form>
+        {:else}
         <span class="who">
           <strong>{s.name}</strong>{#if s.current}<em>{t('screens.current')}</em>{/if}
           <small>{s.address} · {t('screens.seen', { when: formatDateTimeShort(s.last_seen_at) })}</small>
         </span>
+        <span class="fh-row">
+        <button type="button" class="fh-btn" onclick={() => ((renaming = s.id), (draft = s.name), (armed = null))}
+          aria-label={t('screens.renameName', { name: s.name })}>{t('screens.rename')}</button>
         <button type="button" class="fh-btn danger" class:armed={armed === s.id} onclick={() => remove(s)}
           aria-label={t(armed === s.id ? 'screens.confirmName' : 'screens.removeName', { name: s.name })}>
           {t(armed === s.id ? 'screens.confirm' : 'screens.remove')}
         </button>
+        </span>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -94,7 +120,16 @@
     width: auto;
     text-transform: uppercase;
   }
+  .rename {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .newname {
+    flex: 1;
+    min-width: 0;
+  }
   li {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     justify-content: space-between;

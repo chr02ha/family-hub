@@ -198,6 +198,13 @@
       line-clamp: 1;
     }
   }
+  /* Low and wide, but tall enough: a long name takes two lines. */
+  @container (min-height: 5.5rem) and (max-height: 7.4rem) and (min-width: 13rem) {
+    .name {
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+  }
   /* A low and narrow cell: icon on top, the name on one line under it, no state line (the colour says on / off). */
   @container (max-height: 7.4rem) and (max-width: 13rem) {
     .main {

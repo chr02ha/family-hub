@@ -11,6 +11,7 @@
   import { formatNumber, t } from '../lib/i18n.svelte';
   import { app, moduleOn, nvrReady, type Settings, type Trigger, type TriggerCond } from '../lib/store.svelte';
   import type { CatEntity } from './EntityPicker.svelte';
+  import LoadError from './LoadError.svelte';
   import P from './P.svelte';
   import Select, { type Option } from './Select.svelte';
 
@@ -22,12 +23,18 @@
   let err = $state('');
   let armed = $state('');
 
+  let failed = $state(false);
+  // Everything this tab offers, read once when it opens (admin only; the catalog includes silent entities here).
+  function loadOffered(): void {
+    failed = false;
+    const fail = (): boolean => (failed = true);
+    void api<{ entities: CatEntity[] }>('/admin/catalog?all=1').then((r) => (cat = r.entities)).catch(fail);
+    void api<Sources>('/admin/home/sources').then((r) => (src = r)).catch(fail);
+    void loadFamilyAdmin().then((r) => (fam = r)).catch(fail);
+    void api<{ entities: typeof silent }>('/admin/home/unavailable').then((r) => (silent = r.entities)).catch(fail);
+  }
   $effect(() => {
-    // Everything this tab offers, read once when it opens (admin only; the catalog includes silent entities here).
-    void api<{ entities: CatEntity[] }>('/admin/catalog?all=1').then((r) => (cat = r.entities)).catch(() => {});
-    void api<Sources>('/admin/home/sources').then((r) => (src = r)).catch(() => {});
-    void loadFamilyAdmin().then((r) => (fam = r)).catch(() => {});
-    void api<{ entities: typeof silent }>('/admin/home/unavailable').then((r) => (silent = r.entities)).catch(() => {});
+    loadOffered();
   });
 
   async function save(patch: Partial<Settings>): Promise<boolean> {
@@ -138,6 +145,7 @@
 
 <div class="home-admin">
   {#if err}<p class="fh-err" role="alert">{err}</p>{/if}
+  {#if failed}<LoadError onretry={loadOffered} />{/if}
 
   <details class="sec" open>
     <summary>{t('home.buttons')}</summary>
