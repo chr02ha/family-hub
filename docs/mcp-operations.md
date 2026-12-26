@@ -34,8 +34,9 @@ Direct clients must use HTTPS. HA Ingress is accepted as a trusted local TLS-ter
 
 ## Tools and scopes
 
-- `get_family_agenda` (`agenda:read`): next 14 days; event title and times only.
-- `create_calendar_event` (`agenda:write`): creates one family-wide event in the linked shared calendar. Only title and times are accepted; no member routing, description, location, attendees, edit or delete.
+- `get_family_agenda` (`agenda:read`): next 14 days; event title, times and credential-bound opaque event references only.
+- `create_calendar_event` (`agenda:write`): creates one family-wide event in the linked shared calendar. Only title and times are accepted; no member routing, description, location or attendees.
+- `update_calendar_event` (`agenda:write`): updates the title/time of a referenced event in the upcoming 14-day window. Existing internal member tags are preserved server-side; descriptions, locations and attendees are not exposed or accepted. Deletion is not available.
 - `get_todo_overview` (`lists:read`): list counts only. No item text, due dates or UIDs.
 - `add_shopping_item` and `add_family_note` (`lists:write`): each adds one validated item (1–120 characters) to the administrator-selected shopping or notes list, with a shared 10-write-per-minute per-token limit and a 200-item per-list cap. They return only an added flag and list category; they cannot read, edit, delete, choose another list or perform bulk operations. Item text is not included in audit records.
 - `get_dashboard_structure` (`dashboard:read`): layout summary and opaque references for existing eligible bindings/groups; no HA entity IDs, raw attributes or state history.
