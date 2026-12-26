@@ -506,7 +506,7 @@ test('MCP device reads require an administrator-created binding; device control 
     s.config.mcp.deviceControlAllowedDomains = ['light', 'climate', 'switch'];
     const binding = addBinding(s.db, 'main', 'light.living');
     const now = new Date().toISOString();
-    s.db.prepare('INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at, safety_class) VALUES (?, 1, NULL, 3, ?, 'lighting')').run(binding.id, now);
+    s.db.prepare("INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at, safety_class) VALUES (?, 1, NULL, 3, ?, 'lighting')").run(binding.id, now);
     const writer = createMcpCredential(s.db, 'light controller', ['devices:read', 'devices:control']);
     const protocol = await initializeMcp(s.base, writer.token);
     const states = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 56, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
@@ -532,7 +532,7 @@ test('MCP device reads require an administrator-created binding; device control 
     assert.deepEqual(outcomes, [false, false, false, false, false, false, false, false, true]);
     const climate = addBinding(s.db, 'main', 'climate.thermostat');
     const gate = addBinding(s.db, 'main', 'switch.gate_privacy');
-    s.db.prepare('INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at, safety_class) VALUES (?, 1, 21, 3, ?, 'climate')').run(climate.id, now);
+    s.db.prepare("INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at, safety_class) VALUES (?, 1, 21, 3, ?, 'climate')").run(climate.id, now);
     s.db.prepare('INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at) VALUES (?, 1, NULL, 3, ?)').run(gate.id, now);
     const climateStates = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 58, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
     const climateRef = JSON.parse(climateStates.data.result.content[0].text).devices.find((item: any) => item.category === 'climate')?.ref;
@@ -622,7 +622,7 @@ test('MCP device approvals are per-binding, allowlisted and climate-bound', asyn
     });
     assert.equal(relayApproved.status, 200, 'a relay requires an explicit verified-safe classification');
     const missingBaseline = await fetch(`${s.base}/api/admin/mcp/device-bindings/${climate.id}`, {
-      method: 'PUT', headers, body: JSON.stringify({ approved: true }),
+      method: 'PUT', headers, body: JSON.stringify({ approved: true, safety_class: 'climate' }),
     });
     assert.equal(missingBaseline.status, 400);
     const saved = await fetch(`${s.base}/api/admin/mcp/device-bindings/${climate.id}`, {
