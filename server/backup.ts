@@ -160,6 +160,10 @@ export function restoreBackup(db: Db, dataDir: string, input: unknown, now = new
   db.exec('BEGIN IMMEDIATE');
   try {
     for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`);
+    // MCP control approvals are deliberately not restored, because binding IDs can be reused for
+    // different HA entities. Pending dashboard approvals are also one-time and must never survive restore.
+    db.prepare('DELETE FROM mcp_device_bindings').run();
+    db.prepare('DELETE FROM mcp_dashboard_proposals').run();
     for (const name of [...BACKUP_TABLES].reverse()) db.exec(`DELETE FROM ${name}`);
     const keys = Object.keys(DEFAULT_SETTINGS);
     db.prepare(`DELETE FROM settings WHERE key IN (${keys.map(() => '?').join(', ')})`).run(...keys);
