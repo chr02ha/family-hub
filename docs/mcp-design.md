@@ -170,7 +170,7 @@ This policy is stricter than the Family Hub UI's general Home Assistant entity p
 ### What MCP may change
 
 - MCP dashboard tools are layout-only: reorder, resize, rename or hide already-existing widgets and groups.
-- MCP cannot create bindings, add entities, replace entity IDs, change tap actions, or turn a read-only widget into a control.
+- MCP cannot create bindings, add entities, replace entity IDs, or change tap actions. Read access and device-control access are separate permissions; the default-allowed read categories do not grant control.
 - An administrator must add/rebind entities and choose their presentation in the Family Hub UI. This is a separate, explicit approval boundary.
 - `dashboard:read` returns structure and safe widget metadata only. It does not return live entity states, history, attributes, entity registry/device registry data or diagnostic payloads.
 - `home:read` returns only a purpose-built, coarse Family Hub summary. It is not a way to enumerate entities or retrieve raw HA state.
@@ -193,7 +193,7 @@ Never expose or allow MCP to add/rebind these domains or data classes, even if t
 - Default-eligible categories are non-sensitive environmental/utility measurements (for example temperature, humidity, energy and power) and simple non-personal status indicators. Eligibility is determined by an explicit server-side allowlist of entity IDs and supported `device_class`/unit combinations, not by domain alone.
 - Exclude any sensor or binary sensor with personal, security, access, presence, health, financial, or occupancy semantics, regardless of its domain. Unknown or missing `device_class`, unsupported units, unrecognized state values, and unclassified entities are denied.
 - Do not expose history or trends in the initial MCP release. A current normalized value is the maximum permitted entity-data granularity.
-- Media players, climate devices, vacuums, lights, switches and scenes may exist as Family Hub widgets, but MCP receives neither their live state nor control capability in v1. It may only rearrange/hide their already-approved widget cards.
+- Control is a separate capability, disabled by default and governed by a distinct configuration such as `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` plus separate per-token scopes. Do not enable it merely because a domain is allowed for reading. If enabled in a later reviewed phase, expose only purpose-built actions for explicitly approved entity bindings; never generic HA service calls. Hard-denied entities remain uncontrollable regardless of configuration.
 
 The allowlist must be enforced server-side for every tool invocation and output serialization, not only in the prompt, UI or tool description. Re-check current administrator approval and binding on every request. Revocation or unbinding must take effect immediately. If classification is ambiguous, fail closed and omit the entity.
 
@@ -252,7 +252,7 @@ Device control is explicitly deferred to a separate security review. If later ap
 - Existing backend, web, security and E2E tests remain green.
 - New tests cover each tool's schema, scope, authorization, bounds, ownership checks and failure modes.
 - MCP is disabled by default and adds no listener/port.
-- No raw HA token, unrestricted HA service, arbitrary entity control or camera access is reachable through MCP.\n- MCP cannot add/rebind entities or alter widget actions; dashboard changes are layout-only.\n- Sensitive domains/data classes are denied; entity data uses a server-side allowlist and normalized projection, with no raw attributes or history.
+- No raw HA token, unrestricted HA service, arbitrary entity control or camera access is reachable through MCP.\n- MCP cannot add/rebind entities or alter widget actions; dashboard changes are layout-only.\n- Only the default read categories are visible; control remains disabled unless separately configured and scoped.\n- Sensitive domains/data classes are hard-denied; entity data uses a server-side allowlist and normalized projection, with no raw attributes or history.
 - Credential hashes are never exposed; revocation takes effect immediately.
 - Remote access requires HTTPS and respects trusted-proxy boundaries.
 - Audit logs contain no household free text or secrets.
