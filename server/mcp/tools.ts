@@ -9,7 +9,7 @@ import { listGroups } from '../groups.ts';
 import { HaCalendar } from '../ha/calendar.ts';
 import type { HaClient, HaState } from '../ha/client.ts';
 import { readSettings } from '../settings.ts';
-import type { McpPrincipal, McpScope } from './credentials.ts';
+import { recordMcpAudit, type McpPrincipal, type McpScope } from './credentials.ts';
 
 export interface McpToolDeps {
   db: Db; config: Config; ha: HaClient | null; principal: McpPrincipal; now?: () => Date;
@@ -61,12 +61,18 @@ function projectDevice(binding: ReturnType<typeof listBindings>[number], state: 
   if (domain === 'media_player') return { ref, category: domain, ...label, playbackState: PLAYBACK_STATES.has(state.state) ? state.state : 'unknown' };
   return null;
 }
-function addReadTool(server: McpServer, principal: McpPrincipal, scope: McpScope, name: string, description: string, run: () => Promise<unknown> | unknown): void {
+function addReadTool(server: McpServer, db: Db, principal: McpPrincipal, scope: McpScope, name: string, description: string, run: () => Promise<unknown> | unknown): void {
   if (!principal.scopes.includes(scope)) return;
   server.registerTool(name, { description, inputSchema: z.object({}).strict(), annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } }, async () => {
     if (!principal.scopes.includes(scope)) throw new Error('not_authorized');
-    try { return { content: [{ type: 'text', text: JSON.stringify(await run()) }] }; }
-    catch { throw new Error('temporarily_unavailable'); }
+    try {
+      const result = await run();
+      recordMcpAudit(db, principal.id, name, scope, 'success');
+      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+    } catch {
+      try { recordMcpAudit(db, principal.id, name, scope, 'error'); } catch { /* fail closed without leaking data */ }
+      throw new Error('temporarily_unavailable');
+    }
   });
 }
 function todoEntity(ha: HaClient, settings: ReturnType<typeof readSettings>, kind: 'shopping' | 'note' | 'quote'): string | null {
@@ -87,7 +93,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
   const { db, config, ha, principal } = deps;
   const server = new McpServer({ name: 'family-hub', version: '0.3.2' }, { maxToolInputElements: 100 });
 
-  addReadTool(server, principal, 'agenda:read', 'get_family_agenda',
+  addReadTool(server, db, principal, 'agenda:read', 'get_family_agenda',
     'Read the next 14 days of linked Family Hub calendar events. Returns event title and time only; no description, location, attendee, calendar or member identifiers.',
     async () => {
       if (!ha?.connected || !config.ha.restUrl) return { available: false, events: [] };

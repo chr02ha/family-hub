@@ -48,4 +48,4 @@ No tool exposes raw HA entity IDs, raw attributes, recorder/history, cameras, se
 - `MCP_DASHBOARD_ALLOWED_DOMAINS`: defaults to `light,switch,climate,vacuum,media_player`. Only these supported, non-sensitive categories can be added to the read projection. Temperature and humidity sensors are separately restricted by device class and supported unit.
 - `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS`: empty by default. This implementation has no device-control tool; configuring this list does not enable control.
 
-The endpoint enforces a 64 KiB request-body cap and 60 requests per credential per minute. MCP requests do not inherit kiosk pairing or admin sessions.
+The endpoint enforces a 64 KiB request-body cap and 60 requests per credential per minute. MCP requests do not inherit kiosk pairing or admin sessions. Tool calls write a bounded audit record (last 5,000 calls): credential ID, tool name, scope, timestamp and success/error only. Arguments, results, entity IDs and household text are never written to the audit table.

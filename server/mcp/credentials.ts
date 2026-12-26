@@ -125,3 +125,18 @@ export function authenticateMcpCredential(
   db.prepare('UPDATE mcp_credentials SET last_used_at = ? WHERE id = ?').run(now.toISOString(), String(row.id));
   return { id: String(row.id), name: String(row.name), scopes };
 }
+
+export function recordMcpAudit(
+  db: Db,
+  credentialId: string,
+  toolName: string,
+  scope: McpScope,
+  outcome: 'success' | 'error',
+  now = new Date(),
+): void {
+  if (!/^[a-z_]{1,64}$/.test(toolName) || !(MCP_SCOPES as readonly string[]).includes(scope)) throw new Error('invalid_audit_record');
+  db.prepare(`INSERT INTO mcp_audit (credential_id, tool_name, scope, occurred_at, outcome) VALUES (?, ?, ?, ?, ?)`)
+    .run(credentialId, toolName, scope, now.toISOString(), outcome);
+  // Keep the most recent 5,000 metadata-only records; do not log arguments or returned data.
+  db.prepare('DELETE FROM mcp_audit WHERE id NOT IN (SELECT id FROM mcp_audit ORDER BY id DESC LIMIT 5000)').run();
+}

@@ -438,6 +438,20 @@ export const MIGRATIONS: Migration[] = [
     ) STRICT;
     CREATE INDEX mcp_credentials_active ON mcp_credentials (revoked_at, expires_at);`,
   },
+  {
+    // Minimal operational audit only: never store household content, entity IDs, or tool arguments.
+    id: 23,
+    name: 'mcp_audit',
+    sql: `CREATE TABLE mcp_audit (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      credential_id TEXT NOT NULL,
+      tool_name TEXT NOT NULL CHECK (length(tool_name) BETWEEN 1 AND 64),
+      scope TEXT NOT NULL CHECK (scope IN ('agenda:read', 'lists:read', 'dashboard:read', 'home:read', 'devices:read')),
+      occurred_at TEXT NOT NULL,
+      outcome TEXT NOT NULL CHECK (outcome IN ('success', 'error'))
+    ) STRICT;
+    CREATE INDEX mcp_audit_occurred ON mcp_audit (occurred_at);`,
+  },
 ];
 
 /** `upTo` exists for tests of a data-copying migration (start from an older schema). */

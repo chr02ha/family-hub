@@ -61,6 +61,7 @@ test('restoring a Family Hub backup revokes MCP credentials and never exports th
     const backup = createBackup(db, dir);
     assert.equal(JSON.stringify(backup).includes(created.token), false);
     assert.equal(JSON.stringify(backup).includes('token_hash'), false);
+    assert.equal(JSON.stringify(backup).includes('mcp_audit'), false);
     restoreBackup(db, dir, backup, new Date('2026-12-26T12:00:00Z'));
     assert.equal(authenticateMcpCredential(db, created.token), null);
     assert.ok(listMcpCredentials(db)[0]?.revoked_at);
@@ -143,6 +144,8 @@ test('MCP Streamable HTTP exposes only tools covered by the individual token sco
     const payload = JSON.parse(called.data.result.content[0].text);
     assert.equal(payload.familyHub, 'ok');
     assert.equal(payload.homeAssistant, 'connected');
+    const audit = s.db.prepare('SELECT tool_name, scope, outcome FROM mcp_audit').all() as Array<{ tool_name: string; scope: string; outcome: string }>;
+    assert.deepEqual(audit, [{ tool_name: 'get_system_health', scope: 'home:read', outcome: 'success' }]);
   } finally { await s.stop(); }
 });
 
@@ -211,5 +214,18 @@ test('admin MCP credential API rejects unknown fields and write scopes', async (
       method: 'POST', headers, body: JSON.stringify({ name: 'AI', scopes: ['devices:control'] }),
     });
     assert.equal(response.status, 400);
+  } finally { await s.stop(); }
+});
+
+test('admin MCP credential API refuses unprivileged direct requests', async () => {
+  const s = await startStack();
+  try {
+    s.config.trustIngress = false;
+    const response = await fetch(`${s.base}/api/admin/mcp/credentials`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-fh': '1' },
+      body: JSON.stringify({ name: 'untrusted', scopes: ['home:read'] }),
+    });
+    assert.equal(response.status, 401);
   } finally { await s.stop(); }
 });
