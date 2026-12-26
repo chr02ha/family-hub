@@ -1,6 +1,6 @@
 # MCP gateway proposal
 
-Status: **design proposal — not implemented**
+Status: **implemented in consolidated PR #33 — review and release pending**
 
 This document proposes a secure Model Context Protocol (MCP) interface for Family Hub. Compatible AI clients should be able to read and manage selected family information and organize the Family Hub dashboard without receiving direct Home Assistant access.
 
@@ -227,39 +227,30 @@ The allowlist must be enforced server-side for every tool invocation and output 
 
 ## 9. Implementation phases and acceptance gates
 
-### Phase 0 — design review (this PR)
-- Review threat model, tool contract, scopes, transport and client compatibility.
-- Confirm whether remote bearer authentication works for the intended clients or OAuth is a prerequisite.
-- Confirm credential backup/restore policy and approval UX.
-- No runtime behavior changes.
+### Phase 0 — design and threat model
+- Completed: threat model, scopes, transport boundaries, data minimization, hard-deny categories and approval policy are documented.
 
-### Phase 1 — secure MCP foundation and read-only tools
-- Add pinned official SDK and isolated transport adapter.
-- Add feature flag/configuration, disabled by default.
-- Add credential creation/revocation and read-only scopes.
-- Implement agenda/list/dashboard and filtered device read tools.
-- Add protocol, auth, scope, rate-limit, Origin/Host, TLS/proxy and redaction tests.
-- Verify no MCP request can invoke an unapproved HA service or read raw HA credentials.
+### Phase 1 — secure MCP foundation and read tools
+- Implemented: official SDK pinned to exact versions, stateless Streamable HTTP on the existing listener, opt-in feature flag, dedicated per-client credentials, admin lifecycle UI, read-only tools, per-token rate limiting, Origin/TLS/trusted-proxy checks and metadata-only audit.
+- Tests cover credential lifecycle, scope isolation, transport security, read projections and restore behavior.
 
-### Phase 2 — lists and calendar writes
-- Extract shared domain methods and test independently.
-- Add scoped list/calendar write tools.
-- Add idempotency/retry protections where operations could otherwise duplicate.
-- Require UI approval for destructive/bulk operations.
+### Phase 2 — scoped list and calendar writes
+- Implemented: add one shopping item, add one family note, create a family-wide calendar event and update a referenced event in the upcoming 14-day window.
+- List text is never read back through MCP; destructive list operations and calendar deletion are not exposed. No bulk operations are available.
 
 ### Phase 3 — dashboard organization
-- Add read tools for layout, pages, widgets, groups and eligible entities.
-- Add proposal/diff/approval/apply workflow for layout changes.
-- Reuse layout, page order, group and binding validators.
-- Add rollback/recovery tests using a pre-change snapshot.
+- Implemented: opaque references, layout-only proposals for existing group names/styles and binding labels/sizes, 15-minute expiry, Admin review, single-use apply and live dashboard broadcast.
+- Deliberate current limits: no new bindings, entity rebinding, widget actions, data-source changes, page creation, hide/delete or page-order mutation.
 
-### Phase 4 — opt-in device control and client hardening
-- Add `devices:control` scope and `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS`, both disabled/empty by default.
-- Implement purpose-built light, switch, climate, vacuum and media-player actions only for individually approved bindings; enforce hard-deny categories regardless of config.
-- Enforce climate comfort band (administrator baseline, ±3 °C default offset, ±4 °C absolute ceiling) server-side.
-- Add action-specific rate limits, idempotency where appropriate, audit events and tests for unauthorized entities, bounds and config overrides.
-- Test actual supported MCP clients and their authentication behavior.
-- Add operational documentation, credential rotation/revocation guidance and security audit checklist.
+### Phase 4 — opt-in device control
+- Implemented: purpose-built light, switch, climate, vacuum and media-player tools, requiring the client scope, deployment domain allowlist and per-binding Admin approval.
+- Climate requires an Admin-set baseline; default offset is ±3 °C and the server-enforced hard ceiling is ±4 °C. Media exposes playback state/actions only; no volume, content selection or metadata.
+- Hard-denied access, security, camera, irrigation, valve, pump, presence and other sensitive categories remain excluded regardless of config.
+
+### Remaining release gates
+- Complete CI and E2E validation on the consolidated PR.
+- Independent security review and compatibility testing with the intended MCP clients.
+- Merge the add-on configuration in the separate `family-hub-addon` repository; a GitHub PR cannot span repositories.
 
 ### Release acceptance criteria
 - Existing backend, web, security and E2E tests remain green.
