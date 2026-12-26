@@ -211,7 +211,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     });
 
   addReadTool(server, db, principal, 'dashboard:read', 'get_dashboard_structure',
-    'Read a privacy-preserving summary of the existing Family Hub dashboard. Returns group layout style, item counts and broad eligible categories; no entity IDs, room names, internal IDs or raw states.',
+    'Read a privacy-preserving summary of the existing Family Hub dashboard. Returns opaque refs, group/widget order and visibility, sizes and broad eligible categories; no entity IDs, room names, internal IDs or raw states.',
     () => {
       const bindings = listBindings(db);
       const eligible = (b: typeof bindings[number]): boolean => {
@@ -227,10 +227,10 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       }))].sort();
       const groups = listGroups(db).map((g) => {
         const items = bindings.filter((b) => b.page === 'g' + g.id && eligible(b));
-        return { ref: opaqueRef(principal.id, 'group', g.id), style: g.style, itemCount: items.length, categories: categories(items) };
+        return { ref: opaqueRef(principal.id, 'group', g.id), style: g.style, order: g.sort_order, hidden: g.hidden, itemCount: items.length, categories: categories(items) };
       });
       const mainItems = bindings.filter((b) => b.page === 'main' && eligible(b));
-      const visibleBindings = bindings.filter(eligible).slice(0, 150).map((b) => { const domain = b.entity_id.split('.')[0] ?? ''; const state = ha!.states.get(b.entity_id)!; return { ref: opaqueRef(principal.id, 'binding', b.id), category: domain === 'sensor' ? sensorProjection(state)!.category : domain, size: b.size }; });
+      const visibleBindings = bindings.filter(eligible).slice(0, 150).map((b) => { const domain = b.entity_id.split('.')[0] ?? ''; const state = ha!.states.get(b.entity_id)!; return { ref: opaqueRef(principal.id, 'binding', b.id), category: domain === 'sensor' ? sensorProjection(state)!.category : domain, page: b.page, size: b.size, order: b.sort_order, hidden: b.hidden }; });
       return { main: { itemCount: mainItems.length, categories: categories(mainItems) }, groups, bindings: visibleBindings };
     });
 
@@ -333,7 +333,9 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
           style: z.enum(['tiles', 'icons']).optional(),
           label: z.string().trim().min(1).max(40).optional(),
           size: z.enum(['s', 'w', 'l']).nullable().optional(),
-        }).strict()).min(1).max(30),
+          hidden: z.boolean().optional(),
+          order: z.number().int().min(0).max(149).optional(),
+        }).strict()).min(1).max(150),
       }).strict(),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     }, async ({ changes }) => {
@@ -343,20 +345,35 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         for (const change of changes) {
           const group = groups.find((g) => opaqueRef(principal.id, 'group', g.id) === change.ref);
           if (group) {
-            if (change.label !== undefined || change.size !== undefined || (change.name === undefined && change.style === undefined)) throw new Error('invalid_change');
+            if (change.label !== undefined || change.size !== undefined || (change.name === undefined && change.style === undefined && change.hidden === undefined && change.order === undefined)) throw new Error('invalid_change');
             const safeName = change.name === undefined ? undefined : cleanLabel(change.name);
             if (change.name !== undefined && (safeName === undefined || safeName === null)) throw new Error('invalid_name');
-            normalized.push({ kind: 'group', id: group.id, ...(safeName !== undefined ? { name: safeName } : {}), ...(change.style !== undefined ? { style: change.style } : {}) });
+            normalized.push({ kind: 'group', id: group.id, ...(safeName !== undefined ? { name: safeName } : {}), ...(change.style !== undefined ? { style: change.style } : {}), ...(change.hidden !== undefined ? { hidden: change.hidden } : {}), ...(change.order !== undefined ? { order: change.order } : {}) });
             continue;
           }
           const binding = bindings.find((b) => opaqueRef(principal.id, 'binding', b.id) === change.ref);
-          if (!binding || change.name !== undefined || change.style !== undefined || (change.label === undefined && change.size === undefined)) throw new Error('invalid_change');
+          if (!binding || change.name !== undefined || change.style !== undefined || (change.label === undefined && change.size === undefined && change.hidden === undefined && change.order === undefined)) throw new Error('invalid_change');
           const state = ha?.states.get(binding.entity_id);
           const domain = binding.entity_id.split('.')[0] ?? '';
           if (!state || hardDenied(binding, state) || (domain !== 'sensor' && !config.mcp.dashboardAllowedDomains.includes(domain)) || (domain === 'sensor' && !sensorProjection(state))) throw new Error('not_eligible');
           const safeLabel = change.label === undefined ? undefined : cleanLabel(change.label);
           if (change.label !== undefined && (safeLabel === undefined || safeLabel === null)) throw new Error('invalid_label');
-          normalized.push({ kind: 'binding', id: binding.id, ...(safeLabel !== undefined ? { label: safeLabel } : {}), ...(change.size !== undefined ? { size: change.size } : {}) });
+          normalized.push({ kind: 'binding', id: binding.id, page: binding.page, ...(safeLabel !== undefined ? { label: safeLabel } : {}), ...(change.size !== undefined ? { size: change.size } : {}), ...(change.hidden !== undefined ? { hidden: change.hidden } : {}), ...(change.order !== undefined ? { order: change.order } : {}) });
+        }
+        const groupOrderChanges = normalized.filter((c) => c.kind === 'group' && c.order !== undefined);
+        if (groupOrderChanges.length) {
+          const current = listGroups(db);
+          const ids = new Set(groupOrderChanges.map((c) => Number(c.id)));
+          const orders = groupOrderChanges.map((c) => Number(c.order)).sort((a, b) => a - b);
+          if (groupOrderChanges.length !== current.length || ids.size !== current.length || current.some((g) => !ids.has(g.id)) || orders.some((n, i) => n !== i)) throw new Error('incomplete_group_order');
+        }
+        const orderedPages = new Set(normalized.filter((c) => c.kind === 'binding' && c.order !== undefined).map((c) => String(c.page)));
+        for (const page of orderedPages) {
+          const current = bindings.filter((b) => b.page === page);
+          const changesForPage = normalized.filter((c) => c.kind === 'binding' && c.page === page && c.order !== undefined);
+          const ids = new Set(changesForPage.map((c) => Number(c.id)));
+          const orders = changesForPage.map((c) => Number(c.order)).sort((a, b) => a - b);
+          if (changesForPage.length !== current.length || ids.size !== current.length || current.some((b) => !ids.has(b.id)) || orders.some((n, i) => n !== i)) throw new Error('incomplete_binding_order');
         }
         const id = randomUUID(), now = deps.now?.() ?? new Date(), expires = new Date(now.getTime() + 15 * 60_000);
         db.prepare('INSERT INTO mcp_dashboard_proposals (id, credential_id, proposal_json, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
@@ -402,14 +419,14 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
             const id = Number(change.id);
             if (!listGroups(db).some((g) => g.id === id)) throw new Error('stale_proposal');
             const cur = listGroups(db).find((g) => g.id === id)!;
-            db.prepare('UPDATE device_groups SET name = ?, style = ? WHERE id = ?')
-              .run(change.name ?? cur.name, change.style ?? cur.style, id);
+            db.prepare('UPDATE device_groups SET name = ?, style = ?, hidden = ?, sort_order = ? WHERE id = ?')
+              .run(change.name ?? cur.name, change.style ?? cur.style, change.hidden === undefined ? (cur.hidden ? 1 : 0) : (change.hidden ? 1 : 0), change.order ?? cur.sort_order, id);
           } else if (change.kind === 'binding') {
             const id = Number(change.id);
             const cur = bindingsForProposal(db, id);
             if (!cur) throw new Error('stale_proposal');
-            db.prepare('UPDATE ha_bindings SET label = ?, size = ? WHERE id = ?')
-              .run(change.label ?? cur.label, change.size !== undefined ? change.size : cur.size, id);
+            db.prepare('UPDATE ha_bindings SET label = ?, size = ?, hidden = ?, sort_order = ? WHERE id = ?')
+              .run(change.label ?? cur.label, change.size !== undefined ? change.size : cur.size, change.hidden === undefined ? (cur.hidden ? 1 : 0) : (change.hidden ? 1 : 0), change.order ?? cur.sort_order, id);
           } else throw new Error('invalid_proposal');
         }
         db.prepare("UPDATE mcp_dashboard_proposals SET status = 'applied', applied_at = ? WHERE id = ? AND status = 'approved'")
