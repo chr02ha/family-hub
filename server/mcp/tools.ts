@@ -225,12 +225,13 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         const domain = b.entity_id.split('.')[0] ?? '';
         return domain === 'sensor' ? sensorProjection(ha!.states.get(b.entity_id)!)!.category : domain;
       }))].sort();
+      const groupRefs = new Map(listGroups(db).map((g) => ['g' + g.id, opaqueRef(principal.id, 'group', g.id)]));
       const groups = listGroups(db).map((g) => {
         const items = bindings.filter((b) => b.page === 'g' + g.id && eligible(b));
-        return { ref: opaqueRef(principal.id, 'group', g.id), style: g.style, order: g.sort_order, hidden: g.hidden, itemCount: items.length, categories: categories(items) };
+        return { ref: groupRefs.get('g' + g.id), style: g.style, order: g.sort_order, hidden: g.hidden, itemCount: items.length, categories: categories(items) };
       });
       const mainItems = bindings.filter((b) => b.page === 'main' && eligible(b));
-      const visibleBindings = bindings.filter(eligible).slice(0, 150).map((b) => { const domain = b.entity_id.split('.')[0] ?? ''; const state = ha!.states.get(b.entity_id)!; return { ref: opaqueRef(principal.id, 'binding', b.id), category: domain === 'sensor' ? sensorProjection(state)!.category : domain, page: b.page, size: b.size, order: b.sort_order, hidden: b.hidden }; });
+      const visibleBindings = bindings.filter(eligible).slice(0, 150).map((b) => { const domain = b.entity_id.split('.')[0] ?? ''; const state = ha!.states.get(b.entity_id)!; return { ref: opaqueRef(principal.id, 'binding', b.id), category: domain === 'sensor' ? sensorProjection(state)!.category : domain, page_ref: opaqueRef(principal.id, 'page', b.page), group_ref: groupRefs.get(b.page) ?? null, size: b.size, order: b.sort_order, hidden: b.hidden }; });
       return { main: { itemCount: mainItems.length, categories: categories(mainItems) }, groups, bindings: visibleBindings };
     });
 
