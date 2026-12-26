@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 // standalone uses HA_URL + HA_TOKEN). Nothing is hardcoded or written to the DB.
 import { existsSync, readFileSync } from 'node:fs';
 import type { LogLevel } from './logger.ts';
+import { DEFAULT_LOCK_POLICY, type LockPolicy } from './pin.ts';
 
 export interface Config {
   port: number;
@@ -23,6 +24,10 @@ export interface Config {
    * IP literals, localhost, single-label names, *.local and *.home.arpa are always accepted.
    */
   allowedHosts: string[];
+  /** Wrong-PIN locks. Optional so tests can omit it (defaults in pin.ts). */
+  pinLock?: LockPolicy;
+  /** HTTPS for direct clients; plain HTTP is then only for Ingress and the health check. */
+  tls?: { port: number; certFile: string; keyFile: string } | null;
   /** restUrl: HA REST base (read-only calendar listing needs it: the WS API has no list with uids). */
   ha: { mode: 'supervisor' | 'standalone' | 'none'; wsUrl: string; restUrl: string; token: string };
   /**
@@ -75,6 +80,35 @@ export function parseAllowedHosts(env: string | undefined, option: unknown): str
   return [...out];
 }
 
+/** A whole number from env or the add-on options, kept inside [min, max]. */
+function bounded(value: unknown, fallback: number, min: number, max: number): number {
+  const n = value === undefined || value === '' ? fallback : Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+}
+
+export function parsePinLock(env: NodeJS.ProcessEnv, options: Record<string, unknown>): LockPolicy {
+  const lockMs = bounded(env.PIN_LOCK_MINUTES ?? options.pin_lock_minutes, DEFAULT_LOCK_POLICY.lockMs / 60_000, 1, 1440) * 60_000;
+  const maxLockMs = bounded(env.PIN_LOCK_MAX_HOURS ?? options.pin_lock_max_hours, DEFAULT_LOCK_POLICY.maxLockMs / 3600_000, 1, 168) * 3600_000;
+  return {
+    maxAttempts: bounded(env.PIN_MAX_ATTEMPTS ?? options.pin_max_attempts, DEFAULT_LOCK_POLICY.maxAttempts, 3, 50),
+    lockMs,
+    maxLockMs: Math.max(lockMs, maxLockMs),
+  };
+}
+
+/** SSL_CERT + SSL_KEY (paths), or the add-on's `ssl` option with file names inside HA's /ssl folder. */
+export function parseTls(env: NodeJS.ProcessEnv, options: Record<string, unknown>): Config['tls'] {
+  const port = bounded(env.TLS_PORT, 8443, 0, 65535);
+  if (env.SSL_CERT && env.SSL_KEY) return { port, certFile: env.SSL_CERT, keyFile: env.SSL_KEY };
+  if (options.ssl !== true) return null;
+  const dir = env.SSL_DIR ?? '/ssl';
+  const file = (v: unknown, fallback: string): string => {
+    const name = typeof v === 'string' && v.trim() ? v.trim() : fallback;
+    return join(dir, name.split('/').includes('..') ? fallback : name);
+  };
+  return { port, certFile: file(options.certfile, 'fullchain.pem'), keyFile: file(options.keyfile, 'privkey.pem') };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const options = readOptions(env.OPTIONS_FILE ?? '/data/options.json');
   const rawLevel = String(env.LOG_LEVEL ?? options.log_level ?? 'info');
@@ -103,6 +137,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustIngress: env.TRUST_INGRESS ? env.TRUST_INGRESS === 'true' : ha.mode === 'supervisor',
     ingressPeer: env.INGRESS_PEER ?? '172.30.32.2',
     allowedHosts: parseAllowedHosts(env.ALLOWED_HOSTS, options.allowed_hosts),
+    pinLock: parsePinLock(env, options),
+    tls: parseTls(env, options),
     ha,
     mqtt,
   };
@@ -117,6 +153,7 @@ export function describeConfig(c: Config): Record<string, unknown> {
     haUrl: c.ha.wsUrl,
     trustIngress: c.trustIngress,
     allowedHosts: c.allowedHosts,
+    https: !!c.tls,
     mqttMode: c.mqtt.mode,
     logLevel: c.logLevel,
   };

@@ -49,7 +49,7 @@ test('http: bootstrap, csrf guard, pin flow, admin-only settings', async () => {
   assert.equal(r.status, 403);
 
   // kiosk cannot create the first PIN
-  r = await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '4821' }) });
+  r = await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) });
   assert.equal(r.status, 403);
 
   // settings need admin
@@ -58,14 +58,14 @@ test('http: bootstrap, csrf guard, pin flow, admin-only settings', async () => {
 
   // ingress creates the PIN
   s.config.trustIngress = true;
-  r = await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '4821' }) });
+  r = await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) });
   assert.equal(r.status, 200);
 
   // back to kiosk: login fails then succeeds
   s.config.trustIngress = false;
   r = await fetch(`${s.base}/api/admin/login`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '0000' }) });
   assert.equal(r.status, 401);
-  r = await fetch(`${s.base}/api/admin/login`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '4821' }) });
+  r = await fetch(`${s.base}/api/admin/login`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) });
   assert.equal(r.status, 200);
   const { token } = (await r.json()) as { token: string };
 
@@ -90,19 +90,19 @@ test('http: login lockout after repeated failures', async () => {
   const s = await startStack();
   try {
     s.config.trustIngress = true;
-    await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '4821' }) });
+    await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) });
     const statuses: number[] = [];
     let body: { error?: string; retry_after_s?: number } = {};
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 10; i++) {
       const r = await fetch(`${s.base}/api/admin/login`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '1111' }) });
       statuses.push(r.status);
       body = await r.json();
     }
     // The failure that triggers the lock already answers "locked", so the wall shows the countdown at once.
-    assert.deepEqual(statuses, [401, 401, 401, 401, 429]);
+    assert.deepEqual(statuses, [...Array(9).fill(401), 429]);
     assert.equal(body.error, 'locked');
     assert.ok((body.retry_after_s ?? 0) > 0);
-    const r = await fetch(`${s.base}/api/admin/login`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '4821' }) });
+    const r = await fetch(`${s.base}/api/admin/login`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) });
     assert.equal(r.status, 429); // even the right PIN is refused while locked
   } finally {
     await s.stop();

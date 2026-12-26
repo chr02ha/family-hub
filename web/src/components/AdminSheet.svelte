@@ -150,9 +150,9 @@
   {:else if mode === 'create' && app.actor !== 'ingress'}
     <p class="note">{t('admin.needHaAdmin')}</p>
   {:else if mode === 'create' || mode === 'change'}
-    <PinPad title={t('admin.createPin')} {error} {busy} onsubmit={firstEntry} />
+    <PinPad title={t('admin.createPin')} min={6} {error} {busy} onsubmit={firstEntry} />
   {:else if mode === 'confirm'}
-    <PinPad title={t('admin.confirmPin')} {error} {busy} onsubmit={confirmEntry} />
+    <PinPad title={t('admin.confirmPin')} min={6} {error} {busy} onsubmit={confirmEntry} />
   {:else}
     <!-- Title and tabs stay on top while the tab scrolls (General is long). -->
     <div class="head">

@@ -77,6 +77,9 @@ void resolveMqtt(config).then((m) => {
 app.server.listen(config.port, config.host, () => {
   log.info('listening', { port: config.port });
 });
+app.tlsServer?.listen(config.tls!.port, config.host, () => {
+  log.info('listening (https)', { port: config.tls!.port });
+});
 
 let closing = false;
 async function shutdown(signal: string): Promise<void> {

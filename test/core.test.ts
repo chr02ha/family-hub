@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { MIGRATIONS, migrate, openDb } from '../server/db.ts';
 import { checkServiceCall } from '../server/ha/allowlist.ts';
 import { toWsUrl } from '../server/config.ts';
-import { AdminSessions, LoginLimiter, hashPin, isValidPinFormat, verifyPin } from '../server/pin.ts';
+import { AdminSessions, LoginLimiter, hashPin, isValidNewPin, isValidPinFormat, verifyPin } from '../server/pin.ts';
+import { parsePinLock, parseTls } from '../server/config.ts';
 import { getSecret, readSettings, setSecret, validateSettingsPatch, writeSettings } from '../server/settings.ts';
 import { createLogger } from '../server/logger.ts';
 
@@ -34,6 +35,8 @@ test('settings: defaults, patch, validation, secrets never leak', () => {
 
 test('pin: format, hash, verify', async () => {
   assert.ok(isValidPinFormat('1234'));
+  assert.ok(!isValidNewPin('12345'));
+  assert.ok(isValidNewPin('123456'));
   assert.ok(!isValidPinFormat('12'));
   assert.ok(!isValidPinFormat('12ab'));
   assert.ok(!isValidPinFormat(1234));
@@ -45,15 +48,50 @@ test('pin: format, hash, verify', async () => {
   assert.equal(await verifyPin('4821', 'garbage'), false);
 });
 
-test('login limiter locks after 5 failures and recovers', () => {
+test('login limiter: per address, doubling locks, saved across restarts, forgotten after a quiet day', () => {
   let t = 0;
-  const l = new LoginLimiter({ now: () => t });
-  for (let i = 0; i < 4; i++) l.recordFailure();
-  assert.equal(l.remainingLockMs(), 0);
-  l.recordFailure();
-  assert.ok(l.remainingLockMs() > 0);
-  t += 5 * 60_000 + 1;
-  assert.equal(l.remainingLockMs(), 0);
+  let saved: unknown = null;
+  const policy = { maxAttempts: 3, lockMs: 1000, maxLockMs: 3000 };
+  const make = () => new LoginLimiter({ policy, now: () => t, load: saved, save: (s) => (saved = JSON.parse(JSON.stringify(s))) });
+  let l = make();
+  const fail = (scope: 'paired' | 'open', address: string): number => {
+    assert.ok(l.tryBegin(scope, address));
+    return l.finish(false, scope, address);
+  };
+  assert.deepEqual([fail('open', 'a'), fail('open', 'a'), fail('open', 'a')], [0, 0, 1000]);
+  assert.equal(l.tryBegin('open', 'a'), false);
+  assert.equal(l.remainingLockMs('open', 'b'), 0); // another address is not affected
+  assert.equal(l.remainingLockMs('paired', 'a'), 0); // nor the paired screens
+  l = make(); // restart
+  assert.equal(l.remainingLockMs('open', 'a'), 1000);
+  for (const expected of [2000, 3000, 3000]) {
+    t += 3001;
+    fail('open', 'a');
+    fail('open', 'a');
+    assert.equal(fail('open', 'a'), expected);
+  }
+  t += 3000 + 3001;
+  assert.deepEqual([fail('open', 'a'), fail('open', 'a'), fail('open', 'a')], [0, 0, 1000]);
+});
+
+test('login limiter: everybody together gets three times one address, separately for paired and unpaired', () => {
+  const l = new LoginLimiter({ policy: { maxAttempts: 3, lockMs: 1000, maxLockMs: 3000 }, now: () => 0 });
+  for (let i = 0; i < 9; i++) {
+    assert.ok(l.tryBegin('open', `addr${i}`), String(i));
+    l.finish(false, 'open', `addr${i}`);
+  }
+  assert.equal(l.tryBegin('open', 'fresh'), false);
+  assert.ok(l.tryBegin('paired', 'fresh'));
+  l.finish(true, 'paired', 'fresh');
+  l.reset();
+  assert.ok(l.tryBegin('open', 'fresh'));
+});
+
+test('config: PIN lock and HTTPS options are bounded', () => {
+  assert.deepEqual(parsePinLock({}, {}), { maxAttempts: 10, lockMs: 15 * 60_000, maxLockMs: 24 * 3600_000 });
+  assert.deepEqual(parsePinLock({}, { pin_max_attempts: 1000, pin_lock_minutes: 120, pin_lock_max_hours: 1 }), { maxAttempts: 50, lockMs: 7200_000, maxLockMs: 7200_000 });
+  assert.equal(parseTls({}, {}), null);
+  assert.deepEqual(parseTls({}, { ssl: true, certfile: '../x.pem', keyfile: 'k.pem' }), { port: 8443, certFile: '/ssl/fullchain.pem', keyFile: '/ssl/k.pem' });
 });
 
 test('admin sessions expire on inactivity and cap at 5', () => {

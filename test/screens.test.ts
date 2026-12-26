@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deviceLabel } from '../server/screens.ts';
-import { startStack } from './helpers.ts';
+import { startStack, waitFor } from './helpers.ts';
 
 const PIN = '482193'; // test-only, set at runtime against an in-memory DB
 
@@ -104,14 +104,19 @@ test('screens: code + parent PIN pairs that screen only; revoking cuts its live 
   }
 });
 
-test('screens: approval shares the login lock, so the PIN cannot be guessed through pairing', async () => {
+test('screens: the PIN cannot be guessed through pairing, and a stranger does not lock the wall out', async () => {
   const s = await lanStack();
   try {
     const tv = browser(s.base);
     const { code } = (await tv.call('POST', '/pair/start', {})).data;
     const statuses = await Promise.all(Array.from({ length: 30 }, (_, i) => tv.call('POST', '/pair/approve', { code, pin: String(100000 + i) }).then((r) => r.status)));
-    assert.ok(statuses.filter((x) => x === 401).length <= 5, statuses.join(','));
+    assert.ok(statuses.filter((x) => x === 401).length <= 10, statuses.join(','));
     assert.equal((await tv.call('POST', '/pair/approve', { code, pin: PIN })).data.error, 'locked');
+    // The paired wall has its own budget: the parent still gets in there.
+    const wall = await fetch(`${s.base}/api/admin/login`, { method: 'POST', headers: { 'x-fh': '1', 'content-type': 'application/json' }, body: JSON.stringify({ pin: PIN }) });
+    assert.equal(wall.status, 200);
+    // And the parents are told.
+    await waitFor(() => s.fake.calls.some((c: any) => c.domain === 'persistent_notification' && c.service === 'create'));
   } finally {
     await s.stop();
   }

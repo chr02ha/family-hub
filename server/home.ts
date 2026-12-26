@@ -28,8 +28,14 @@ const num = (s: HaState | undefined): number | null => {
   return Number.isFinite(v) && s.state.trim() !== '' ? v : null;
 };
 const words = {
-  ro: { pending: 'Family Hub: o sarcină așteaptă aprobarea ta' },
-  en: { pending: 'Family Hub: a chore is waiting for your approval' },
+  ro: {
+    pending: 'Family Hub: o sarcină așteaptă aprobarea ta',
+    lockout: (address: string, minutes: number) => `Prea multe PIN-uri greșite de la ${address}. Blocat ${minutes} min. Dacă nu ai fost tu, verifică cine e în rețea.`,
+  },
+  en: {
+    pending: 'Family Hub: a chore is waiting for your approval',
+    lockout: (address: string, minutes: number) => `Too many wrong PINs from ${address}. Locked for ${minutes} min. If this was not you, check who is on your network.`,
+  },
 };
 
 export class HomeService {
@@ -171,6 +177,16 @@ export class HomeService {
       void ha.callService('notify', svc, { title: 'Family Hub', message: `${words[this.#lang()].pending}: ${choreTitle.slice(0, 60)}` })
         .catch(() => this.#d.log.warn('notify failed', { service: 'notify.mobile_app' }));
     }
+  }
+
+  /** Wrong PINs started a lock: tell the parents (HA notification + the chosen phones). Fixed text. */
+  notifyLockout(address: string, minutes: number): void {
+    const ha = this.#d.ha;
+    if (!ha?.connected) return;
+    const message = words[this.#lang()].lockout(address, minutes);
+    const warn = (): void => this.#d.log.warn('lockout notice failed');
+    void ha.callService('persistent_notification', 'create', { notification_id: 'family_hub_pin_lock', title: 'Family Hub', message }).catch(warn);
+    for (const svc of this.#s.notify_approvals) void ha.callService('notify', svc, { title: 'Family Hub', message }).catch(warn);
   }
 
   /** Opens a valve for `minutes` (1-60), then closes it. SECURITY: never open-ended; callers check it is bound. */

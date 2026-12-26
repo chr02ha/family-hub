@@ -33,7 +33,7 @@
   "admin.title": "Admin",
   "admin.section": "Admin section",
   "admin.enterPin": "Enter the parent PIN",
-  "admin.createPin": "Choose a new PIN (4–8 digits)",
+  "admin.createPin": "Choose a new PIN (6–8 digits)",
   "admin.confirmPin": "Repeat the PIN",
   "admin.pinMismatch": "The PINs do not match.",
   "admin.wrongPin": "Wrong PIN.",

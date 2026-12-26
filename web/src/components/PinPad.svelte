@@ -5,8 +5,9 @@
     title,
     error = '',
     busy = false,
+    min = 4,
     onsubmit,
-  }: { title: string; error?: string; busy?: boolean; onsubmit: (pin: string) => void } = $props();
+  }: { title: string; error?: string; busy?: boolean; min?: number; onsubmit: (pin: string) => void } = $props();
 
   let pin = $state('');
   const MAX = 8;
@@ -20,8 +21,9 @@
   });
   const left = $derived(Math.max(0, Math.ceil((app.pinLockedUntil - tick) / 1000)));
   const locked = $derived(left > 0);
-  // m:ss is digits and a colon only, the same in every supported language.
-  const countdown = $derived(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+  // m:ss (h:mm:ss for long locks) is digits and colons only, the same in every supported language.
+  const two = (n: number): string => String(n).padStart(2, '0');
+  const countdown = $derived(left < 3600 ? `${Math.floor(left / 60)}:${two(left % 60)}` : `${Math.floor(left / 3600)}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`);
   $effect(() => {
     if (locked) pin = '';
   });
@@ -30,7 +32,7 @@
     if (pin.length < MAX) pin += d;
   }
   function submit(): void {
-    if (pin.length >= 4 && !busy && !locked) {
+    if (pin.length >= min && !busy && !locked) {
       const p = pin;
       pin = '';
       onsubmit(p);
@@ -52,7 +54,7 @@
     {/each}
     <button type="button" class="aux" disabled={locked} onclick={() => (pin = pin.slice(0, -1))} aria-label={t('pad.delete')}>⌫</button>
     <button type="button" disabled={locked} onclick={() => press('0')}>0</button>
-    <button type="button" class="ok" disabled={pin.length < 4 || busy || locked} onclick={submit}>{t('pad.ok')}</button>
+    <button type="button" class="ok" disabled={pin.length < min || busy || locked} onclick={submit}>{t('pad.ok')}</button>
   </div>
 </div>
 
