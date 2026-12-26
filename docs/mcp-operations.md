@@ -19,7 +19,7 @@ X-FH: 1
 }
 ```
 
-The optional `expires_at` field is an ISO-8601 timestamp. If omitted, credentials expire after 90 days; the maximum lifetime is 365 days. Store the returned `token` in the AI client's secret field. It cannot be retrieved again.
+The optional `expires_at` field is an ISO-8601 timestamp. If omitted, credentials expire after 90 days; the maximum lifetime is 365 days, and no more than 50 active credentials can exist at once. Store the returned `token` in the AI client's secret field. It cannot be retrieved again.
 
 - `GET /api/admin/mcp/credentials` lists names, scopes, creation/expiry, revocation and last-use metadata. It never returns token material.
 - `DELETE /api/admin/mcp/credentials/{id}` revokes one credential immediately.
