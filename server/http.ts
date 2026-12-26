@@ -260,7 +260,7 @@ export function createApp(deps: AppDeps): App {
     if (!isAdmin(req)) throw new HttpError(401, 'admin_required');
   };
 
-  const mcpAdminRoute = createMcpAdminRoute(db, requireAdmin);
+  const mcpAdminRoute = createMcpAdminRoute(db, config, ha, requireAdmin);
 
   const pinSet = (): boolean => getSecret(db, 'pin_hash') !== null;
 
