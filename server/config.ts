@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 // SECURITY: all secrets come from the environment (Supervisor injects SUPERVISOR_TOKEN;
@@ -24,6 +25,12 @@ export interface Config {
    * IP literals, localhost, single-label names, *.local and *.home.arpa are always accepted.
    */
   allowedHosts: string[];
+  /**
+   * SECURITY: IP addresses of reverse proxies allowed to supply X-Forwarded-For (for per-client
+   * rate limits, PIN lockouts and screen addresses) and X-Forwarded-Proto (for Secure cookies).
+   * Never affects ingress actor identification, which always uses the raw TCP socket peer.
+   */
+  trustedProxies?: string[];
   /** Wrong-PIN locks. Optional so tests can omit it (defaults in pin.ts). */
   pinLock?: LockPolicy;
   /** HTTPS for direct clients; plain HTTP is then only for Ingress and the health check. */
@@ -76,6 +83,18 @@ export function parseAllowedHosts(env: string | undefined, option: unknown): str
   for (const h of raw) {
     const v = typeof h === 'string' ? h.trim().toLowerCase() : '';
     if (v && v.length <= 253 && HOSTNAME_RE.test(v)) out.add(v);
+  }
+  return [...out];
+}
+
+export function parseTrustedProxies(env: string | undefined, option: unknown): string[] {
+  const raw = [...(env ?? '').split(','), ...(Array.isArray(option) ? option : [])];
+  const out = new Set<string>();
+  for (const entry of raw) {
+    if (typeof entry !== 'string') continue;
+    const trimmed = entry.trim().replace(/^\[|\]$/g, '');
+    const ip = trimmed.startsWith('::ffff:') ? trimmed.slice(7) : trimmed;
+    if (ip && isIP(ip)) out.add(ip);
   }
   return [...out];
 }
@@ -137,6 +156,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustIngress: env.TRUST_INGRESS ? env.TRUST_INGRESS === 'true' : ha.mode === 'supervisor',
     ingressPeer: env.INGRESS_PEER ?? '172.30.32.2',
     allowedHosts: parseAllowedHosts(env.ALLOWED_HOSTS, options.allowed_hosts),
+    trustedProxies: parseTrustedProxies(env.TRUST_PROXY, options.trusted_proxies),
     pinLock: parsePinLock(env, options),
     tls: parseTls(env, options),
     ha,
@@ -153,6 +173,7 @@ export function describeConfig(c: Config): Record<string, unknown> {
     haUrl: c.ha.wsUrl,
     trustIngress: c.trustIngress,
     allowedHosts: c.allowedHosts,
+    trustedProxies: c.trustedProxies ?? [],
     https: !!c.tls,
     mqttMode: c.mqtt.mode,
     logLevel: c.logLevel,

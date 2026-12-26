@@ -67,10 +67,10 @@ function hasScreenCookie(req: IncomingMessage): boolean {
   return false;
 }
 
-const screenCookie = (req: IncomingMessage, token: string): string =>
-  `${SCREEN_COOKIE}=${token}; Path=/; Max-Age=${COOKIE_MAX_AGE_S}; HttpOnly; SameSite=Strict${(req.socket as TLSSocket).encrypted ? '; Secure' : ''}`;
-const clearScreenCookie = (req: IncomingMessage): string =>
-  `${SCREEN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict${(req.socket as TLSSocket).encrypted ? '; Secure' : ''}`;
+const screenCookie = (secure: boolean, token: string): string =>
+  `${SCREEN_COOKIE}=${token}; Path=/; Max-Age=${COOKIE_MAX_AGE_S}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`;
+const clearScreenCookie = (secure: boolean): string =>
+  `${SCREEN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`;
 
 /** A short label from the User-Agent ("Android · Chrome"), so a parent can tell screens apart. */
 export function deviceLabel(userAgent: string | undefined): string {
@@ -96,6 +96,10 @@ export interface ScreensDeps {
   requireAdmin: (req: IncomingMessage) => void;
   /** Checks the parent PIN under the login limiter; answers the request itself and returns false when refused. */
   checkPin: (req: IncomingMessage, res: ServerResponse, pin: unknown) => Promise<boolean>;
+  /** Resolves the client IP (supports trusted reverse proxies). */
+  clientAddress?: (req: IncomingMessage) => string;
+  /** True when the client reached the server over HTTPS (direct TLS or trusted proxy). */
+  isSecure?: (req: IncomingMessage) => boolean;
   /** Called after the paired screens table changes (pair completed, renamed, or revoked). */
   onChange?: () => void;
 }
@@ -103,6 +107,8 @@ export interface ScreensDeps {
 export function createScreens(deps: ScreensDeps) {
   const { db, log } = deps;
   const now = deps.now ?? Date.now;
+  const clientAddress = deps.clientAddress ?? ((req: IncomingMessage) => (req.socket.remoteAddress ?? '').replace(/^::ffff:/, ''));
+  const isSecure = deps.isSecure ?? ((req: IncomingMessage) => Boolean((req.socket as TLSSocket).encrypted));
   const pending = new Map<string, Pending>(); // by code
   const open = new Map<number, Set<ServerResponse>>();
   // Per address, so one noisy device cannot use up everyone's budget.
@@ -155,12 +161,12 @@ export function createScreens(deps: ScreensDeps) {
   /** Pushes the cookie's expiry forward while the screen is in use. */
   function renew(req: IncomingMessage, res: ServerResponse): void {
     const token = cookieToken(req);
-    if (token && identify(req) !== null) res.setHeader('set-cookie', screenCookie(req, token));
+    if (token && identify(req) !== null) res.setHeader('set-cookie', screenCookie(isSecure(req), token));
   }
 
   /** Drops a stale or invalid screen cookie when rejecting an unpaired request. */
   function clearIfPresent(req: IncomingMessage, res: ServerResponse): void {
-    if (hasScreenCookie(req)) res.setHeader('set-cookie', clearScreenCookie(req));
+    if (hasScreenCookie(req)) res.setHeader('set-cookie', clearScreenCookie(isSecure(req)));
   }
 
   function byCode(value: unknown): Pending {
@@ -171,7 +177,7 @@ export function createScreens(deps: ScreensDeps) {
   }
 
   async function route(req: IncomingMessage, res: ServerResponse, method: string, path: string, url: URL): Promise<boolean> {
-    const address = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
+    const address = clientAddress(req);
 
     if (method === 'POST' && path === '/api/pair/start') {
       prune();
@@ -221,7 +227,7 @@ export function createScreens(deps: ScreensDeps) {
         .run(p.device, p.address, sha256(token), at, at);
       log.info('screen paired', { id: Number(r.lastInsertRowid) });
       deps.onChange?.();
-      res.setHeader('set-cookie', screenCookie(req, token));
+      res.setHeader('set-cookie', screenCookie(isSecure(req), token));
       sendJson(res, 200, { status: 'approved' });
       return true;
     }
