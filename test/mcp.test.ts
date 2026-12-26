@@ -398,7 +398,7 @@ test('MCP device control requires scope, deployment allowlist and explicit per-b
   const s = await startStack();
   try {
     s.config.mcp.enabled = true;
-    s.config.mcp.deviceControlAllowedDomains = ['light'];
+    s.config.mcp.deviceControlAllowedDomains = ['light', 'climate', 'switch'];
     const binding = addBinding(s.db, 'main', 'light.living');
     const now = new Date().toISOString();
     s.db.prepare('INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at) VALUES (?, 1, NULL, 3, ?)').run(binding.id, now);
@@ -414,6 +414,18 @@ test('MCP device control requires scope, deployment allowlist and explicit per-b
     }, protocol);
     assert.equal(controlled.data.result.isError, undefined);
     assert.ok(s.fake.calls.some((call: any) => call.domain === 'light' && call.service === 'turn_on' && call.entity_id === 'light.living'));
+    const climate = addBinding(s.db, 'main', 'climate.thermostat');
+    const gate = addBinding(s.db, 'main', 'switch.gate_privacy');
+    s.db.prepare('INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at) VALUES (?, 1, 21, 3, ?)').run(climate.id, now);
+    s.db.prepare('INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at) VALUES (?, 1, NULL, 3, ?)').run(gate.id, now);
+    const climateStates = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 58, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
+    const climateRef = JSON.parse(climateStates.data.result.content[0].text).devices.find((item: any) => item.category === 'climate')?.ref;
+    assert.ok(climateRef);
+    const climateSet = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 59, method: 'tools/call', params: { name: 'set_climate_target', arguments: { ref: climateRef, temperature: 24 } } }, protocol);
+    assert.equal(climateSet.data.result.isError, undefined);
+    const outsideBand = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 60, method: 'tools/call', params: { name: 'set_climate_target', arguments: { ref: climateRef, temperature: 25 } } }, protocol);
+    assert.equal(outsideBand.data.result.isError, true);
+    assert.equal(JSON.parse(climateStates.data.result.content[0].text).devices.some((item: any) => item.category === 'switch'), false, 'hard-denied gate privacy binding is not exposed');
     addBinding(s.db, 'main', 'light.kitchen');
     const allStates = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 58, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
     const unapproved = JSON.parse(allStates.data.result.content[0].text).devices.find((item: any) => item.ref !== target.ref);
