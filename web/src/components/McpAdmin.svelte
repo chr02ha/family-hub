@@ -122,7 +122,9 @@
   function safetyClassForDomain(domain: string): DeviceBinding['safety_class'] | null {
     if (domain === 'light') return 'lighting';
     if (domain === 'switch') return 'verified_safe_switch';
-    if (domain === 'climate' || domain === 'vacuum' || domain === 'media_player') return domain;
+    if (domain === 'climate') return 'climate';
+    if (domain === 'vacuum') return 'vacuum';
+    if (domain === 'media_player') return 'media_player';
     return null;
   }
 
