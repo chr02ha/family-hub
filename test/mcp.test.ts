@@ -151,8 +151,8 @@ test('MCP Streamable HTTP exposes only tools covered by the individual token sco
   } finally { await s.stop(); }
 });
 
-test('MCP shopping-list writes require lists:write and only add one validated item to the configured shopping list', async () => {
-  const s = await startStack();
+test('MCP list writes require lists:write and add only validated items to configured lists', async () => {
+  const s = await startStack({ notesList: true });
   try {
     s.config.mcp.enabled = true;
     const readOnly = createMcpCredential(s.db, 'read only', ['lists:read']);
