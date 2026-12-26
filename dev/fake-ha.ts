@@ -90,6 +90,7 @@ export async function startFakeHa(opts: FakeHaOptions): Promise<FakeHa> {
   // Colour bulb (like a Zigbee RGB+CCT one): HA reports hs/color_temp modes and an rgb_color attribute.
   put('light.bedroom', 'off', { friendly_name: 'Lumină dormitor', supported_color_modes: ['color_temp', 'hs'], brightness: null, rgb_color: null, min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500, color_temp_kelvin: null, color_mode: null });
   put('light.hidden_one', 'off', { friendly_name: 'Ascunsă', supported_color_modes: ['onoff'] });
+  put('climate.thermostat', 'heat', { friendly_name: 'Termostat living', current_temperature: 21, temperature: 21, min_temp: 5, max_temp: 35, supported_features: 1 });
   put('switch.coffee', 'off', { friendly_name: 'Espressor' });
   // A device setting, like the many Zigbee "child lock" / "LED" switches of a real HA (entity_category: config).
   put('media_player.tv', 'off', { friendly_name: 'Televizor', supported_features: 21437 });
