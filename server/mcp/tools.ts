@@ -35,7 +35,7 @@ function allowTodoWrite(principalId: string, now: number): boolean {
   }
   return true;
 }
-const HARD_DENY_RE = /\b(?:alarm|alarma|siren|sirena|lock|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)\b/i;
+const HARD_DENY_RE = /(?:^|[^a-z0-9])(?:alarm|alarma|siren|sirena|lock|child.?lock|blocare|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irrigation|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)(?:$|[^a-z0-9])/i;
 function finiteNumber(value: unknown): number | null {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
   if (typeof value === 'string' && value.trim() === '') return null;
