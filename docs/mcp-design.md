@@ -118,7 +118,7 @@ Tool names and schemas are versioned public API. Prefer stable, task-oriented to
 | `get_todo_items` | `lists:read` | Read items from a supported list |
 | `get_dashboard_structure` | `dashboard:read` | Read page order, layout and visible widgets |
 | `list_dashboard_widgets` | `dashboard:read` | List known widgets, plans and device groups |
-| `list_available_entities` | `dashboard:read` | Return only entity IDs already explicitly approved and bound by an administrator; no unrestricted HA entity discovery |
+| `list_available_entities` | `dashboard:read` | Return only opaque references and administrator-approved labels/categories for existing approved bindings; never raw HA entity IDs or states |
 | `get_home_overview` | `home:read` | Return filtered Family Hub view, not raw HA states |
 | `get_system_health` | `home:read` | Return coarse service/connection health and safe diagnostics |
 
@@ -183,7 +183,7 @@ Never expose or allow MCP to add/rebind these domains or data classes, even if t
 - **Cameras and surveillance:** `camera`, NVR streams/snapshots, doorbells, microphones, person detection, face recognition, recordings, camera URLs and image paths.
 - **Actuators and hazardous equipment:** `valve`, irrigation/water shutoff, `button`, `script`, `automation`, `scene` execution, `input_button`, `remote`, `siren`, garage motors, pumps and any arbitrary service/event execution. No device-control action is available through MCP.
 - **Presence and personal tracking:** `person`, `device_tracker`, geolocation, occupancy inferred from individual devices, arrival/departure history and individual movement patterns.
-- **Private communications and household content:** TTS messages, voice-assistant transcripts, media content/URLs, notification payloads, calendar descriptions/locations/attendees, To-do/note free text, family member identifiers beyond the minimum needed for the requested family feature, and raw event/list payloads.
+- **Private communications and household content:** TTS messages, voice-assistant transcripts, media content/URLs, notification payloads, calendar descriptions/locations/attendees, To-do/note free text, family member identifiers beyond the minimum needed for the requested family feature, and raw event/list payloads.\n- **Home layout and occupancy clues:** floorplan images, floorplan room names/coordinates, room-level temperature/humidity mappings, alarm/alert messages, and any widget content that reveals who is home or which room is occupied.
 - **Sensitive diagnostics and internals:** raw HA attributes, entity/device/area registry records, integration diagnostics, logs, recorder/history, statistics series, tokens, credentials, internal IDs and configuration.
 
 ### Allowed presentation data
