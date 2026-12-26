@@ -176,6 +176,9 @@ export function restoreBackup(db: Db, dataDir: string, input: unknown, now = new
     if (((input as { schema: number }).schema) < 12) db.exec(GROUPS_FROM_LEGACY_SQL);
     for (const t of triggers) db.exec(t.sql);
     if ((db.prepare('PRAGMA foreign_key_check').all() as unknown[]).length) throw new BackupError(400, 'invalid_reference');
+    // MCP credentials are intentionally excluded from backups. A restore is a security boundary:
+    // revoke all existing AI clients so restored data cannot inherit old integrations.
+    db.prepare('UPDATE mcp_credentials SET revoked_at = COALESCE(revoked_at, ?) WHERE revoked_at IS NULL').run(now.toISOString());
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');

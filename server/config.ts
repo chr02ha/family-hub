@@ -37,6 +37,8 @@ export interface Config {
   tls?: { port: number; certFile: string; keyFile: string } | null;
   /** restUrl: HA REST base (read-only calendar listing needs it: the WS API has no list with uids). */
   ha: { mode: 'supervisor' | 'standalone' | 'none'; wsUrl: string; restUrl: string; token: string };
+  /** MCP is opt-in. Credentials and transport are managed independently of HA auth. */
+  mcp: { enabled: boolean };
   /**
    * MQTT broker. 'supervisor': ask the Supervisor services API (add-on with `services: mqtt:want`).
    * 'env': MQTT_URL (+ MQTT_USERNAME / MQTT_PASSWORD). 'none': MQTT discovery disabled.
@@ -160,6 +162,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     pinLock: parsePinLock(env, options),
     tls: parseTls(env, options),
     ha,
+    mcp: { enabled: env.MCP_ENABLED === 'true' || options.mcp_enabled === true },
     mqtt,
   };
 }
@@ -176,6 +179,7 @@ export function describeConfig(c: Config): Record<string, unknown> {
     trustedProxies: c.trustedProxies ?? [],
     https: !!c.tls,
     mqttMode: c.mqtt.mode,
+    mcpEnabled: c.mcp.enabled,
     logLevel: c.logLevel,
   };
 }

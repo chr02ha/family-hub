@@ -420,6 +420,24 @@ export const MIGRATIONS: Migration[] = [
       last_seen_at TEXT NOT NULL
     ) STRICT;`,
   },
+  {
+    // MCP credentials are independent of admin PINs, screen pairing and Home Assistant tokens.
+    // COMPLIANCE: only a SHA-256 hash of a high-entropy bearer token is stored; never include this
+    // table in backups. Restore explicitly revokes every credential.
+    id: 22,
+    name: 'mcp_credentials',
+    sql: `CREATE TABLE mcp_credentials (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 48),
+      token_hash TEXT NOT NULL UNIQUE,
+      scopes_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT,
+      revoked_at TEXT,
+      last_used_at TEXT
+    ) STRICT;
+    CREATE INDEX mcp_credentials_active ON mcp_credentials (revoked_at, expires_at);`,
+  },
 ];
 
 /** `upTo` exists for tests of a data-copying migration (start from an older schema). */

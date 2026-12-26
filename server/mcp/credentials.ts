@@ -1,0 +1,128 @@
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { Db } from '../db.ts';
+
+/** Read-only scopes for the first MCP implementation. Write/control scopes are deliberately absent. */
+export const MCP_SCOPES = [
+  'agenda:read',
+  'lists:read',
+  'dashboard:read',
+  'home:read',
+  'devices:read',
+] as const;
+export type McpScope = (typeof MCP_SCOPES)[number];
+
+export interface McpPrincipal {
+  id: string;
+  name: string;
+  scopes: McpScope[];
+}
+
+export interface McpCredentialSummary extends McpPrincipal {
+  created_at: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  last_used_at: string | null;
+}
+
+export interface CreatedMcpCredential extends McpCredentialSummary {
+  /** Returned once. Only its SHA-256 hash is persisted. */
+  token: string;
+}
+
+const TOKEN_PREFIX = 'fh_mcp_';
+const TOKEN_RE = /^fh_mcp_[A-Za-z0-9_-]{43}$/;
+const MAX_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+
+const hashToken = (token: string): string => createHash('sha256').update(token, 'utf8').digest('hex');
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function normalizeScopes(input: unknown): McpScope[] {
+  if (!Array.isArray(input) || input.length < 1 || input.length > MCP_SCOPES.length) throw new Error('invalid_scopes');
+  const scopes = [...new Set(input)];
+  if (scopes.length !== input.length || scopes.some((s) => typeof s !== 'string' || !(MCP_SCOPES as readonly string[]).includes(s))) {
+    throw new Error('invalid_scopes');
+  }
+  return scopes as McpScope[];
+}
+
+function readScopes(raw: string): McpScope[] | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value) || value.some((s) => typeof s !== 'string' || !(MCP_SCOPES as readonly string[]).includes(s))) return null;
+    return [...new Set(value)] as McpScope[];
+  } catch {
+    return null;
+  }
+}
+
+function validateExpiry(expiresAt: string | null | undefined, now: Date): string | null {
+  if (expiresAt == null || expiresAt === '') return null;
+  if (typeof expiresAt !== 'string') throw new Error('invalid_expiry');
+  const ms = Date.parse(expiresAt);
+  if (!Number.isFinite(ms) || ms <= now.getTime() || ms > now.getTime() + MAX_TTL_MS) throw new Error('invalid_expiry');
+  return new Date(ms).toISOString();
+}
+
+export function createMcpCredential(
+  db: Db,
+  nameInput: unknown,
+  scopesInput: unknown,
+  expiresAt?: string | null,
+  now = new Date(),
+): CreatedMcpCredential {
+  const name = typeof nameInput === 'string' ? nameInput.trim() : '';
+  if (!name || name.length > 48 || /[\u0000-\u001f\u007f]/.test(name)) throw new Error('invalid_name');
+  const scopes = normalizeScopes(scopesInput);
+  const expiry = validateExpiry(expiresAt, now);
+  const token = TOKEN_PREFIX + randomBytes(32).toString('base64url');
+  const id = randomUUID();
+  const created = now.toISOString();
+  db.prepare(`INSERT INTO mcp_credentials
+    (id, name, token_hash, scopes_json, created_at, expires_at)
+    VALUES (?, ?, ?, ?, ?, ?)`).run(id, name, hashToken(token), JSON.stringify(scopes), created, expiry);
+  return { id, name, token, scopes, created_at: created, expires_at: expiry, revoked_at: null, last_used_at: null };
+}
+
+export function listMcpCredentials(db: Db): McpCredentialSummary[] {
+  const rows = db.prepare(`SELECT id, name, scopes_json, created_at, expires_at, revoked_at, last_used_at
+    FROM mcp_credentials ORDER BY created_at DESC, id`).all() as Array<Record<string, unknown>>;
+  return rows.flatMap((row) => {
+    const scopes = readScopes(String(row.scopes_json));
+    if (!scopes) return [];
+    return [{
+      id: String(row.id), name: String(row.name), scopes,
+      created_at: String(row.created_at),
+      expires_at: typeof row.expires_at === 'string' ? row.expires_at : null,
+      revoked_at: typeof row.revoked_at === 'string' ? row.revoked_at : null,
+      last_used_at: typeof row.last_used_at === 'string' ? row.last_used_at : null,
+    }];
+  });
+}
+
+export function revokeMcpCredential(db: Db, id: string, now = new Date()): boolean {
+  const result = db.prepare(`UPDATE mcp_credentials SET revoked_at = ?
+    WHERE id = ? AND revoked_at IS NULL`).run(now.toISOString(), id);
+  return Number(result.changes) === 1;
+}
+
+/** Authenticate a bearer token. Unknown, malformed, expired, revoked or corrupt credentials fail closed. */
+export function authenticateMcpCredential(
+  db: Db,
+  tokenInput: unknown,
+  requiredScope?: McpScope,
+  now = new Date(),
+): McpPrincipal | null {
+  if (typeof tokenInput !== 'string' || tokenInput.length > 64 || !TOKEN_RE.test(tokenInput)) return null;
+  const candidate = Buffer.from(hashToken(tokenInput), 'hex');
+  const row = db.prepare(`SELECT id, name, token_hash, scopes_json, expires_at
+    FROM mcp_credentials WHERE token_hash = ? AND revoked_at IS NULL`).get(candidate.toString('hex')) as Record<string, unknown> | undefined;
+  if (!row || typeof row.token_hash !== 'string') return null;
+  const stored = Buffer.from(row.token_hash, 'hex');
+  if (stored.length !== candidate.length || !timingSafeEqual(stored, candidate)) return null;
+  if (typeof row.expires_at === 'string' && Date.parse(row.expires_at) <= now.getTime()) return null;
+  const scopes = readScopes(String(row.scopes_json));
+  if (!scopes || (requiredScope && !scopes.includes(requiredScope))) return null;
+  db.prepare('UPDATE mcp_credentials SET last_used_at = ? WHERE id = ?').run(now.toISOString(), String(row.id));
+  return { id: String(row.id), name: String(row.name), scopes };
+}
