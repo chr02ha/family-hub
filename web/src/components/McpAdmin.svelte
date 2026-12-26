@@ -2,7 +2,7 @@
   import { api, ApiError } from '../lib/api';
   import { formatDateTimeShort, t } from '../lib/i18n.svelte';
 
-  type Scope = 'agenda:read' | 'lists:read' | 'lists:write' | 'dashboard:read' | 'home:read' | 'devices:read';
+  type Scope = 'agenda:read' | 'agenda:write' | 'lists:read' | 'lists:write' | 'dashboard:read' | 'dashboard:write' | 'home:read' | 'devices:read' | 'devices:control';
   interface Credential {
     id: string;
     name: string;
@@ -18,15 +18,22 @@
 
   const scopeOptions: Array<{ value: Scope; label: string; detail: string }> = [
     { value: 'agenda:read', label: 'mcp.scopeAgenda', detail: 'mcp.scopeAgendaHint' },
+    { value: 'agenda:write', label: 'mcp.scopeAgendaWrite', detail: 'mcp.scopeAgendaWriteHint' },
     { value: 'lists:read', label: 'mcp.scopeLists', detail: 'mcp.scopeListsHint' },
     { value: 'lists:write', label: 'mcp.scopeListsWrite', detail: 'mcp.scopeListsWriteHint' },
     { value: 'dashboard:read', label: 'mcp.scopeDashboard', detail: 'mcp.scopeDashboardHint' },
+    { value: 'dashboard:write', label: 'mcp.scopeDashboardWrite', detail: 'mcp.scopeDashboardWriteHint' },
     { value: 'home:read', label: 'mcp.scopeHome', detail: 'mcp.scopeHomeHint' },
     { value: 'devices:read', label: 'mcp.scopeDevices', detail: 'mcp.scopeDevicesHint' },
+    { value: 'devices:control', label: 'mcp.scopeDevicesControl', detail: 'mcp.scopeDevicesControlHint' },
   ];
   const expiryOptions = [30, 90, 180, 365].map((days) => ({ value: String(days), label: t('mcp.days', { days }) }));
 
+  interface DeviceBinding { id: number; entity_id: string; domain: string; label: string | null; approved: boolean; climate_baseline: number | null; max_offset: number }
+  interface DashboardProposal { id: string; credential_id: string; status: string; created_at: string; expires_at: string; changes: Array<Record<string, unknown>> }
   let credentials = $state<Credential[]>([]);
+  let deviceBindings = $state<DeviceBinding[]>([]);
+  let proposals = $state<DashboardProposal[]>([]);
   let name = $state('');
   let scopes = $state<Scope[]>([]);
   let expiryDays = $state('90');
@@ -42,7 +49,14 @@
     loading = true;
     error = '';
     try {
-      credentials = (await api<{ credentials: Credential[] }>('/admin/mcp/credentials')).credentials;
+      const [credentialData, deviceData, proposalData] = await Promise.all([
+        api<{ credentials: Credential[] }>('/admin/mcp/credentials'),
+        api<{ bindings: DeviceBinding[] }>('/admin/mcp/device-bindings'),
+        api<{ proposals: DashboardProposal[] }>('/admin/mcp/dashboard-proposals'),
+      ]);
+      credentials = credentialData.credentials;
+      deviceBindings = deviceData.bindings;
+      proposals = proposalData.proposals;
     } catch {
       error = t('mcp.loadError');
     } finally {
@@ -98,6 +112,30 @@
       await load();
     } catch {
       error = t('mcp.revokeError');
+    }
+  }
+
+  async function updateDevice(binding: DeviceBinding, patch: Partial<Pick<DeviceBinding, 'approved' | 'climate_baseline' | 'max_offset'>>): Promise<void> {
+    error = '';
+    try {
+      await api(`/admin/mcp/device-bindings/${binding.id}`, {
+        method: 'PUT',
+        body: { approved: patch.approved ?? binding.approved, climate_baseline: patch.climate_baseline ?? binding.climate_baseline, max_offset: patch.max_offset ?? binding.max_offset },
+      });
+      await load();
+    } catch {
+      error = t('mcp.deviceSaveError');
+    }
+  }
+
+  async function decideProposal(proposal: DashboardProposal, decision: 'approve' | 'reject'): Promise<void> {
+    error = notice = '';
+    try {
+      await api(`/admin/mcp/dashboard-proposals/${proposal.id}/${decision}`, { method: 'POST', body: {} });
+      notice = t(decision === 'approve' ? 'mcp.proposalApproved' : 'mcp.proposalRejected');
+      await load();
+    } catch {
+      error = t('mcp.proposalError');
     }
   }
 
@@ -192,9 +230,70 @@
       {/each}
     </ul>
   {/if}
+  <section class="admin-subsection" aria-labelledby="mcp-device-heading">
+    <h4 id="mcp-device-heading">{t('mcp.deviceApprovals')}</h4>
+    <p class="fh-note">{t('mcp.deviceApprovalsHint')}</p>
+    {#if deviceBindings.length === 0}
+      <p class="fh-note">{t('mcp.noEligibleDevices')}</p>
+    {:else}
+      <ul class="fh-list">
+        {#each deviceBindings as binding (binding.id)}
+          <li class="device-binding">
+            <div class="credential-main">
+              <strong>{binding.label || binding.entity_id}</strong>
+              <small>{binding.domain}</small>
+              {#if binding.domain === 'climate'}
+                <label class="fh-label">{t('mcp.climateBaseline')}
+                  <input class="fh-input compact" type="number" min="5" max="35" step="0.5" value={binding.climate_baseline ?? ''} onchange={(event) => updateDevice(binding, { climate_baseline: event.currentTarget.value === '' ? null : Number(event.currentTarget.value) })} />
+                </label>
+                <label class="fh-label">{t('mcp.climateOffset')}
+                  <input class="fh-input compact" type="number" min="0" max="4" step="0.5" value={binding.max_offset} onchange={(event) => updateDevice(binding, { max_offset: Number(event.currentTarget.value) })} />
+                </label>
+              {/if}
+            </div>
+            <label class="scope-option">
+              <input type="checkbox" checked={binding.approved} onchange={(event) => updateDevice(binding, { approved: event.currentTarget.checked })} />
+              <span><strong>{t('mcp.allowControl')}</strong></span>
+            </label>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <section class="admin-subsection" aria-labelledby="mcp-proposals-heading">
+    <div class="credentials-head">
+      <h4 id="mcp-proposals-heading">{t('mcp.dashboardProposals')}</h4>
+      <button type="button" class="fh-btn" onclick={load} disabled={loading}>{t('mcp.refresh')}</button>
+    </div>
+    <p class="fh-note">{t('mcp.dashboardProposalsHint')}</p>
+    {#if proposals.length === 0}
+      <p class="fh-note">{t('mcp.noProposals')}</p>
+    {:else}
+      <ul class="fh-list">
+        {#each proposals as proposal (proposal.id)}
+          <li class="credential">
+            <div class="credential-main">
+              <strong>{t('mcp.proposalStatus', { status: proposal.status })}</strong>
+              <small>{t('mcp.proposalExpires', { date: formatDateTimeShort(proposal.expires_at) })}</small>
+              {#each proposal.changes as change, i (i)}
+                <small>{JSON.stringify(change)}</small>
+              {/each}
+            </div>
+            {#if proposal.status === 'pending'}
+              <div class="token-actions">
+                <button type="button" class="fh-btn primary" onclick={() => decideProposal(proposal, 'approve')}>{t('mcp.approve')}</button>
+                <button type="button" class="fh-btn danger" onclick={() => decideProposal(proposal, 'reject')}>{t('mcp.reject')}</button>
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
 </section>
 
-<style>
+<style
   .mcp-admin h3,
   .mcp-admin h4 {
     margin: 0.8rem 0;
@@ -204,7 +303,8 @@
     font-size: var(--fs-sm);
   }
   .create-form,
-  .token-panel {
+  .token-panel,
+  .admin-subsection {
     margin: 1rem 0;
     padding: 1rem;
     border: 0.12rem solid var(--rule);
@@ -278,6 +378,9 @@
     color: var(--ink-soft);
     font-size: var(--fs-xs);
   }
+  .device-binding { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 0; border-bottom: 0.1rem solid var(--rule); }
+  .compact { max-width: 7rem; min-height: var(--tap); margin-top: 0.25rem; }
+  .admin-subsection { margin: 1.2rem 0; padding: 1rem; border: 0.12rem solid var(--rule); border-radius: var(--r-md); }
   .token {
     font-family: monospace !important;
     overflow-wrap: anywhere;
