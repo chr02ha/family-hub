@@ -139,6 +139,17 @@
     }
   }
 
+  function proposalChangeText(change: Record<string, unknown>): string {
+    const visibility = (value: unknown) => value === true ? t('mcp.hidden') : t('mcp.visible');
+    if (change.type === 'group') {
+      return `${t('mcp.group')}: ${String(change.current_name ?? '—')} → ${String(change.name ?? '—')} · ${t('mcp.style')}: ${String(change.current_style ?? '—')} → ${String(change.style ?? '—')} · ${t('mcp.visibility')}: ${visibility(change.current_hidden)} → ${visibility(change.hidden)} · ${t('mcp.order')}: ${String(change.current_order ?? '—')} → ${String(change.order ?? '—')}`;
+    }
+    if (change.type === 'binding') {
+      return `${t('mcp.widget')}: ${String(change.entity ?? '—')} · ${t('mcp.label')}: ${String(change.current_label ?? '—')} → ${String(change.label ?? '—')} · ${t('mcp.size')}: ${String(change.current_size ?? 'auto')} → ${String(change.size ?? 'auto')} · ${t('mcp.visibility')}: ${visibility(change.current_hidden)} → ${visibility(change.hidden)} · ${t('mcp.order')}: ${String(change.current_order ?? '—')} → ${String(change.order ?? '—')}`;
+    }
+    return t('mcp.staleProposal');
+  }
+
   async function copyToken(): Promise<void> {
     try {
       await navigator.clipboard.writeText(token);
@@ -277,7 +288,7 @@
               <strong>{t('mcp.proposalStatus', { status: proposal.status })}</strong>
               <small>{t('mcp.proposalExpires', { date: formatDateTimeShort(proposal.expires_at) })}</small>
               {#each proposal.changes as change, i (i)}
-                <small>{JSON.stringify(change)}</small>
+                <small>{proposalChangeText(change)}</small>
               {/each}
             </div>
             {#if proposal.status === 'pending'}
