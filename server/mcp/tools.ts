@@ -196,7 +196,8 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         return { ref: opaqueRef(principal.id, 'group', g.id), style: g.style, itemCount: items.length, categories: categories(items) };
       });
       const mainItems = bindings.filter((b) => b.page === 'main' && eligible(b));
-      return { main: { itemCount: mainItems.length, categories: categories(mainItems) }, groups };
+      const visibleBindings = bindings.filter(eligible).slice(0, 150).map((b) => { const domain = b.entity_id.split('.')[0] ?? ''; const state = ha!.states.get(b.entity_id)!; return { ref: opaqueRef(principal.id, 'binding', b.id), category: domain === 'sensor' ? sensorProjection(state)!.category : domain, label: b.label, size: b.size }; });
+      return { main: { itemCount: mainItems.length, categories: categories(mainItems) }, groups, bindings: visibleBindings };
     });
 
   addReadTool(server, db, principal, 'devices:read', 'get_device_states',
@@ -269,13 +270,13 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         const groups = listGroups(db), bindings = listBindings(db);
         const normalized: Array<Record<string, unknown>> = [];
         for (const change of changes) {
-          const group = groups.find((g) => proposalRef('group:' + g.id) === change.ref);
+          const group = groups.find((g) => opaqueRef(principal.id, 'group', g.id) === change.ref);
           if (group) {
             if (change.label !== undefined || change.size !== undefined || (change.name === undefined && change.style === undefined)) throw new Error('invalid_change');
             normalized.push({ kind: 'group', id: group.id, ...(change.name !== undefined ? { name: change.name } : {}), ...(change.style !== undefined ? { style: change.style } : {}) });
             continue;
           }
-          const binding = bindings.find((b) => proposalRef('binding:' + b.id) === change.ref);
+          const binding = bindings.find((b) => opaqueRef(principal.id, 'binding', b.id) === change.ref);
           if (!binding || change.name !== undefined || change.style !== undefined || (change.label === undefined && change.size === undefined)) throw new Error('invalid_change');
           const state = ha?.states.get(binding.entity_id);
           const domain = binding.entity_id.split('.')[0] ?? '';
