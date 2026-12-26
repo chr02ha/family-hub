@@ -96,6 +96,8 @@ export interface ScreensDeps {
   requireAdmin: (req: IncomingMessage) => void;
   /** Checks the parent PIN under the login limiter; answers the request itself and returns false when refused. */
   checkPin: (req: IncomingMessage, res: ServerResponse, pin: unknown) => Promise<boolean>;
+  /** Called after the paired screens table changes (pair completed, renamed, or revoked). */
+  onChange?: () => void;
 }
 
 export function createScreens(deps: ScreensDeps) {
@@ -218,6 +220,7 @@ export function createScreens(deps: ScreensDeps) {
         .prepare('INSERT INTO screens (name, address, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)')
         .run(p.device, p.address, sha256(token), at, at);
       log.info('screen paired', { id: Number(r.lastInsertRowid) });
+      deps.onChange?.();
       res.setHeader('set-cookie', screenCookie(req, token));
       sendJson(res, 200, { status: 'approved' });
       return true;
@@ -272,6 +275,7 @@ export function createScreens(deps: ScreensDeps) {
       const name = cleanLabel(body?.name);
       if (!name) throw new HttpError(400, 'invalid_name');
       if (!db.prepare('UPDATE screens SET name = ? WHERE id = ?').run(name, Number(one[1])).changes) throw new HttpError(404, 'not_found');
+      deps.onChange?.();
       sendJson(res, 200, { ok: true });
       return true;
     }
@@ -282,6 +286,7 @@ export function createScreens(deps: ScreensDeps) {
       const cut = [...(open.get(id) ?? [])].filter((r) => r !== res);
       sendJson(res, 200, { ok: true });
       for (const r of cut) r.destroy();
+      deps.onChange?.();
       log.info('screen revoked', { id });
       return true;
     }

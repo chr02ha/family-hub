@@ -1,8 +1,9 @@
 <script lang="ts">
   // Admin: paired screens (remove = that screen loses access at once) and approval by typed code.
-  import { onMount } from 'svelte';
   import { api, ApiError } from '../lib/api';
   import { formatDateTimeShort, t } from '../lib/i18n.svelte';
+  import { app } from '../lib/store.svelte';
+  import LoadError from './LoadError.svelte';
 
   interface Screen {
     id: number;
@@ -14,20 +15,24 @@
   }
   let screens = $state<Screen[]>([]);
   let code = $state('');
+  let name = $state('');
   let armed = $state<number | null>(null);
   let renaming = $state<number | null>(null);
   let draft = $state('');
   let message = $state('');
   let error = $state('');
+  let loadFailed = $state(false);
 
   async function load(): Promise<void> {
+    loadFailed = false;
     try {
       screens = (await api<{ screens: Screen[] }>('/admin/screens')).screens;
     } catch {
-      error = t('admin.saveError');
+      loadFailed = true;
     }
   }
-  onMount(() => {
+  $effect(() => {
+    void app.screensSeq;
     void load();
   });
 
@@ -35,11 +40,9 @@
     e.preventDefault();
     error = message = '';
     try {
-      await api('/pair/approve', { method: 'POST', body: { code } });
-      code = '';
+      await api('/pair/approve', { method: 'POST', body: { code, ...(name.trim() ? { name } : {}) } });
+      code = name = '';
       message = t('pair.done');
-      // The new screen collects its access a moment later.
-      setTimeout(load, 3000);
     } catch (err) {
       error = err instanceof ApiError && err.message === 'code_not_found' ? t('pair.expired') : t('pair.failed');
     }
@@ -79,11 +82,14 @@
 <form class="fh-row" onsubmit={add}>
   <input class="fh-input code" bind:value={code} maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false"
     aria-label={t('screens.code')} placeholder={t('screens.code')} />
+  <input class="fh-input name" bind:value={name} maxlength="40" autocomplete="off"
+    aria-label={t('screens.name')} placeholder={t('screens.namePlaceholder')} />
   <button type="submit" class="fh-btn primary" disabled={code.trim().length < 6}>{t('screens.add')}</button>
 </form>
 {#if message}<p class="fh-note" role="status">{message}</p>{/if}
 {#if error}<p class="fh-err" role="alert">{error}</p>{/if}
 
+{#if loadFailed}<LoadError onretry={load} />{/if}
 {#if screens.length}
   <ul class="fh-list">
     {#each screens as s (s.id)}
@@ -110,15 +116,20 @@
       </li>
     {/each}
   </ul>
-{:else}
+{:else if !loadFailed}
   <p class="fh-note">{t('screens.none')}</p>
 {/if}
 
 <style>
   .code {
-    flex: 1 1 10rem;
+    flex: 1 1 8rem;
     width: auto;
     text-transform: uppercase;
+  }
+  .name {
+    flex: 1 1 11rem;
+    width: auto;
+    min-width: 0;
   }
   .rename {
     flex: 1;

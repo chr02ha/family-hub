@@ -1,5 +1,6 @@
 <script lang="ts">
   import AdminSheet from './components/AdminSheet.svelte';
+  import Pairing from './components/Pairing.svelte';
   import AlertsBar from './components/AlertsBar.svelte';
   import ClockBlock from './components/ClockBlock.svelte';
   import EditPinSheet from './components/EditPinSheet.svelte';
@@ -562,7 +563,9 @@
   {/if}
 {/snippet}
 
-{#if app.ready}
+{#if app.unpaired}
+  <Pairing />
+{:else if app.ready}
   <main class="stage" class:full={fsOn} class:mobile-next={pageMotion === 'next'} class:mobile-previous={pageMotion === 'previous'}
     class:mobile-swipe-next={pageMotion === 'swipe-next'} class:mobile-swipe-previous={pageMotion === 'swipe-previous'}
     use:swipe={{ enabled: !app.arranging && pages.length > 1, onswipe: swipePage, onvertical: verticalNavEnabled ? scrollPage : undefined }} use:longpress={pageHold}>

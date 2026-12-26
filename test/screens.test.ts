@@ -302,3 +302,47 @@ test('screens: MAX_SCREENS is enforced at INSERT in POST /api/pair/poll', async 
     await s.stop();
   }
 });
+
+test('screens: broadcasts empty SSE screens event on pair completion, rename, and revoke', async () => {
+  const s = await startStack();
+  const ac = new AbortController();
+  try {
+    const res = await fetch(`${s.base}/api/events`, { signal: ac.signal });
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    const nextScreens = async (): Promise<string> => {
+      for (;;) {
+        const idx = buf.indexOf('\n\n');
+        if (idx >= 0) {
+          const frame = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          if (frame.includes('event: screens\n')) return frame;
+          continue;
+        }
+        const { value, done } = await reader.read();
+        if (done) throw new Error('SSE closed early');
+        buf += dec.decode(value, { stream: true });
+      }
+    };
+
+    const tv = browser(s.base);
+    const start = (await tv.call('POST', '/pair/start', {})).data;
+    assert.equal((await tv.call('POST', '/pair/approve', { code: start.code, name: 'Hol' })).status, 200);
+    const pairedPromise = nextScreens();
+    assert.equal((await tv.call('POST', '/pair/poll', { secret: start.secret })).status, 200);
+    assert.equal(await pairedPromise, 'event: screens\ndata: {}');
+
+    const added = (await tv.call('GET', '/admin/screens')).data.screens.at(-1);
+    const renamedPromise = nextScreens();
+    assert.equal((await tv.call('PATCH', `/admin/screens/${added.id}`, { name: 'Living' })).status, 200);
+    assert.equal(await renamedPromise, 'event: screens\ndata: {}');
+
+    const revokedPromise = nextScreens();
+    assert.equal((await tv.call('DELETE', `/admin/screens/${added.id}`)).status, 200);
+    assert.equal(await revokedPromise, 'event: screens\ndata: {}');
+  } finally {
+    ac.abort();
+    await s.stop();
+  }
+});

@@ -9,27 +9,14 @@ import './styles/forms.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import PairApprove from './components/PairApprove.svelte';
-import Pairing from './components/Pairing.svelte';
 
-/** False only when the server says so; any other trouble is left to the app's own retries. */
-async function isPaired(): Promise<boolean> {
-  try {
-    const res = await fetch('./api/bootstrap');
-    return res.status !== 401 || ((await res.json()) as { error?: string }).error !== 'pairing_required';
-  } catch {
-    return true;
-  }
-}
-
-// A QR scanned while the app is open, or api() finding this screen unpaired, changes only the hash.
+// A QR scanned while the app is open changes only the hash.
 window.addEventListener('hashchange', () => location.reload());
 
 const target = document.getElementById('app')!;
 const code = /^#pair=([A-Za-z0-9]{6})$/.exec(location.hash)?.[1];
 if (code) mount(PairApprove, { target, props: { code: code.toUpperCase() } });
-// A paired screen starts at once; only one the server has refused asks first.
-else if (location.hash !== '#unpaired') mount(App, { target });
-else if (await isPaired()) {
-  history.replaceState(null, '', location.pathname + location.search);
+else {
+  if (location.hash === '#unpaired') history.replaceState(null, '', location.pathname + location.search);
   mount(App, { target });
-} else mount(Pairing, { target });
+}
