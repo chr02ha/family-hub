@@ -620,7 +620,7 @@ export function createApp(deps: AppDeps): App {
       const page = url.searchParams.get('page') ?? 'main';
       if (!/^[a-z0-9_-]{1,32}$/.test(page)) throw new HttpError(400, 'invalid_page');
       // Device widgets: every widget's items; `group_id` says which widget (page 'g<id>').
-      const groups = listGroups(db).filter((g) => !g.hidden);
+      const groups = listGroups(db).filter((g) => !g.hidden).map(({ id, name, style }) => ({ id, name, style }));
       const visibleGroupPages = new Set(groups.map((g) => `g${g.id}`));
       const bindings = listBindings(db)
         .filter((b) => !b.hidden && visibleGroupPages.has(b.page))
