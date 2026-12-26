@@ -149,7 +149,7 @@ export function createApp(deps: AppDeps): App {
   let visible = new Set<string>();
   const refreshBound = (): void => {
     const visibleGroupPages = new Set(listGroups(db).filter((g) => !g.hidden).map((g) => `g${g.id}`));
-    const visibleBindings = listBindings(db).filter((b) => !b.hidden && (!/^g\\d+$/.test(b.page) || visibleGroupPages.has(b.page)));
+    const visibleBindings = listBindings(db).filter((b) => !b.hidden && (b.page === 'main' || visibleGroupPages.has(b.page)));
     const row = new Set(visibleBindings.map((b) => b.entity_id));
     // Camera companions (privacy switch, night vision) and vacuum maps come with the bound item.
     const extra: string[] = [];
