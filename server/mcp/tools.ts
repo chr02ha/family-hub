@@ -162,6 +162,36 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     });
   }
 
+  if (principal.scopes.includes('lists:write')) {
+    server.registerTool('add_family_note', {
+      description: 'Add one short note to the administrator-selected Family Hub notes list. The tool cannot read existing notes, choose another list, edit or delete notes, or perform bulk operations.',
+      inputSchema: z.object({
+        item: z.string().trim().min(1).max(120).refine((value) => !/[\\u0000-\\u001f\\u007f]/.test(value), 'invalid_item'),
+      }).strict(),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    }, async ({ item }) => {
+      if (!principal.scopes.includes('lists:write')) throw new Error('not_authorized');
+      try {
+        const now = deps.now?.().getTime() ?? Date.now();
+        if (!allowTodoWrite(principal.id, now)) throw new Error('rate_limited');
+        if (!ha?.connected) throw new Error('todo_unavailable');
+        const entity = todoEntity(ha, readSettings(db), 'note');
+        if (!entity) throw new Error('todo_unavailable');
+        const state = ha.states.get(entity);
+        if (!state || !(Number(state.attributes.supported_features ?? 0) & 1)) throw new Error('todo_not_supported');
+        const current = await ha.todoCommand('todo/item/list', { entity_id: entity }) as { items?: unknown };
+        if (!Array.isArray(current?.items)) throw new Error('todo_unavailable');
+        if (current.items.length >= 200) throw new Error('todo_full');
+        await ha.callService('todo', 'add_item', { item }, entity);
+        recordMcpAudit(db, principal.id, 'add_family_note', 'lists:write', 'success', deps.now?.() ?? new Date());
+        return { content: [{ type: 'text', text: JSON.stringify({ added: true, list: 'notes' }) }] };
+      } catch {
+        try { recordMcpAudit(db, principal.id, 'add_family_note', 'lists:write', 'error'); } catch { /* metadata only */ }
+        throw new Error('temporarily_unavailable');
+      }
+    });
+  }
+
   addReadTool(server, db, principal, 'lists:read', 'get_todo_overview',
     'Read counts for the Family Hub shopping, notes and (when enabled) quote lists. Item text, due dates, UIDs and list entity IDs are never returned.',
     async () => {
