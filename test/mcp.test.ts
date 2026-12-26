@@ -378,6 +378,11 @@ test('MCP dashboard changes require Admin approval and can hide/reorder existing
     const visibleRef = dashboard.bindings.find((item: any) => item.page === `g${living.id}` && item.ref !== hiddenRef)?.ref;
     const kitchenRef = dashboard.bindings.find((item: any) => item.page === `g${kitchen.id}`)?.ref;
     assert.ok(groupLiving?.ref && groupKitchen?.ref && hiddenRef && visibleRef && kitchenRef);
+    const partialOrder = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 53, method: 'tools/call',
+      params: { name: 'propose_dashboard_changes', arguments: { changes: [{ ref: hiddenRef, order: 0 }] } },
+    }, protocol);
+    assert.equal(partialOrder.data.result.isError, true, 'widget order must include the complete page');
     const proposed = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 53, method: 'tools/call',
       params: { name: 'propose_dashboard_changes', arguments: { changes: [
