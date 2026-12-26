@@ -318,6 +318,9 @@ function connectEvents(): void {
 export async function start(): Promise<void> {
   tickClock();
   if (initialBootstrap) {
+    // Match the async bootstrap path: let the App component finish initializing before
+    // publishing reactive state, otherwise Svelte effects can recurse during setup.
+    await Promise.resolve();
     const b = initialBootstrap;
     initialBootstrap = null;
     applyBootstrap(b, mark('ha'), mark('settings'));
