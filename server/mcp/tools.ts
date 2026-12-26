@@ -13,7 +13,7 @@ import { readSettings } from '../settings.ts';
 import { recordMcpAudit, type McpPrincipal, type McpScope } from './credentials.ts';
 
 export interface McpToolDeps {
-  db: Db; config: Config; ha: HaClient | null; principal: McpPrincipal; now?: () => Date;
+  db: Db; config: Config; ha: HaClient | null; principal: McpPrincipal; now?: () => Date; onBindingsChanged?: () => void;
 }
 const TEMP_UNITS = new Set(['°C', '°F', 'K', 'C', 'F']);
 const HVAC_MODES = new Set(['off', 'heat', 'cool', 'auto', 'heat_cool', 'dry', 'fan_only']);
@@ -381,6 +381,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         db.prepare("UPDATE mcp_dashboard_proposals SET status = 'applied', applied_at = ? WHERE id = ? AND status = 'approved'")
           .run(now.toISOString(), row.id);
         db.exec('COMMIT');
+        deps.onBindingsChanged?.();
         recordMcpAudit(db, principal.id, 'apply_dashboard_changes', 'dashboard:write', 'success', now);
         return { content: [{ type: 'text', text: JSON.stringify({ applied: true }) }] };
       } catch {
