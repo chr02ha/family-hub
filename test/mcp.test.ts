@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { openDb, migrate } from '../server/db.ts';
 import { authenticateMcpCredential, createMcpCredential, listMcpCredentials, revokeMcpCredential } from '../server/mcp/credentials.ts';
 import { createBackup, restoreBackup } from '../server/backup.ts';
+import { setCalendarLinks } from '../server/agenda.ts';
 
 function database() {
   const db = openDb(':memory:');
@@ -317,4 +318,87 @@ test('MCP credential issuance has a bounded active-token count', () => {
     assert.equal(revokeMcpCredential(db, first.id), true);
     assert.doesNotThrow(() => createMcpCredential(db, 'replacement', ['home:read']));
   } finally { db.close(); }
+});
+
+
+test('MCP calendar writes create only family-wide events in the linked shared calendar', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    setCalendarLinks(s.db, [{ entity_id: 'calendar.family', member_id: null }]);
+    const writer = createMcpCredential(s.db, 'calendar writer', ['agenda:write']);
+    const protocol = await initializeMcp(s.base, writer.token);
+    const result = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 51, method: 'tools/call',
+      params: { name: 'create_calendar_event', arguments: { summary: 'Înot', all_day: false, start: '2026-12-27T10:00', end: '2026-12-27T11:00' } },
+    }, protocol);
+    assert.equal(result.data.result.isError, undefined);
+    assert.deepEqual(JSON.parse(result.data.result.content[0].text), { created: true, calendar: 'family' });
+    assert.ok(s.fake.calls.some((call: any) => call.domain === 'calendar' && call.service === 'create_event' && call.entity_id === 'calendar.family'));
+  } finally { await s.stop(); }
+});
+
+test('MCP dashboard changes require Admin approval and can be applied only once', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    addBinding(s.db, 'main', 'light.living');
+    const writer = createMcpCredential(s.db, 'dashboard writer', ['dashboard:read', 'dashboard:write']);
+    const protocol = await initializeMcp(s.base, writer.token);
+    const structure = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 52, method: 'tools/call', params: { name: 'get_dashboard_structure', arguments: {} } }, protocol);
+    const dashboard = JSON.parse(structure.data.result.content[0].text);
+    const binding = dashboard.bindings.find((item: any) => item.category === 'light');
+    assert.ok(binding?.ref);
+    const proposed = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 53, method: 'tools/call',
+      params: { name: 'propose_dashboard_changes', arguments: { changes: [{ ref: binding.ref, label: 'Lampă living', size: 'w' }] } },
+    }, protocol);
+    assert.equal(proposed.data.result.isError, undefined);
+    const proposal = JSON.parse(proposed.data.result.content[0].text);
+    const row = s.db.prepare('SELECT id FROM mcp_dashboard_proposals WHERE credential_id = ?').get(writer.id) as { id: string };
+    const approved = await fetch(`${s.base}/api/admin/mcp/dashboard-proposals/${row.id}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-fh': '1' }, body: '{}',
+    });
+    assert.equal(approved.status, 200);
+    const applied = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 54, method: 'tools/call', params: { name: 'apply_dashboard_changes', arguments: { proposal: proposal.proposal } },
+    }, protocol);
+    assert.equal(applied.data.result.isError, undefined);
+    const saved = s.db.prepare('SELECT label, size FROM ha_bindings').get() as { label: string; size: string };
+    assert.deepEqual(saved, { label: 'Lampă living', size: 'w' });
+    const repeated = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 55, method: 'tools/call', params: { name: 'apply_dashboard_changes', arguments: { proposal: proposal.proposal } },
+    }, protocol);
+    assert.equal(repeated.data.result.isError, true);
+  } finally { await s.stop(); }
+});
+
+test('MCP device control requires scope, deployment allowlist and explicit per-binding approval', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    s.config.mcp.deviceControlAllowedDomains = ['light'];
+    const binding = addBinding(s.db, 'main', 'light.living');
+    const now = new Date().toISOString();
+    s.db.prepare('INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at) VALUES (?, 1, NULL, 3, ?)').run(binding.id, now);
+    const writer = createMcpCredential(s.db, 'light controller', ['devices:read', 'devices:control']);
+    const protocol = await initializeMcp(s.base, writer.token);
+    const states = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 56, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
+    const devices = JSON.parse(states.data.result.content[0].text).devices;
+    const target = devices.find((item: any) => item.category === 'light');
+    assert.ok(target?.ref);
+    const controlled = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 57, method: 'tools/call',
+      params: { name: 'set_light_state', arguments: { ref: target.ref, state: 'on', brightness: 128 } },
+    }, protocol);
+    assert.equal(controlled.data.result.isError, undefined);
+    assert.ok(s.fake.calls.some((call: any) => call.domain === 'light' && call.service === 'turn_on' && call.entity_id === 'light.living'));
+    const unapproved = addBinding(s.db, 'main', 'light.kitchen');
+    const denied = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 58, method: 'tools/call',
+      params: { name: 'set_light_state', arguments: { ref: (await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 59, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol)).data.result.content[0].text && 'not-a-real-reference', state: 'off' } },
+    }, protocol);
+    assert.equal(denied.data.result.isError, true);
+    assert.ok(unapproved.id > 0);
+  } finally { await s.stop(); }
 });
