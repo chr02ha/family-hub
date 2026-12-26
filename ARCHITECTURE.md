@@ -81,6 +81,11 @@ SQLite in `/data/family-hub.db` (WAL), migrations in `server/db.ts`.
 - **HTTPS (optional):** add-on option `ssl` (`certfile`, `keyfile` in `/ssl`) or `SSL_CERT` + `SSL_KEY`; listens on
   `TLS_PORT` (8443). Then plain HTTP answers only Ingress and `/api/health`, and the screen cookie is `Secure`.
   Unreadable files fail closed (no HTTPS, HTTP stays restricted).
+- **Reverse proxy (optional):** `TRUST_PROXY` (comma-separated proxy IP literals, or `trusted_proxies` option) lets a
+  trusted reverse proxy (e.g. nginx terminating TLS on the LAN) forward the real client IP via `X-Forwarded-For`
+  (walked right-to-left so clients cannot spoof earlier entries) for screen addresses, pairing rate limits, and
+  per-device PIN lockouts, and mark screen cookies `Secure` when `X-Forwarded-Proto` is `https`. Untrusted peers'
+  forwarded headers are ignored, and `ingress` actor detection (`INGRESS_PEER`) always uses the raw TCP socket peer.
 - **CSRF:** every non-GET request must carry `X-FH: 1`. The server never answers CORS preflights.
 - **DNS rebinding:** `direct` requests are refused (403 `bad_host`) unless `Host` is an IP literal,
   `localhost`, a single-label name, `*.local`, `*.home.arpa` or listed in `allowed_hosts`
@@ -294,7 +299,7 @@ cd web && diff <(node -e "console.log(Object.keys(require('./src/locales/ro.json
 ```
 
 Environment variables: `PORT` (8099), `HOST` (0.0.0.0), `DATA_DIR` (/data), `STATIC_DIR`, `LOG_LEVEL`,
-`SUPERVISOR_TOKEN`, `HA_URL`, `HA_TOKEN`, `TRUST_INGRESS`, `INGRESS_PEER`, `ALLOWED_HOSTS`, `OPTIONS_FILE`, `PIN_MAX_ATTEMPTS`, `PIN_LOCK_MINUTES`, `PIN_LOCK_MAX_HOURS`, `SSL_CERT`, `SSL_KEY`, `TLS_PORT`, `MQTT_URL`
+`SUPERVISOR_TOKEN`, `HA_URL`, `HA_TOKEN`, `TRUST_INGRESS`, `INGRESS_PEER`, `ALLOWED_HOSTS`, `TRUST_PROXY`, `OPTIONS_FILE`, `PIN_MAX_ATTEMPTS`, `PIN_LOCK_MINUTES`, `PIN_LOCK_MAX_HOURS`, `SSL_CERT`, `SSL_KEY`, `TLS_PORT`, `MQTT_URL`
 (`mqtt://` or `mqtts://`), `MQTT_USERNAME`, `MQTT_PASSWORD`, `PHOTOS_DIR` (/media/family-photos), `FRAME_CACHE_DIR`
 (a temp folder, wiped at start: never share one between two backends). Fake HA: `FAKE_HA_TOKEN` (required),
 `FAKE_HA_CONTROL=1` (enables its `/__fake/*` control API).
