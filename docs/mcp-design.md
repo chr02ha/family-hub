@@ -172,7 +172,7 @@ This policy is stricter than the Family Hub UI's general Home Assistant entity p
 - MCP dashboard tools are layout-only: reorder, resize, rename or hide already-existing widgets and groups.
 - MCP cannot create bindings, add entities, replace entity IDs, or change tap actions. Read access and device-control access are separate permissions; the default-allowed read categories do not grant control.
 - An administrator must add/rebind entities and choose their presentation in the Family Hub UI. This is a separate, explicit approval boundary.
-- `dashboard:read` returns structure and safe widget metadata only. It does not return live entity states, history, attributes, entity registry/device registry data or diagnostic payloads.
+- `dashboard:read` returns structure and safe widget metadata. Entity state projections are available only through the separately scoped, filtered dashboard/home read tools and only for the default-allowed categories below; never return raw attributes, history, entity registry/device registry data or diagnostic payloads.
 - `home:read` returns only a purpose-built, coarse Family Hub summary. It is not a way to enumerate entities or retrieve raw HA state.
 
 ### Explicitly prohibited for MCP dashboard discovery, binding and output
