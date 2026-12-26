@@ -166,7 +166,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     server.registerTool('add_family_note', {
       description: 'Add one short note to the administrator-selected Family Hub notes list. The tool cannot read existing notes, choose another list, edit or delete notes, or perform bulk operations.',
       inputSchema: z.object({
-        item: z.string().trim().min(1).max(120).refine((value) => !/[\\u0000-\\u001f\\u007f]/.test(value), 'invalid_item'),
+        item: z.string().trim().min(1).max(120).refine((value) => !/[\u0000-\u001f\u007f]/.test(value), 'invalid_item'),
       }).strict(),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     }, async ({ item }) => {
@@ -257,7 +257,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     server.registerTool('create_calendar_event', {
       description: 'Create one family-wide event in the administrator-linked shared calendar. Only title and times are accepted; no location, description, attendees, or member routing.',
       inputSchema: z.object({
-        summary: z.string().trim().min(1).max(100).refine((v) => !/[\\u0000-\\u001f\\u007f]/.test(v)),
+        summary: z.string().trim().min(1).max(100).refine((v) => !/[\u0000-\u001f\u007f]/.test(v)),
         all_day: z.boolean(),
         start: z.string().min(10).max(32),
         end: z.string().min(10).max(32),
@@ -286,7 +286,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       description: 'Update the title or time of an event returned by get_family_agenda. Only linked calendar events in the upcoming 14-day window can be updated; member tags are preserved server-side.',
       inputSchema: z.object({
         ref: z.string().min(20).max(32),
-        summary: z.string().trim().min(1).max(100).refine((v) => !/[\\u0000-\\u001f\\u007f]/.test(v)),
+        summary: z.string().trim().min(1).max(100).refine((v) => !/[\u0000-\u001f\u007f]/.test(v)),
         all_day: z.boolean(),
         start: z.string().min(10).max(32),
         end: z.string().min(10).max(32),
