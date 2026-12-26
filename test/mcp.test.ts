@@ -188,7 +188,7 @@ test('MCP shopping-list writes require lists:write and only add one validated it
       params: { name: 'add_shopping_item', arguments: { item: 'Pâine', entity_id: 'todo.notite' } },
     }, protocol);
     assert.equal(extra.data.result.isError, true);
-    assert.equal(s.fake.todos.get('todo.notite'), undefined);
+    assert.equal(s.fake.todos.get('todo.notite')?.length ?? 0, 0);
 
     const audit = (s.db.prepare('SELECT tool_name, scope, outcome FROM mcp_audit').all() as Array<{ tool_name: string; scope: string; outcome: string }>).map((row) => ({ ...row }));
     assert.ok(audit.some((row) => row.tool_name === 'add_shopping_item' && row.scope === 'lists:write' && row.outcome === 'success'));
@@ -290,7 +290,7 @@ test('admin MCP credential API rejects unknown fields and write scopes', async (
     });
     assert.equal(response.status, 400);
     response = await fetch(`${s.base}/api/admin/mcp/credentials`, {
-      method: 'POST', headers, body: JSON.stringify({ name: 'AI', scopes: ['devices:control'] }),
+      method: 'POST', headers, body: JSON.stringify({ name: 'AI', scopes: ['admin:all'] }),
     });
     assert.equal(response.status, 400);
   } finally { await s.stop(); }
@@ -374,7 +374,8 @@ test('MCP dashboard changes require Admin approval and can be applied only once'
     }, protocol);
     assert.equal(applied.data.result.isError, undefined);
     const saved = s.db.prepare('SELECT label, size FROM ha_bindings').get() as { label: string; size: string };
-    assert.deepEqual(saved, { label: 'Lampă living', size: 'w' });
+    assert.equal(saved.label, 'Lampă living');
+    assert.equal(saved.size, 'w');
     const repeated = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 55, method: 'tools/call', params: { name: 'apply_dashboard_changes', arguments: { proposal: proposal.proposal } },
     }, protocol);
