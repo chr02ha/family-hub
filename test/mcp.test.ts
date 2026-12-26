@@ -195,6 +195,38 @@ test('MCP shopping-list writes require lists:write and only add one validated it
   } finally { await s.stop(); }
 });
 
+test('MCP shopping-list writes enforce per-token rate and list-size limits', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    const writer = createMcpCredential(s.db, 'rate limited writer', ['lists:write']);
+    const protocol = await initializeMcp(s.base, writer.token);
+    const add = (id: number) => mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id, method: 'tools/call',
+      params: { name: 'add_shopping_item', arguments: { item: `Item ${id}` } },
+    }, protocol);
+    for (let i = 0; i < 10; i++) {
+      const result = await add(20 + i);
+      assert.equal(result.data.result.isError, undefined);
+    }
+    const limited = await add(31);
+    assert.equal(limited.data.result.isError, true);
+    assert.equal(s.fake.todos.get('todo.shopping_list')?.length, 10);
+
+    const fullWriter = createMcpCredential(s.db, 'full list writer', ['lists:write']);
+    const fullProtocol = await initializeMcp(s.base, fullWriter.token);
+    s.fake.todos.set('todo.shopping_list', Array.from({ length: 200 }, (_, i) => ({
+      uid: `existing-${i}`, summary: `Existing ${i}`, status: 'needs_action' as const,
+    })));
+    const full = await mcpRpc(s.base, fullWriter.token, {
+      jsonrpc: '2.0', id: 40, method: 'tools/call',
+      params: { name: 'add_shopping_item', arguments: { item: 'Nu mai adăuga' } },
+    }, fullProtocol);
+    assert.equal(full.data.result.isError, true);
+    assert.equal(s.fake.todos.get('todo.shopping_list')?.length, 200);
+  } finally { await s.stop(); }
+});
+
 test('MCP device projection uses only approved bindings and omits entity ids, room sensor labels and media content', async () => {
   const s = await startStack();
   try {
