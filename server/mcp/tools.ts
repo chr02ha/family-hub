@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
-import { listBindings } from '../bindings.ts';
+import { cleanLabel, listBindings } from '../bindings.ts';
 import type { Config } from '../config.ts';
 import type { Db } from '../db.ts';
 import { CAL_CREATE, CAL_UPDATE, listCalendarLinks, targetCalendar, validateEvent } from '../agenda.ts';
@@ -344,7 +344,9 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
           const group = groups.find((g) => opaqueRef(principal.id, 'group', g.id) === change.ref);
           if (group) {
             if (change.label !== undefined || change.size !== undefined || (change.name === undefined && change.style === undefined)) throw new Error('invalid_change');
-            normalized.push({ kind: 'group', id: group.id, ...(change.name !== undefined ? { name: change.name } : {}), ...(change.style !== undefined ? { style: change.style } : {}) });
+            const safeName = change.name === undefined ? undefined : cleanLabel(change.name);
+            if (change.name !== undefined && (safeName === undefined || safeName === null)) throw new Error('invalid_name');
+            normalized.push({ kind: 'group', id: group.id, ...(safeName !== undefined ? { name: safeName } : {}), ...(change.style !== undefined ? { style: change.style } : {}) });
             continue;
           }
           const binding = bindings.find((b) => opaqueRef(principal.id, 'binding', b.id) === change.ref);
@@ -352,7 +354,9 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
           const state = ha?.states.get(binding.entity_id);
           const domain = binding.entity_id.split('.')[0] ?? '';
           if (!state || hardDenied(binding, state) || (domain !== 'sensor' && !config.mcp.dashboardAllowedDomains.includes(domain)) || (domain === 'sensor' && !sensorProjection(state))) throw new Error('not_eligible');
-          normalized.push({ kind: 'binding', id: binding.id, ...(change.label !== undefined ? { label: change.label } : {}), ...(change.size !== undefined ? { size: change.size } : {}) });
+          const safeLabel = change.label === undefined ? undefined : cleanLabel(change.label);
+          if (change.label !== undefined && (safeLabel === undefined || safeLabel === null)) throw new Error('invalid_label');
+          normalized.push({ kind: 'binding', id: binding.id, ...(safeLabel !== undefined ? { label: safeLabel } : {}), ...(change.size !== undefined ? { size: change.size } : {}) });
         }
         const id = randomUUID(), now = deps.now?.() ?? new Date(), expires = new Date(now.getTime() + 15 * 60_000);
         db.prepare('INSERT INTO mcp_dashboard_proposals (id, credential_id, proposal_json, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
