@@ -10,7 +10,7 @@ import { listGroups } from '../groups.ts';
 import { HaCalendar } from '../ha/calendar.ts';
 import type { HaClient, HaState } from '../ha/client.ts';
 import { readSettings } from '../settings.ts';
-import { hardDeniedName } from './policy.ts';
+import { hardDeniedName, hardDeniedEntityMetadata, safetyClassAllowsControl } from './policy.ts';
 import { recordMcpAudit, type McpPrincipal, type McpScope } from './credentials.ts';
 
 export interface McpToolDeps {
@@ -71,7 +71,7 @@ function sensorProjection(state: HaState): { category: 'temperature' | 'humidity
   return null;
 }
 function hardDenied(binding: ReturnType<typeof listBindings>[number], state: HaState): boolean {
-  return hardDeniedName(binding.entity_id, binding.label, state.attributes.friendly_name);
+  return hardDeniedName(binding.entity_id, binding.label, state.attributes.friendly_name) || hardDeniedEntityMetadata(state.attributes);
 }
 function projectDevice(binding: ReturnType<typeof listBindings>[number], state: HaState, principalId: string, allowed: readonly string[]): Record<string, unknown> | null {
   const domain = binding.entity_id.split('.')[0] ?? '';
@@ -473,9 +473,9 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     if (!binding || binding.entity_id.split('.')[0] !== domain) return null;
     const state = ha.states.get(binding.entity_id);
     if (!state || hardDenied(binding, state)) return null;
-    const approval = db.prepare('SELECT approved, climate_baseline, max_offset FROM mcp_device_bindings WHERE binding_id = ?')
-      .get(binding.id) as { approved: number; climate_baseline: number | null; max_offset: number } | undefined;
-    if (!approval || approval.approved !== 1) return null;
+    const approval = db.prepare('SELECT approved, climate_baseline, max_offset, safety_class FROM mcp_device_bindings WHERE binding_id = ?')
+      .get(binding.id) as { approved: number; climate_baseline: number | null; max_offset: number; safety_class: string } | undefined;
+    if (!approval || approval.approved !== 1 || !safetyClassAllowsControl(approval.safety_class, domain)) return null;
     return { binding, state, approval };
   };
   const registerControl = (name: string, domain: string, schema: z.ZodType, run: (entity: string, state: HaState, input: Record<string, unknown>, policy: { climate_baseline: number | null; max_offset: number }) => Promise<unknown>) => {
