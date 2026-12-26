@@ -1,7 +1,7 @@
 /**
  * Names that MCP never controls or lists as controllable, whatever an admin approved. One place for the
  * Admin candidate list, the approval endpoint and every tool, so they cannot drift apart.
- * A name filter is a safety net only: a relay with a neutral name is protected by the per-binding approval.
+ * A name filter is defense-in-depth only: neutral names are protected by explicit per-binding safety classification.
  */
 const HARD_DENY_WORDS = [
   'alarm(?:s|a|e|ei|ele)?', 'siren(?:s|a|e|ei|ele)?', '(?:un)?lock(?:s|er)?', 'child.?lock', 'blocarea?',
