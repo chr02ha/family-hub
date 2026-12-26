@@ -35,7 +35,9 @@ docker compose up -d --build
 
 A browser that opens the direct port sees only a QR code and a short code until a parent approves it: scan the QR with
 a phone and enter the parent PIN, or type the code in Home Assistant under Admin → General → Screens (create the PIN
-there first). Screens stay paired until removed from that list. After updating from a version without pairing, every
+there first). Screens stay paired until removed from that list. Wrong PINs lock the address for 15 minutes after 10
+tries, each lock twice as long (add-on options `pin_*`); HTTPS for the direct port is optional (`ssl`, or `SSL_CERT` +
+`SSL_KEY` standalone). After updating from a version without pairing, every
 existing wall screen or direct-access phone has to be paired once. Home Assistant Ingress needs no pairing.
 
 Standalone: open `http://<host>:8099`. Without Ingress the first admin PIN cannot be created from the wall by design; run once with

@@ -1,6 +1,6 @@
 // Every page at 1920x1200 (+ the layout check): seeded through the API, then checked in the browser.
 // COMPLIANCE: test data is invented first names / nicknames only.
-import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { fakeHa } from './fake';
 import { adminSection, call, closeSheet, clipped, ensureKioskPin, isKiosk, shot, smallTargets, typePin } from './helpers';
 
@@ -50,7 +50,10 @@ async function seed(request: APIRequestContext, info: TestInfo): Promise<void> {
       const fitter = notes.notes.find((n) => n.text.startsWith('Joi vine'));
       if (fitter) expect((await call(request, 'PATCH', `/admin/notes/${fitter.id}`, { pinned: true }, token)).ok()).toBeTruthy();
     }
-    await post('/admin/countdowns', { title: 'Crăciun', icon: '🎄', date: '2026-12-25' });
+    // The next Christmas: a fixed date drops off the agenda once it has passed.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest' }).format(new Date());
+    const year = Number(today.slice(0, 4)) + (today.slice(5) > '12-25' ? 1 : 0);
+    await post('/admin/countdowns', { title: 'Crăciun', icon: '🎄', date: `${year}-12-25` });
     // Sensor charts are items of a device widget of their own (the first widget = the devices, made by 02-home or here).
     expect([201, 409]).toContain((await call(request, 'POST', '/admin/bindings', { entity_id: 'light.living' }, token)).status());
     const charts = (await (await call(request, 'POST', '/admin/groups', {}, token)).json()) as { id: number };
@@ -381,7 +384,42 @@ test('notes: a post-it "until" day shows on the note; a ticked shopping item is 
   await pencil.click();
 });
 
+/** Waits until a note has stopped moving: places are saved and the list re-laid out after the look is stored. */
+async function steady(note: Locator): Promise<void> {
+  let last = '';
+  await expect.poll(async () => {
+    const now = JSON.stringify(await note.boundingBox());
+    const same = now === last;
+    last = now;
+    return same;
+  }, { intervals: [300] }).toBe(true);
+}
+
+/**
+ * Deletes a post-it through its editor (two taps). The board can re-render under the pointer while earlier changes
+ * arrive, closing or moving the editor, so start over until the server no longer has the note.
+ */
+async function deleteNote(page: Page, request: APIRequestContext, note: Locator, text: string): Promise<void> {
+  // Asked from the server: in the editor the text sits in a textarea, so the note locator does not match it.
+  const stored = async (): Promise<boolean> => ((await (await request.get('./api/notes')).json()).notes as Array<{ text: string }>).some((n) => n.text === text);
+  const editor = page.locator('.postit.editing');
+  await expect(async () => {
+    if (await stored()) {
+      if (!(await editor.count())) {
+        await steady(note);
+        await note.locator('button.ptext').click({ timeout: 2000 });
+      }
+      const del = editor.getByRole('button', { name: 'Șterge' });
+      await del.click({ timeout: 2000 });
+      if (await stored()) await del.click({ timeout: 2000 });
+    }
+    await expect.poll(stored, { timeout: 2000 }).toBe(false);
+  }).toPass({ timeout: 20_000 });
+  await expect(note).toHaveCount(0);
+}
+
 test('post-its: resize down to what the text needs (drag + arrow keys); tap opens colour, fold, pin, delete', async ({ page, request }, info) => {
+  test.slow(); // several round trips through the board
   await page.goto('./');
   await goTo(page, 'Notițe');
   const text = `Bilet ${info.project.name} ${Date.now() % 100000}`;
@@ -406,7 +444,10 @@ test('post-its: resize down to what the text needs (drag + arrow keys); tap open
   await page.keyboard.press('ArrowDown');
   await expect.poll(look).toEqual({ color: null, fold: null, w: 7, h: 7 });
   // drag the corner onto the top-left: the note stops where the text still fits (and never below 2 steps)
+  // The place is stored after the size: measure only once the note has its stored place and has stopped moving.
+  await expect.poll(async () => ((await (await request.get('./api/notes')).json()).notes as Array<{ text: string; look: { x: number | null } }>).find((n) => n.text === text)?.look?.x ?? null).not.toBeNull();
   await note.scrollIntoViewIfNeeded();
+  await steady(note);
   const before = (await note.boundingBox())!;
   const hb = (await handle.boundingBox())!;
   await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
@@ -447,15 +488,12 @@ test('post-its: resize down to what the text needs (drag + arrow keys); tap open
   await expect(note).toHaveClass(/c6/);
   await expect(note).toHaveClass(was ? /^(?!.*\bfold\b)/ : /\bfold\b/);
   // delete lives in the editor too (two taps)
-  await note.locator('button.ptext').click();
-  const del = page.locator('.postit.editing').getByRole('button', { name: 'Șterge' });
-  await del.click();
-  await del.click();
-  await expect(note).toHaveCount(0);
+  await deleteNote(page, request, note, text);
   await pencil.click();
 });
 
 test('post-its move freely (drag + arrow keys): the others step aside, never overlap, holes are filled', async ({ page, request }, info) => {
+  test.slow(); // several round trips through the board
   await page.goto('./');
   await goTo(page, 'Notițe');
   const tag = `${info.project.name} ${Date.now() % 100000}`;
@@ -513,13 +551,7 @@ test('post-its move freely (drag + arrow keys): the others step aside, never ove
     expect(Math.min(...above.map((o) => r.y - o.b))).toBeLessThan(40); // the step gap only (1.2rem = 19 px)
   }
   // clean up (later screenshots compare the Notes page): delete the three notes in their editor (two taps)
-  for (const n of notes) {
-    await n.locator('button.ptext').click();
-    const del = page.locator('.postit.editing').getByRole('button', { name: 'Șterge' });
-    await del.click();
-    await del.click();
-    await expect(n).toHaveCount(0);
-  }
+  for (const [i, n] of notes.entries()) await deleteNote(page, request, n, texts[i]!);
   await pencil.click();
 });
 

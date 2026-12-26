@@ -13,6 +13,9 @@
 //   cross-site without a CORS preflight, which this server never answers, so it blocks CSRF.
 import { createServer } from 'node:http';
 import { createScreens } from './screens.ts';
+import { createTlsServer } from './tls.ts';
+import type { TLSSocket } from 'node:tls';
+import type { Server as TlsServer } from 'node:https';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { isIP } from 'node:net';
@@ -30,9 +33,9 @@ import { listPlans, planEntityIds } from './plans.ts';
 import { entityView, kindOf } from './dashboard.ts';
 import { checkServiceCall } from './ha/allowlist.ts';
 import { HaRegistry } from './registry.ts';
-import { AdminSessions, LoginLimiter, hashPin, isValidPinFormat, verifyPin } from './pin.ts';
+import { AdminSessions, DEFAULT_LOCK_POLICY, LoginLimiter, hashPin, isValidNewPin, isValidPinFormat, verifyPin } from './pin.ts';
 import { BackupError, MAX_RESTORE_BYTES, backupFileName, createBackup, restoreBackup } from './backup.ts';
-import { getSecret, readSettings, setSecret, validateSettingsPatch, writeSettings } from './settings.ts';
+import { getInternal, getSecret, readSettings, setInternal, setSecret, validateSettingsPatch, writeSettings } from './settings.ts';
 import { WeatherService, weatherPublic } from './weather.ts';
 import { HttpError, SECURITY_HEADERS, readJson, sendJson } from './http-util.ts';
 import { createFamilyRoutes } from './family-routes.ts';
@@ -66,6 +69,8 @@ export interface AppDeps {
 
 export interface App {
   server: Server;
+  /** HTTPS for direct clients; null when off or the certificate cannot be read. */
+  tlsServer: TlsServer | null;
   close(): Promise<void>;
 }
 
@@ -114,7 +119,12 @@ export function isLocalHost(hostHeader: string | undefined, allowed: readonly st
 export function createApp(deps: AppDeps): App {
   const { config, db, ha, log } = deps;
   const sessions = deps.sessions ?? new AdminSessions();
-  const limiter = deps.limiter ?? new LoginLimiter();
+  const limiter = deps.limiter ?? new LoginLimiter({
+    policy: config.pinLock ?? DEFAULT_LOCK_POLICY,
+    now: deps.now ? () => deps.now!().getTime() : undefined,
+    load: getInternal(db, 'pin_lockouts'),
+    save: (state) => setInternal(db, 'pin_lockouts', state),
+  });
   // Settings change only through PUT /api/settings, so keep the weather entity in memory: the
   // state_changed handler below runs for every HA event (Zigbee2MQTT can send many per second).
   let weatherEntity = readSettings(db).weather_entity;
@@ -210,25 +220,29 @@ export function createApp(deps: AppDeps): App {
   const checkPin = async (req: IncomingMessage, res: ServerResponse, pin: unknown): Promise<boolean> => {
     const stored = getSecret(db, 'pin_hash');
     if (!stored) throw new HttpError(409, 'pin_not_set');
+    const scope = screens.identify(req) === null ? 'open' : 'paired';
+    const address = peerOf(req);
     const locked = (): boolean => {
-      const lock = limiter.remainingLockMs();
+      const lock = limiter.remainingLockMs(scope, address);
       if (lock > 0) sendJson(res, 429, { error: 'locked', retry_after_s: Math.ceil(lock / 1000) });
       return lock > 0;
     };
     if (locked()) return false;
     // Reserve the attempt synchronously, before the async scrypt check (see LoginLimiter).
-    if (!limiter.tryBegin()) {
+    if (!limiter.tryBegin(scope, address)) {
       if (!locked()) sendJson(res, 429, { error: 'busy', retry_after_s: 1 });
       return false;
     }
     let ok = false;
+    let lockedForMs = 0;
     try {
       ok = isValidPinFormat(pin) && (await verifyPin(pin, stored));
     } finally {
-      limiter.finish(ok);
+      lockedForMs = limiter.finish(ok, scope, address);
     }
     if (ok) return true;
     log.warn('admin pin refused', { actor: actorOf(req) });
+    if (lockedForMs) home?.notifyLockout(address, Math.ceil(lockedForMs / 60_000));
     // The failure that starts the lock says so at once, so the wall shows the countdown instead of "wrong PIN".
     if (locked()) return false;
     throw new HttpError(401, 'wrong_pin');
@@ -460,7 +474,7 @@ export function createApp(deps: AppDeps): App {
 
     if (method === 'POST' && path === '/api/admin/pin') {
       const body = (await readJson(req)) as { pin?: unknown };
-      if (!isValidPinFormat(body.pin)) throw new HttpError(400, 'invalid_pin');
+      if (!isValidNewPin(body.pin)) throw new HttpError(400, 'invalid_pin');
       if (!pinSet()) {
         // First-time PIN can only be created from inside Home Assistant (ingress), never from the kiosk.
         if (actorOf(req) !== 'ingress') throw new HttpError(403, 'ha_admin_required');
@@ -469,6 +483,7 @@ export function createApp(deps: AppDeps): App {
       }
       setSecret(db, 'pin_hash', await hashPin(body.pin));
       sessions.clear();
+      limiter.reset();
       log.info('admin pin updated', { actor: actorOf(req) });
       sendJson(res, 200, { ok: true });
       return true;
@@ -797,8 +812,15 @@ export function createApp(deps: AppDeps): App {
     else createReadStream(abs).pipe(res);
   }
 
-  const server = createServer(async (req, res) => {
+  const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
+      // SECURITY: with HTTPS on, the PIN and the screen cookie never travel in clear: plain HTTP is
+      // only for Ingress (inside HA) and the health check.
+      if (config.tls && !(req.socket as TLSSocket).encrypted && actorOf(req) === 'direct' && req.url !== '/api/health') {
+        res.writeHead(403, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(`Family Hub: use https:// and the HTTPS port (add-on default: 8143).\n`);
+        return;
+      }
       if (actorOf(req) === 'direct' && !isLocalHost(req.headers.host, config.allowedHosts)) {
         throw new HttpError(403, 'bad_host');
       }
@@ -823,13 +845,17 @@ export function createApp(deps: AppDeps): App {
         if (!res.headersSent) sendJson(res, 500, { error: 'internal' });
       }
     }
-  });
+  };
+  const server = createServer(handle);
+  const tls = config.tls ? createTlsServer(config.tls, handle, log) : null;
 
   return {
     server,
+    tlsServer: tls?.server ?? null,
     close: () =>
       new Promise<void>((done) => {
         clearInterval(heartbeat);
+        tls?.close();
         insights.stop();
         agendaRoute.stop();
         home?.stop();

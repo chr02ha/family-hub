@@ -33,7 +33,7 @@
   "admin.title": "Administrare",
   "admin.section": "Secțiune de administrare",
   "admin.enterPin": "Introdu PIN-ul de părinte",
-  "admin.createPin": "Alege un PIN nou (4–8 cifre)",
+  "admin.createPin": "Alege un PIN nou (6–8 cifre)",
   "admin.confirmPin": "Repetă PIN-ul",
   "admin.pinMismatch": "PIN-urile nu coincid.",
   "admin.wrongPin": "PIN greșit.",

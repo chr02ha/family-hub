@@ -13,7 +13,7 @@ server/                          backend: Node.js 26 LTS built-ins only (+ `shar
   http.ts, http-util.ts          router, SSE hub, static files, security headers, CSRF + Host guard
   db.ts                          node:sqlite, WAL, expand-only migrations
   settings.ts                    public settings + secrets (`secret:*` keys), validation
-  pin.ts                         scrypt PIN hash, login limiter, admin sessions (memory)
+  pin.ts                         scrypt PIN hash, PIN lockouts, admin sessions (memory)
   dashboard.ts                   EntityView: the only entity shape a browser may see
   ha/                            Home Assistant WebSocket client, service allowlist, calendar, To-do, registry metadata
   mqtt/                          minimal MQTT 3.1.1 publisher for Home Assistant discovery
@@ -69,15 +69,18 @@ SQLite in `/data/family-hub.db` (WAL), migrations in `server/db.ts`.
   login); only the holder of the secret then gets the `fh_screen` cookie (HttpOnly, SameSite=Strict, 400 days,
   renewed on load), stored server-side as SHA-256. Pending requests are in memory (30, 3 per address). Admin lists
   , renames and removes screens (`GET/PATCH/DELETE /api/admin/screens[/<id>]`; a name, up to 40 characters, can also be sent with `approve`); removal closes that screen's open responses
-  (events, camera streams). Screens are not in backups. The direct port is plain HTTP, so someone who can
+  (events, camera streams). Screens are not in backups. Without HTTPS (below) the direct port is plain HTTP, so someone who can
   intercept LAN traffic can still copy the cookie. Tests: `test/screens.test.ts`.
-- **PIN:** 4-8 digits, scrypt (N=16384) with salt, only the hash is stored (`secret:pin_hash`).
-  Global login limiter: 5 failures -> 5 min lock (even the right PIN is refused while locked); the failure that
-  starts the lock already answers 429 `locked` with `retry_after_s`.
-  Attempts are **reserved before** the async scrypt check (`LoginLimiter.tryBegin/finish`), so at most
-  5 PINs are ever verified per window even under a parallel burst (extra requests get 429 `busy`).
-  Admin session token lives in browser memory only, sent as `X-Admin-Token`, 5 min idle timeout,
-  max 5 sessions.
+- **PIN:** new PINs are 6-8 digits (older 4-5 digit ones keep working), scrypt (N=16384) with salt, only the hash
+  is stored (`secret:pin_hash`). Wrong PINs are counted per LAN address and, at three times that, for everybody;
+  paired screens and unpaired devices (pairing approval) have separate budgets, so a stranger cannot lock the wall.
+  Defaults: 10 tries, 15 min lock, doubling up to 24 h (`PIN_MAX_ATTEMPTS`, `PIN_LOCK_MINUTES`,
+  `PIN_LOCK_MAX_HOURS`; add-on options of the same names). The state is saved (`internal:pin_lockouts`), setting a
+  new PIN clears it, and each new lock is announced in HA (persistent notification + the approval phones). Attempts
+  are reserved before the async check, so a parallel burst cannot exceed the budget (429 `busy`).
+- **HTTPS (optional):** add-on option `ssl` (`certfile`, `keyfile` in `/ssl`) or `SSL_CERT` + `SSL_KEY`; listens on
+  `TLS_PORT` (8443). Then plain HTTP answers only Ingress and `/api/health`, and the screen cookie is `Secure`.
+  Unreadable files fail closed (no HTTPS, HTTP stays restricted).
 - **CSRF:** every non-GET request must carry `X-FH: 1`. The server never answers CORS preflights.
 - **DNS rebinding:** `direct` requests are refused (403 `bad_host`) unless `Host` is an IP literal,
   `localhost`, a single-label name, `*.local`, `*.home.arpa` or listed in `allowed_hosts`
@@ -291,7 +294,7 @@ cd web && diff <(node -e "console.log(Object.keys(require('./src/locales/ro.json
 ```
 
 Environment variables: `PORT` (8099), `HOST` (0.0.0.0), `DATA_DIR` (/data), `STATIC_DIR`, `LOG_LEVEL`,
-`SUPERVISOR_TOKEN`, `HA_URL`, `HA_TOKEN`, `TRUST_INGRESS`, `INGRESS_PEER`, `ALLOWED_HOSTS`, `OPTIONS_FILE`, `MQTT_URL`
+`SUPERVISOR_TOKEN`, `HA_URL`, `HA_TOKEN`, `TRUST_INGRESS`, `INGRESS_PEER`, `ALLOWED_HOSTS`, `OPTIONS_FILE`, `PIN_MAX_ATTEMPTS`, `PIN_LOCK_MINUTES`, `PIN_LOCK_MAX_HOURS`, `SSL_CERT`, `SSL_KEY`, `TLS_PORT`, `MQTT_URL`
 (`mqtt://` or `mqtts://`), `MQTT_USERNAME`, `MQTT_PASSWORD`, `PHOTOS_DIR` (/media/family-photos), `FRAME_CACHE_DIR`
 (a temp folder, wiped at start: never share one between two backends). Fake HA: `FAKE_HA_TOKEN` (required),
 `FAKE_HA_CONTROL=1` (enables its `/__fake/*` control API).
@@ -318,7 +321,7 @@ Environment variables: `PORT` (8099), `HOST` (0.0.0.0), `DATA_DIR` (/data), `STA
 
 - The kiosk port is unauthenticated for control: anyone on the LAN can operate the bound devices. Only bound,
   allowlisted, non-critical entities are reachable.
-- Admin sessions and the login limiter live in memory: a restart logs everyone out.
+- Admin sessions live in memory: a restart logs everyone out (PIN lockouts are kept).
 - `TRUST_INGRESS` must stay off for anything that is not the Supervisor-fronted add-on.
 - The container runs as root (the Supervisor mounts `/data` root-owned).
 - Under Ingress, relative URLs need the page URL to end with `/` (the Supervisor guarantees it).

@@ -23,7 +23,7 @@ function getWithHost(base: string, path: string, host: string | null, cookie = '
 
 test('login limiter: attempts are reserved before the async check, so parallel ones cannot exceed the budget', () => {
   let t = 0;
-  const l = new LoginLimiter({ now: () => t });
+  const l = new LoginLimiter({ policy: { maxAttempts: 5, lockMs: 5 * 60_000, maxLockMs: 24 * 3600_000 }, now: () => t });
   for (let i = 0; i < 5; i++) assert.equal(l.tryBegin(), true);
   assert.equal(l.tryBegin(), false); // 5 in flight: no 6th, even before any result is known
   for (let i = 0; i < 5; i++) l.finish(false);
@@ -36,20 +36,20 @@ test('login limiter: attempts are reserved before the async check, so parallel o
   l.finish(false);
 });
 
-test('http: a parallel burst of logins verifies at most 5 PINs and never lets the right one through', async () => {
+test('http: a parallel burst of logins verifies at most 10 PINs and never lets the right one through', async () => {
   const s = await startStack();
   try {
     // Test-only PIN, set at runtime against an in-memory DB.
-    await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '4821' }) });
+    await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) });
     s.config.trustIngress = false; // attacker is a direct (LAN) client
-    const pins = Array.from({ length: 40 }, (_, i) => (i === 25 ? '4821' : String(1000 + i)));
+    const pins = Array.from({ length: 40 }, (_, i) => (i === 25 ? '482165' : String(1000 + i)));
     const statuses = await Promise.all(
       pins.map((pin) =>
         fetch(`${s.base}/api/admin/login`, { method: 'POST', headers: H, body: JSON.stringify({ pin }) }).then((r) => r.status),
       ),
     );
     assert.ok(!statuses.includes(200), 'right PIN must not be accepted inside a brute-force burst');
-    assert.ok(statuses.filter((x) => x === 401).length <= 5, `verified too many: ${statuses.join(',')}`);
+    assert.ok(statuses.filter((x) => x === 401).length <= 10, `verified too many: ${statuses.join(',')}`);
     assert.equal(statuses.filter((x) => x === 429).length + statuses.filter((x) => x === 401).length, 40);
   } finally {
     await s.stop();

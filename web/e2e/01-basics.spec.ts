@@ -37,8 +37,8 @@ test('ingress: first PIN, mismatch refused, admin opens without PIN', async ({ p
   await page.goto('./');
   await openAdmin(page, info);
   // SECURITY: random per run, never a fixed PIN in the repo.
-  const pin = String(randomInt(1000, 10000));
-  const other = String((Number(pin) + 1) % 10000).padStart(4, '0');
+  const pin = String(randomInt(100000, 1000000));
+  const other = String((Number(pin) + 1) % 1000000).padStart(6, '0');
   await page.getByRole('button', { name: 'Schimbă PIN-ul' }).click();
   await typePin(page, pin);
   await expect(page.getByText('Repetă PIN-ul')).toBeVisible();
