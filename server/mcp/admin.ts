@@ -49,6 +49,7 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
     }
     if (match && method === 'DELETE') {
       if (!revokeMcpCredential(db, match[1]!)) throw new HttpError(404, 'not_found');
+      db.prepare('DELETE FROM mcp_dashboard_proposals WHERE credential_id = ?').run(match[1]!);
       sendJson(res, 200, { ok: true });
       return true;
     }
@@ -113,7 +114,7 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
             return current ? { type: 'binding', entity: current.entity_id, current_label: current.label, label: change.label ?? current.label, current_size: current.size, size: change.size !== undefined ? change.size : current.size, current_hidden: current.hidden, hidden: change.hidden ?? current.hidden, current_order: current.sort_order, order: change.order ?? current.sort_order } : { type: 'stale' };
           });
         } catch { changes = [{ type: 'invalid' }]; }
-        return { id: row.id, credential_id: row.credential_id, status: Date.parse(row.expires_at) <= Date.now() && row.status === 'pending' ? 'expired' : row.status, created_at: row.created_at, expires_at: row.expires_at, changes };
+        return { id: row.id, credential_id: row.credential_id, status: Date.parse(row.expires_at) <= Date.now() && ['pending', 'approved'].includes(row.status) ? 'expired' : row.status, created_at: row.created_at, expires_at: row.expires_at, changes };
       });
       sendJson(res, 200, { proposals });
       return true;
