@@ -5,7 +5,7 @@ import type { HaClient } from '../ha/client.ts';
 import { listBindings } from '../bindings.ts';
 import { listGroups } from '../groups.ts';
 import { HttpError, readJson, sendJson } from '../http-util.ts';
-import { hardDeniedName } from './policy.ts';
+import { hardDeniedName, hardDeniedEntityMetadata, MCP_SAFETY_CLASSES, safetyClassAllowsControl } from './policy.ts';
 import { createMcpCredential, listMcpCredentials, revokeMcpCredential } from './credentials.ts';
 
 const COLLECTION = '/api/admin/mcp/credentials';
@@ -76,15 +76,16 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
     }
 
     if (path === '/api/admin/mcp/device-bindings' && method === 'GET') {
-      const rows = db.prepare('SELECT binding_id, approved, climate_baseline, max_offset FROM mcp_device_bindings').all() as Array<{ binding_id: number; approved: number; climate_baseline: number | null; max_offset: number }>;
+      const rows = db.prepare('SELECT binding_id, approved, climate_baseline, max_offset, safety_class FROM mcp_device_bindings').all() as Array<{ binding_id: number; approved: number; climate_baseline: number | null; max_offset: number; safety_class: string }>;
       const settings = new Map(rows.map((r) => [r.binding_id, r]));
       const bindings = listBindings(db).flatMap((b) => {
         const domain = b.entity_id.split('.')[0] ?? '';
         if (!config.mcp.deviceControlAllowedDomains.includes(domain) || !['light', 'switch', 'climate', 'vacuum', 'media_player'].includes(domain)) return [];
         const state = ha?.states.get(b.entity_id);
-        if (!state || hardDeniedName(b.entity_id, b.label, state.attributes.friendly_name)) return [];
+        if (!state || hardDeniedName(b.entity_id, b.label, state.attributes.friendly_name) || hardDeniedEntityMetadata(state.attributes)) return [];
         const row = settings.get(b.id);
-        return [{ id: b.id, entity_id: b.entity_id, domain, label: b.label, approved: row?.approved === 1, climate_baseline: row?.climate_baseline ?? null, max_offset: row?.max_offset ?? 3 }];
+        const safetyClass = row?.safety_class ?? 'unclassified';
+        return [{ id: b.id, entity_id: b.entity_id, domain, label: b.label, safety_class: safetyClass, approved: row?.approved === 1 && safetyClassAllowsControl(safetyClass, domain), climate_baseline: row?.climate_baseline ?? null, max_offset: row?.max_offset ?? 3 }];
       });
       sendJson(res, 200, { bindings });
       return true;
@@ -97,20 +98,24 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
       const domain = binding.entity_id.split('.')[0] ?? '';
       if (!config.mcp.deviceControlAllowedDomains.includes(domain) || !['light', 'switch', 'climate', 'vacuum', 'media_player'].includes(domain)) throw new HttpError(403, 'domain_not_allowed');
       const state = ha?.states.get(binding.entity_id);
-      if (!state || hardDeniedName(binding.entity_id, binding.label, state.attributes.friendly_name)) throw new HttpError(403, 'not_eligible');
+      if (!state || hardDeniedName(binding.entity_id, binding.label, state.attributes.friendly_name) || hardDeniedEntityMetadata(state.attributes)) throw new HttpError(403, 'not_eligible');
       const body = await readJson(req, 4096);
       if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new HttpError(400, 'invalid_body');
       const input = body as Record<string, unknown>;
-      if (Object.keys(input).some((k) => !['approved', 'climate_baseline', 'max_offset'].includes(k)) || typeof input.approved !== 'boolean') throw new HttpError(400, 'invalid_body');
+      if (Object.keys(input).some((k) => !['approved', 'climate_baseline', 'max_offset', 'safety_class'].includes(k)) || typeof input.approved !== 'boolean') throw new HttpError(400, 'invalid_body');
+      const existing = db.prepare('SELECT safety_class FROM mcp_device_bindings WHERE binding_id = ?').get(id) as { safety_class: string } | undefined;
+      const safetyClass = input.safety_class === undefined ? (existing?.safety_class ?? 'unclassified') : input.safety_class;
+      if (typeof safetyClass !== 'string' || !(MCP_SAFETY_CLASSES as readonly string[]).includes(safetyClass)) throw new HttpError(400, 'invalid_safety_class');
+      if (input.approved && !safetyClassAllowsControl(safetyClass, domain)) throw new HttpError(400, 'safety_class_required');
       const baseline = input.climate_baseline === undefined ? null : input.climate_baseline;
       const offset = input.max_offset === undefined ? 3 : input.max_offset;
       if (domain === 'climate' && input.approved && (typeof baseline !== 'number' || !Number.isFinite(baseline) || baseline < 5 || baseline > 35 || !Number.isInteger(baseline * 2))) throw new HttpError(400, 'climate_baseline_required');
       if (domain !== 'climate' && baseline !== null) throw new HttpError(400, 'invalid_climate_baseline');
       if (typeof offset !== 'number' || !Number.isFinite(offset) || offset < 0 || offset > 4) throw new HttpError(400, 'invalid_max_offset');
-      db.prepare(`INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at)
-        VALUES (?, ?, ?, ?, ?) ON CONFLICT(binding_id) DO UPDATE SET approved = excluded.approved,
-        climate_baseline = excluded.climate_baseline, max_offset = excluded.max_offset, updated_at = excluded.updated_at`)
-        .run(id, input.approved ? 1 : 0, domain === 'climate' ? baseline : null, offset, new Date().toISOString());
+      db.prepare(`INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at, safety_class)
+        VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(binding_id) DO UPDATE SET approved = excluded.approved,
+        climate_baseline = excluded.climate_baseline, max_offset = excluded.max_offset, safety_class = excluded.safety_class, updated_at = excluded.updated_at`)
+        .run(id, input.approved ? 1 : 0, domain === 'climate' ? baseline : null, offset, new Date().toISOString(), safetyClass);
       sendJson(res, 200, { ok: true, approved: input.approved });
       return true;
     }
