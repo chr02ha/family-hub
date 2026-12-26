@@ -374,9 +374,9 @@ test('MCP dashboard changes require Admin approval and can hide/reorder existing
     const dashboard = JSON.parse(structure.data.result.content[0].text);
     const groupLiving = dashboard.groups.find((item: any) => item.itemCount === 2);
     const groupKitchen = dashboard.groups.find((item: any) => item.itemCount === 1);
-    const hiddenRef = dashboard.bindings.find((item: any) => item.page === `g${living.id}` && item.size === null)?.ref;
-    const visibleRef = dashboard.bindings.find((item: any) => item.page === `g${living.id}` && item.ref !== hiddenRef)?.ref;
-    const kitchenRef = dashboard.bindings.find((item: any) => item.page === `g${kitchen.id}`)?.ref;
+    const hiddenRef = dashboard.bindings.find((item: any) => item.group_ref === groupLiving.ref && item.size === null)?.ref;
+    const visibleRef = dashboard.bindings.find((item: any) => item.group_ref === groupLiving.ref && item.ref !== hiddenRef)?.ref;
+    const kitchenRef = dashboard.bindings.find((item: any) => item.group_ref === groupKitchen.ref)?.ref;
     assert.ok(groupLiving?.ref && groupKitchen?.ref && hiddenRef && visibleRef && kitchenRef);
     const partialOrder = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 53, method: 'tools/call',
