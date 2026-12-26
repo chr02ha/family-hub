@@ -16,9 +16,13 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
   return async (req: IncomingMessage, res: ServerResponse, method: string, path: string): Promise<boolean> => {
     const match = ID_PATH.exec(path);
     const deviceCollection = path === '/api/admin/mcp/device-bindings';
-    const deviceItem = /^\\/api\\/admin\\/mcp\\/device-bindings\\/\\d+$/.test(path);
+    const devicePrefix = '/api/admin/mcp/device-bindings/';
+    const deviceIdPath = path.startsWith(devicePrefix) ? path.slice(devicePrefix.length) : '';
+    const deviceItem = /^\\d+$/.test(deviceIdPath);
     const proposalCollection = path === '/api/admin/mcp/dashboard-proposals';
-    const proposalItem = /^\\/api\\/admin\\/mcp\\/dashboard-proposals\\/[0-9a-f-]{36}\\/(?:approve|reject)$/i.test(path);
+    const proposalPrefix = '/api/admin/mcp/dashboard-proposals/';
+    const proposalParts = path.startsWith(proposalPrefix) ? path.slice(proposalPrefix.length).split('/') : [];
+    const proposalItem = proposalParts.length === 2 && /^[0-9a-f-]{36}$/i.test(proposalParts[0]!) && ['approve', 'reject'].includes(proposalParts[1]!);
     if (path !== COLLECTION && !match && !deviceCollection && !deviceItem && !proposalCollection && !proposalItem) return false;
     requireAdmin(req);
 
@@ -65,9 +69,9 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
       sendJson(res, 200, { bindings });
       return true;
     }
-    const controlBinding = /^\\/api\\/admin\\/mcp\\/device-bindings\\/(\\d+)$/.exec(path);
-    if (controlBinding && method === 'PUT') {
-      const id = Number(controlBinding[1]);
+    const controlBinding = deviceItem ? deviceIdPath : null;
+    if (controlBinding !== null && method === 'PUT') {
+      const id = Number(controlBinding);
       const binding = listBindings(db).find((b) => b.id === id);
       if (!binding) throw new HttpError(404, 'not_found');
       const domain = binding.entity_id.split('.')[0] ?? '';
@@ -114,9 +118,9 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
       sendJson(res, 200, { proposals });
       return true;
     }
-    const proposalAction = /^\\/api\\/admin\\/mcp\\/dashboard-proposals\\/([0-9a-f-]{36})\\/(approve|reject)$/i.exec(path);
+    const proposalAction = proposalItem ? proposalParts : null;
     if (proposalAction && method === 'POST') {
-      const id = proposalAction[1]!, action = proposalAction[2]!;
+      const id = proposalAction[0]!, action = proposalAction[1]!;
       const row = db.prepare('SELECT status, expires_at FROM mcp_dashboard_proposals WHERE id = ?').get(id) as { status: string; expires_at: string } | undefined;
       if (!row) throw new HttpError(404, 'not_found');
       if (row.status !== 'pending' || Date.parse(row.expires_at) <= Date.now()) throw new HttpError(409, 'proposal_not_pending');
