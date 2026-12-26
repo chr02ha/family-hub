@@ -4,7 +4,7 @@ import * as z from 'zod/v4';
 import { listBindings } from '../bindings.ts';
 import type { Config } from '../config.ts';
 import type { Db } from '../db.ts';
-import { CAL_CREATE, listCalendarLinks, targetCalendar, validateEvent } from '../agenda.ts';
+import { CAL_CREATE, CAL_UPDATE, familyHubTags, listCalendarLinks, targetCalendar, validateEvent } from '../agenda.ts';
 import { listGroups } from '../groups.ts';
 import { HaCalendar } from '../ha/calendar.ts';
 import type { HaClient, HaState } from '../ha/client.ts';
@@ -93,6 +93,9 @@ function addReadTool(server: McpServer, db: Db, principal: McpPrincipal, scope: 
   });
 }
 function bindingsForProposal(db: Db, id: number): ReturnType<typeof listBindings>[number] | null { return listBindings(db).find((b) => b.id === id) ?? null; }
+function calendarEventRef(principalId: string, calendar: string, uid: string, recurrenceId: string | null): string {
+  return createHash('sha256').update('family-hub:mcp:event-ref:v1\\0').update(principalId).update('\\0').update(calendar).update('\\0').update(uid).update('\\0').update(recurrenceId ?? '').digest('base64url').slice(0, 22);
+}
 function todoEntity(ha: HaClient, settings: ReturnType<typeof readSettings>, kind: 'shopping' | 'note' | 'quote'): string | null {
   const selected = kind === 'shopping' ? settings.todo_shopping : kind === 'note' ? settings.todo_notes : settings.todo_quotes;
   if (selected) return ha.states.has(selected) && selected.startsWith('todo.') ? selected : null;
@@ -123,7 +126,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       const results = await Promise.all(links.map((link) => calendar.list(link.entity_id, from, to).catch(() => null)));
       const events = results.flatMap((list) => list ?? []).filter((event) => {
         const end = Date.parse(event.end); return Number.isFinite(end) && end > now.getTime();
-      }).map((event) => ({ title: event.summary.slice(0, 200), start: event.start, end: event.end, allDay: event.all_day }))
+      }).map((event) => ({ ref: event.uid ? calendarEventRef(principal.id, event.calendar, event.uid, event.recurrence_id) : null, title: event.summary.slice(0, 200), start: event.start, end: event.end, allDay: event.all_day }))
         .sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).slice(0, 100);
       return { available: true, calendarsAvailable: results.every((list) => list !== null), events };
     });
@@ -242,6 +245,43 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         return { content: [{ type: 'text', text: JSON.stringify({ created: true, calendar: 'family' }) }] };
       } catch {
         try { recordMcpAudit(db, principal.id, 'create_calendar_event', 'agenda:write', 'error'); } catch { /* metadata only */ }
+        throw new Error('temporarily_unavailable');
+      }
+    });
+  }
+
+  if (principal.scopes.includes('agenda:write')) {
+    server.registerTool('update_calendar_event', {
+      description: 'Update the title or time of an event returned by get_family_agenda. Only linked calendar events in the upcoming 14-day window can be updated; member tags are preserved server-side.',
+      inputSchema: z.object({
+        ref: z.string().min(20).max(32),
+        summary: z.string().trim().min(1).max(100).refine((v) => !/[\\u0000-\\u001f\\u007f]/.test(v)),
+        all_day: z.boolean(),
+        start: z.string().min(10).max(32),
+        end: z.string().min(10).max(32),
+      }).strict(),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    }, async (input) => {
+      try {
+        if (!ha?.connected || !config.ha.restUrl) throw new Error('unavailable');
+        const validated = validateEvent(input, readSettings(db).time_zone || 'UTC');
+        if (!validated.ok) throw new Error('invalid_event');
+        const calendar = new HaCalendar(ha, config.ha.restUrl, config.ha.token);
+        const links = listCalendarLinks(db), now = deps.now?.() ?? new Date();
+        const tz = readSettings(db).time_zone || 'UTC';
+        const day = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+        const from = new Date(Date.parse(day + 'T00:00:00Z') - 14 * 60 * 60 * 1000), to = new Date(from.getTime() + 15 * 86_400_000);
+        const lists = await Promise.all(links.map((link) => calendar.list(link.entity_id, from, to).catch(() => [])));
+        const event = lists.flat().find((item) => item.uid && calendarEventRef(principal.id, item.calendar, item.uid, item.recurrence_id) === input.ref);
+        if (!event?.uid || !(calendar.features(event.calendar) & CAL_UPDATE)) throw new Error('event_not_editable');
+        await calendar.update(event.calendar, event.uid, event.recurrence_id, {
+          ...validated.value,
+          description: familyHubTags(event.tag ?? null, event.countdown) ?? undefined,
+        });
+        recordMcpAudit(db, principal.id, 'update_calendar_event', 'agenda:write', 'success', now);
+        return { content: [{ type: 'text', text: JSON.stringify({ updated: true }) }] };
+      } catch {
+        try { recordMcpAudit(db, principal.id, 'update_calendar_event', 'agenda:write', 'error'); } catch { /* metadata only */ }
         throw new Error('temporarily_unavailable');
       }
     });
