@@ -240,7 +240,7 @@ test('MCP shopping-list writes enforce per-token rate and list-size limits', asy
   } finally { await s.stop(); }
 });
 
-test('MCP device projection uses only approved bindings and omits entity ids, room sensor labels and media content', async () => {
+test('MCP device projection exposes only administrator-configured bindings and omits sensitive state', async () => {
   const s = await startStack();
   try {
     s.config.mcp.enabled = true;
@@ -259,6 +259,7 @@ test('MCP device projection uses only approved bindings and omits entity ids, ro
     const serialized = JSON.stringify(payload);
     assert.equal(payload.available, true);
     assert.ok(payload.devices.some((d: any) => d.category === 'light' && d.state === 'off'));
+    assert.equal(payload.devices.filter((d: any) => d.category === 'light').length, 1, 'an eligible HA light without a Family Hub binding must not be readable');
     assert.ok(payload.devices.some((d: any) => d.category === 'temperature' && d.value === 3.5 && d.unit === '°C'));
     assert.ok(!payload.devices.some((d: any) => d.category === 'power'));
     assert.ok(!serialized.includes('irrigation_pump'));
