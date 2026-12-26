@@ -1,6 +1,6 @@
 import { normalizeLayout } from './layout-legacy';
 import { bump, mark, stale } from './fresh';
-import { ApiError, api, hasAdminToken, setAdminExpiredHandler, setAdminToken } from './api';
+import { ApiError, api, hasAdminToken, setAdminExpiredHandler, setAdminToken, setUnpairedHandler } from './api';
 import { applyEntity, loadDashboard, type EntityView } from './dashboard.svelte';
 import { celebrate, loadFamily, type Celebration } from './family.svelte';
 import { loadAgenda, loadNotes, loadQuote } from './agenda.svelte';
@@ -121,6 +121,7 @@ interface Bootstrap {
 
 export const app = $state({
   ready: false,
+  unpaired: false,
   settings: { language: 'ro', hour_cycle: 'h23', palette: 'light', accent: 'amber', weather_entity: null, time_zone: 'Europe/Bucharest', mqtt_enabled: true,
     frame_enabled: true, frame_idle_minutes: 5, frame_interval_s: 30, night_dim: true, night_start: '23:00', night_end: '07:00',
     todo_shopping: null, todo_notes: null, todo_quotes: null, plans_layout: 'side', quote_enabled: true, layout: null, pages_order: [], page_info: [], block_titles: [], agenda_view: 'members', auto_night: false, home_return_minutes: 0, clock_zone2: null, frame_albums: null, frame_on_this_day: true, good_morning: true, radio_presets: [], nvr_cameras: [], nvr_layout: 'all',
@@ -151,6 +152,8 @@ export const app = $state({
   wantEdit: false,
   weather: null as Weather | null,
   now: new Date(),
+  /** Bumped on SSE `screens` events so Admin → Screens refreshes live. */
+  screensSeq: 0,
 });
 
 async function loadBootstrap(): Promise<void> {
@@ -205,6 +208,7 @@ export async function refreshBootstrap(): Promise<void> {
 }
 
 function tickClock(): void {
+  if (app.unpaired) return;
   app.now = new Date();
   // On the hour: covers midnight (new chores day) and the morning/afternoon/evening switch.
   if (app.now.getMinutes() === 0) void loadFamily();
@@ -221,19 +225,34 @@ function tickClock(): void {
 // ourselves with a capped backoff, so the wall screen never stays frozen until someone reloads it.
 let sseRetryMs = 2000;
 let holdReload = false;
+let activeEs: EventSource | null = null;
+let sseTimer: ReturnType<typeof setTimeout> | undefined;
+
+function markUnpaired(): void {
+  app.unpaired = true;
+  clearTimeout(sseTimer);
+  activeEs?.close();
+  activeEs = null;
+}
+
+setUnpairedHandler(markUnpaired);
+
 /** The screen that restores a backup shows its own message first, then reloads. */
 export function holdReloadForRestore(on: boolean): void {
   holdReload = on;
 }
 
 function connectEvents(): void {
+  if (app.unpaired) return;
   const es = new EventSource('./api/events');
+  activeEs = es;
   es.addEventListener('error', () => {
     app.serverConnected = false;
     if (es.readyState !== EventSource.CLOSED) return; // the browser is already retrying
     es.close();
-    void api('/bootstrap').catch(() => {}); // refused because the screen was removed? api() reloads into pairing
-    setTimeout(connectEvents, sseRetryMs);
+    if (activeEs === es) activeEs = null;
+    void api('/bootstrap').catch(() => {}); // refused because the screen was removed? api() switches into pairing
+    if (!app.unpaired) sseTimer = setTimeout(connectEvents, sseRetryMs);
     sseRetryMs = Math.min(sseRetryMs * 2, 60_000);
   });
   es.addEventListener('hello', () => {
@@ -294,6 +313,9 @@ function connectEvents(): void {
     void loadAdvent();
   });
   es.addEventListener('advent', () => void loadAdvent());
+  es.addEventListener('screens', () => {
+    app.screensSeq += 1;
+  });
   es.addEventListener('weather', (e) => {
     if (!app.weather?.available) return;
     Object.assign(app.weather, JSON.parse((e as MessageEvent).data));
@@ -304,12 +326,20 @@ export async function start(): Promise<void> {
   tickClock();
   try {
     await loadBootstrap();
-  } finally {
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401 && e.message === 'pairing_required') {
+      markUnpaired();
+      return;
+    }
     app.ready = true;
+    throw e;
   }
+  app.ready = true;
   await Promise.all([loadWeather(), loadDashboard(), loadFamily(), loadAgenda(), loadNotes(), loadQuote(), loadStats(), loadAlerts()]);
   connectEvents();
-  setInterval(() => void loadWeather(), 10 * 60_000);
+  setInterval(() => {
+    if (!app.unpaired) void loadWeather();
+  }, 10 * 60_000);
 }
 
 /** PIN login shared by Admin and the parent sheet. Returns null on success, else an i18n key + params ('' = locked: the pad shows it). */

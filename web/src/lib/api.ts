@@ -16,6 +16,11 @@ export function setAdminExpiredHandler(fn: () => void): void {
   onAdminExpired = fn;
 }
 
+let onUnpaired: () => void = () => {};
+export function setUnpairedHandler(fn: () => void): void {
+  onUnpaired = fn;
+}
+
 export class ApiError extends Error {
   status: number;
   data: Record<string, unknown>;
@@ -51,8 +56,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
-    // This screen was removed (or never paired): main.ts reloads on the new hash and shows the pairing screen.
-    if (res.status === 401 && data.error === 'pairing_required') location.hash = 'unpaired';
+    // This screen was removed (or never paired): switch straight into the pairing view without a reload loop.
+    if (res.status === 401 && data.error === 'pairing_required') onUnpaired();
     if (res.status === 401 && data.error === 'admin_required' && adminToken) {
       adminToken = null;
       onAdminExpired();

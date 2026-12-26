@@ -258,6 +258,7 @@ export function createApp(deps: AppDeps): App {
     isAdmin,
     requireAdmin,
     checkPin,
+    onChange: () => broadcast('screens', {}),
   });
 
   const familyRoute = createFamilyRoutes({
