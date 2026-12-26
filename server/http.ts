@@ -199,6 +199,7 @@ export function createApp(deps: AppDeps): App {
   };
   const mcpRoute = async (req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> => {
     if (url.pathname !== '/mcp') return false;
+    if (url.search) throw new HttpError(400, 'invalid_request');
     if (!config.mcp.enabled) throw new HttpError(404, 'not_found');
     const method = req.method ?? 'GET';
     if (method !== 'POST' && method !== 'GET') throw new HttpError(405, 'method_not_allowed');
@@ -216,9 +217,9 @@ export function createApp(deps: AppDeps): App {
       res.writeHead(429, { ...SECURITY_HEADERS, 'retry-after': '60', 'cache-control': 'no-store' });
       res.end(); return true;
     }
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     res.setHeader('cache-control', 'no-store');
-    res.setHeader('x-content-type-options', 'nosniff');
-    await handleMcpRequest(req, res, { db, config, ha, principal, log, now: deps.now });
+    await handleMcpRequest(req, res, { db, config, ha, principal, now: deps.now });
     return true;
   };
 
