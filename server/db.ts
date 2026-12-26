@@ -452,6 +452,34 @@ export const MIGRATIONS: Migration[] = [
     ) STRICT;
     CREATE INDEX mcp_audit_occurred ON mcp_audit (occurred_at);`,
   },
+  {
+    // Per-binding MCP device control approvals. The family administrator must opt in per binding.
+    id: 24,
+    name: 'mcp_device_bindings',
+    sql: `CREATE TABLE mcp_device_bindings (
+      binding_id INTEGER PRIMARY KEY REFERENCES ha_bindings(id) ON DELETE CASCADE,
+      approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1)),
+      climate_baseline REAL,
+      max_offset REAL NOT NULL DEFAULT 3 CHECK (max_offset >= 0 AND max_offset <= 4),
+      updated_at TEXT NOT NULL
+    ) STRICT;`,
+  },
+  {
+    // Dashboard proposals are opaque to MCP until approved in the Family Hub admin UI.
+    id: 25,
+    name: 'mcp_dashboard_proposals',
+    sql: `CREATE TABLE mcp_dashboard_proposals (
+      id TEXT PRIMARY KEY,
+      credential_id TEXT NOT NULL,
+      proposal_json TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'applied', 'expired')),
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      approved_at TEXT,
+      applied_at TEXT
+    ) STRICT;
+    CREATE INDEX mcp_dashboard_proposals_status ON mcp_dashboard_proposals (status, expires_at);`,
+  },
 ];
 
 /** `upTo` exists for tests of a data-copying migration (start from an older schema). */
