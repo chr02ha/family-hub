@@ -618,10 +618,11 @@ export function createApp(deps: AppDeps): App {
       const page = url.searchParams.get('page') ?? 'main';
       if (!/^[a-z0-9_-]{1,32}$/.test(page)) throw new HttpError(400, 'invalid_page');
       // Device widgets: every widget's items; `group_id` says which widget (page 'g<id>').
+      const groups = listGroups(db).filter((g) => !g.hidden);
+      const visibleGroupPages = new Set(groups.map((g) => `g${g.id}`));
       const bindings = listBindings(db)
-        .filter((b) => /^g\d+$/.test(b.page))
+        .filter((b) => !b.hidden && visibleGroupPages.has(b.page))
         .map((b) => ({ ...b, group_id: Number(b.page.slice(1)), kind: kindOf(b.entity_id) }));
-      const groups = listGroups(db);
       const entities: Record<string, unknown> = {};
       const plans = page === 'main' ? listPlans(db).map(publicPlan) : [];
       const ids = new Set([...bindings.map((b) => b.entity_id), ...plans.flatMap((p) => p.items.map((i) => i.entity_id)), ...visible]);
