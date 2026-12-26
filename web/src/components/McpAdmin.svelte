@@ -293,7 +293,7 @@
   </section>
 </section>
 
-<style
+<style>
   .mcp-admin h3,
   .mcp-admin h4 {
     margin: 0.8rem 0;
