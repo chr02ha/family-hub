@@ -498,7 +498,7 @@ test('hidden widgets do not break wall reordering or adding devices', async () =
   } finally { await s.stop(); }
 });
 
-test('MCP device control requires scope, deployment allowlist and explicit per-binding approval', async () => {
+test('MCP device reads require an administrator-created binding; device control additionally requires per-binding approval', async () => {
   const s = await startStack({ climate: true });
   try {
     s.config.mcp.enabled = true;
@@ -540,14 +540,44 @@ test('MCP device control requires scope, deployment allowlist and explicit per-b
     assert.equal(climateSet.data.result.isError, undefined);
     const outsideBand = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 60, method: 'tools/call', params: { name: 'set_climate_target', arguments: { ref: climateRef, temperature: 25 } } }, protocol);
     assert.equal(outsideBand.data.result.isError, true);
+
+    // Invalid HA limits, an impossible range, and corrupt persisted offsets must all fail closed.
+    const originalClimateState = s.ha!.states.get('climate.thermostat')!;
+    const invalidLimits = [
+      { ...originalClimateState.attributes, min_temp: 'not-a-number' },
+      { ...originalClimateState.attributes, max_temp: Number.POSITIVE_INFINITY },
+      { ...originalClimateState.attributes, min_temp: 30, max_temp: 10 },
+    ];
+    for (let i = 0; i < invalidLimits.length; i++) {
+      s.ha!.states.set('climate.thermostat', { ...originalClimateState, attributes: invalidLimits[i] });
+      const callsBefore = s.fake.calls.length;
+      const rejected = await mcpRpc(s.base, writer.token, {
+        jsonrpc: '2.0', id: 63 + i, method: 'tools/call',
+        params: { name: 'set_climate_target', arguments: { ref: climateRef, temperature: 22 } },
+      }, protocol);
+      assert.equal(rejected.data.result.isError, true, `invalid climate limits case ${i} must be rejected`);
+      assert.equal(s.fake.calls.length, callsBefore, `invalid climate limits case ${i} must not call Home Assistant`);
+    }
+    s.ha!.states.set('climate.thermostat', originalClimateState);
+    s.db.prepare('UPDATE mcp_device_bindings SET max_offset = 5 WHERE binding_id = ?').run(climate.id);
+    const callsBeforeInvalidOffset = s.fake.calls.length;
+    const invalidOffset = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 66, method: 'tools/call',
+      params: { name: 'set_climate_target', arguments: { ref: climateRef, temperature: 22 } },
+    }, protocol);
+    assert.equal(invalidOffset.data.result.isError, true, 'offset above the hard ceiling must be rejected, not clamped');
+    assert.equal(s.fake.calls.length, callsBeforeInvalidOffset, 'invalid offset must not call Home Assistant');
+
     assert.equal(JSON.parse(climateStates.data.result.content[0].text).devices.some((item: any) => item.category === 'switch'), false, 'hard-denied gate privacy binding is not exposed');
     addBinding(s.db, 'main', 'light.kitchen');
     const allStates = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 61, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
-    const unapproved = JSON.parse(allStates.data.result.content[0].text).devices.find((item: any) => item.category === 'light' && item.ref !== target.ref);
-    assert.ok(unapproved?.ref);
+    const notControlApproved = JSON.parse(allStates.data.result.content[0].text).devices.find((item: any) => item.category === 'light' && item.ref !== target.ref);
+    // A configured Family Hub binding is the explicit read approval; the separate MCP
+    // per-binding approval is required only for state-changing control operations.
+    assert.ok(notControlApproved?.ref);
     const denied = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 62, method: 'tools/call',
-      params: { name: 'set_light_state', arguments: { ref: unapproved.ref, state: 'off' } },
+      params: { name: 'set_light_state', arguments: { ref: notControlApproved.ref, state: 'off' } },
     }, protocol);
     assert.equal(denied.data.result.isError, true);
   } finally { await s.stop(); }
