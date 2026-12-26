@@ -145,7 +145,7 @@ test('MCP Streamable HTTP exposes only tools covered by the individual token sco
     const payload = JSON.parse(called.data.result.content[0].text);
     assert.equal(payload.familyHub, 'ok');
     assert.equal(payload.homeAssistant, 'connected');
-    const audit = s.db.prepare('SELECT tool_name, scope, outcome FROM mcp_audit').all() as Array<{ tool_name: string; scope: string; outcome: string }>;
+    const audit = (s.db.prepare('SELECT tool_name, scope, outcome FROM mcp_audit').all() as Array<{ tool_name: string; scope: string; outcome: string }>).map((row) => ({ ...row }));
     assert.deepEqual(audit, [{ tool_name: 'get_system_health', scope: 'home:read', outcome: 'success' }]);
   } finally { await s.stop(); }
 });
