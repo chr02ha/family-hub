@@ -75,6 +75,7 @@ test('restoring a Family Hub backup revokes MCP credentials and never exports th
 
 import { startStack } from './helpers.ts';
 import { addBinding } from '../server/bindings.ts';
+import { createGroup } from '../server/groups.ts';
 
 function decodeRpc(text: string): any {
   const data = text.split('\n').find((line) => line.startsWith('data: '));
@@ -358,20 +359,34 @@ test('MCP calendar writes create only family-wide events in the linked shared ca
   } finally { await s.stop(); }
 });
 
-test('MCP dashboard changes require Admin approval and can be applied only once', async () => {
+test('MCP dashboard changes require Admin approval and can hide/reorder existing groups and widgets', async () => {
   const s = await startStack();
   try {
     s.config.mcp.enabled = true;
-    addBinding(s.db, 'main', 'light.living');
+    const living = createGroup(s.db, { name: 'Living' });
+    const kitchen = createGroup(s.db, { name: 'Kitchen' });
+    const hiddenWidget = addBinding(s.db, `g${living.id}`, 'light.living');
+    const visibleWidget = addBinding(s.db, `g${living.id}`, 'light.hidden_one');
+    const kitchenWidget = addBinding(s.db, `g${kitchen.id}`, 'switch.coffee');
     const writer = createMcpCredential(s.db, 'dashboard writer', ['dashboard:read', 'dashboard:write']);
     const protocol = await initializeMcp(s.base, writer.token);
     const structure = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 52, method: 'tools/call', params: { name: 'get_dashboard_structure', arguments: {} } }, protocol);
     const dashboard = JSON.parse(structure.data.result.content[0].text);
-    const binding = dashboard.bindings.find((item: any) => item.category === 'light');
-    assert.ok(binding?.ref);
+    const groupLiving = dashboard.groups.find((item: any) => item.itemCount === 2);
+    const groupKitchen = dashboard.groups.find((item: any) => item.itemCount === 1);
+    const hiddenRef = dashboard.bindings.find((item: any) => item.page === `g${living.id}` && item.size === null)?.ref;
+    const visibleRef = dashboard.bindings.find((item: any) => item.page === `g${living.id}` && item.ref !== hiddenRef)?.ref;
+    const kitchenRef = dashboard.bindings.find((item: any) => item.page === `g${kitchen.id}`)?.ref;
+    assert.ok(groupLiving?.ref && groupKitchen?.ref && hiddenRef && visibleRef && kitchenRef);
     const proposed = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 53, method: 'tools/call',
-      params: { name: 'propose_dashboard_changes', arguments: { changes: [{ ref: binding.ref, label: 'Lampă living', size: 'w' }] } },
+      params: { name: 'propose_dashboard_changes', arguments: { changes: [
+        { ref: groupLiving.ref, name: 'Living area', order: 0, hidden: false },
+        { ref: groupKitchen.ref, order: 1, hidden: true },
+        { ref: hiddenRef, label: 'Lampă ascunsă', size: 'w', hidden: true, order: 1 },
+        { ref: visibleRef, hidden: false, order: 0 },
+        { ref: kitchenRef, hidden: false, order: 0 },
+      ] } },
     }, protocol);
     assert.equal(proposed.data.result.isError, undefined);
     const proposal = JSON.parse(proposed.data.result.content[0].text);
@@ -384,9 +399,14 @@ test('MCP dashboard changes require Admin approval and can be applied only once'
       jsonrpc: '2.0', id: 54, method: 'tools/call', params: { name: 'apply_dashboard_changes', arguments: { proposal: proposal.proposal } },
     }, protocol);
     assert.equal(applied.data.result.isError, undefined);
-    const saved = s.db.prepare('SELECT label, size FROM ha_bindings').get() as { label: string; size: string };
-    assert.equal(saved.label, 'Lampă living');
-    assert.equal(saved.size, 'w');
+    const groupRows = s.db.prepare('SELECT id, name, sort_order, hidden FROM device_groups ORDER BY sort_order').all() as Array<{ id: number; name: string; sort_order: number; hidden: number }>;
+    assert.deepEqual(groupRows.map((g) => [g.name, g.sort_order, g.hidden]), [['Living area', 0, 0], ['Kitchen', 1, 1]]);
+    const bindingRows = s.db.prepare('SELECT id, hidden, sort_order FROM ha_bindings').all() as Array<{ id: number; hidden: number; sort_order: number }>;
+    assert.deepEqual(bindingRows.map((b) => [b.id, b.hidden, b.sort_order]).sort((a,b) => Number(a[0])-Number(b[0])), [[hiddenWidget.id, 1, 1], [visibleWidget.id, 0, 0], [kitchenWidget.id, 0, 0]].sort((a,b) => Number(a[0])-Number(b[0])));
+    const publicDashboard = await fetch(`${s.base}/api/dashboard`);
+    const publicData = await publicDashboard.json() as { groups: Array<{ id: number }>; bindings: Array<{ id: number }> };
+    assert.deepEqual(publicData.groups.map((g) => g.id), [living.id]);
+    assert.deepEqual(publicData.bindings.map((b) => b.id), [visibleWidget.id]);
     const repeated = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 55, method: 'tools/call', params: { name: 'apply_dashboard_changes', arguments: { proposal: proposal.proposal } },
     }, protocol);
