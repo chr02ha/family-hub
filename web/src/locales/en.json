@@ -1055,5 +1055,15 @@
   "mcp.reject": "Reject",
   "mcp.proposalApproved": "Proposal approved. The AI client can now apply it once.",
   "mcp.proposalRejected": "Proposal rejected.",
-  "mcp.proposalError": "Could not update the proposal."
+  "mcp.proposalError": "Could not update the proposal.",
+  "mcp.group": "Group",
+  "mcp.widget": "Widget",
+  "mcp.style": "Style",
+  "mcp.visibility": "Visibility",
+  "mcp.order": "Order",
+  "mcp.label": "Label",
+  "mcp.size": "Size",
+  "mcp.hidden": "hidden",
+  "mcp.visible": "visible",
+  "mcp.staleProposal": "This target no longer exists; proposal cannot be applied."
 }
