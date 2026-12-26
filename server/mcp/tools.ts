@@ -10,6 +10,7 @@ import { listGroups } from '../groups.ts';
 import { HaCalendar } from '../ha/calendar.ts';
 import type { HaClient, HaState } from '../ha/client.ts';
 import { readSettings } from '../settings.ts';
+import { hardDeniedName } from './policy.ts';
 import { recordMcpAudit, type McpPrincipal, type McpScope } from './credentials.ts';
 
 export interface McpToolDeps {
@@ -36,7 +37,19 @@ function allowTodoWrite(principalId: string, now: number): boolean {
   }
   return true;
 }
-const HARD_DENY_RE = /(?:^|[^a-z0-9])(?:alarm|alarma|siren|sirena|lock|child.?lock|blocare|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irrigation|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)(?:$|[^a-z0-9])/i;
+/** One MCP server is built per request, so budgets live at module level. */
+const CONTROL_LIMIT = 8;
+const controlBuckets = new Map<string, { started: number; count: number }>();
+function controlAllowed(id: string, now: number): boolean {
+  let b = controlBuckets.get(id);
+  if (!b || now - b.started >= 60_000) { b = { started: now, count: 0 }; controlBuckets.set(id, b); }
+  if (b.count >= CONTROL_LIMIT) return false;
+  b.count++;
+  if (controlBuckets.size > 512) for (const [key, value] of controlBuckets) if (now - value.started >= 60_000) controlBuckets.delete(key);
+  return true;
+}
+/** A page holds up to 150 widgets and a reorder must list them all. */
+const MAX_PROPOSAL_CHANGES = 150;
 function finiteNumber(value: unknown): number | null {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
   if (typeof value === 'string' && value.trim() === '') return null;
@@ -54,9 +67,7 @@ function sensorProjection(state: HaState): { category: 'temperature' | 'humidity
   return null;
 }
 function hardDenied(binding: ReturnType<typeof listBindings>[number], state: HaState): boolean {
-  const text = `${binding.entity_id} ${binding.label ?? ''} ${typeof state.attributes.friendly_name === 'string' ? state.attributes.friendly_name : ''}`
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return HARD_DENY_RE.test(text);
+  return hardDeniedName(binding.entity_id, binding.label, state.attributes.friendly_name);
 }
 function projectDevice(binding: ReturnType<typeof listBindings>[number], state: HaState, principalId: string, allowed: readonly string[]): Record<string, unknown> | null {
   const domain = binding.entity_id.split('.')[0] ?? '';
@@ -336,7 +347,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
           size: z.enum(['s', 'w', 'l']).nullable().optional(),
           hidden: z.boolean().optional(),
           order: z.number().int().min(0).max(149).optional(),
-        }).strict()).min(1).max(150),
+        }).strict()).min(1).max(MAX_PROPOSAL_CHANGES),
       }).strict(),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     }, async ({ changes }) => {
@@ -413,7 +424,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       if (!row || row.status !== 'approved' || Date.parse(row.expires_at) <= now.getTime()) throw new Error('approval_required');
       try {
         const parsed = JSON.parse(row.proposal_json) as { changes?: Array<Record<string, unknown>> };
-        if (!Array.isArray(parsed.changes) || parsed.changes.length < 1 || parsed.changes.length > 30) throw new Error('invalid_proposal');
+        if (!Array.isArray(parsed.changes) || parsed.changes.length < 1 || parsed.changes.length > MAX_PROPOSAL_CHANGES) throw new Error('invalid_proposal');
         db.exec('BEGIN');
         for (const change of parsed.changes) {
           if (change.kind === 'group') {
@@ -446,14 +457,6 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
 
   // Device control is available only when the token scope, deployment allowlist, and a separate
   // per-binding administrator approval all agree. The HA target is resolved server-side.
-  const controlBuckets = new Map<string, { started: number; count: number }>();
-  const controlAllowed = (id: string, now: number): boolean => {
-    let b = controlBuckets.get(id);
-    if (!b || now - b.started >= 60_000) { b = { started: now, count: 0 }; controlBuckets.set(id, b); }
-    if (b.count >= 8) return false;
-    b.count++;
-    return true;
-  };
   const authorizedBinding = (ref: string, domain: string) => {
     if (!ha?.connected || !principal.scopes.includes('devices:control') || !config.mcp.deviceControlAllowedDomains.includes(domain)) return null;
     const binding = listBindings(db).find((b) => opaqueRef(principal.id, 'binding', b.id) === ref);

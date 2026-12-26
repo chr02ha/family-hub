@@ -5,6 +5,7 @@ import type { HaClient } from '../ha/client.ts';
 import { listBindings } from '../bindings.ts';
 import { listGroups } from '../groups.ts';
 import { HttpError, readJson, sendJson } from '../http-util.ts';
+import { hardDeniedName } from './policy.ts';
 import { createMcpCredential, listMcpCredentials, revokeMcpCredential } from './credentials.ts';
 
 const COLLECTION = '/api/admin/mcp/credentials';
@@ -12,7 +13,7 @@ const ID_PATH = /^\/api\/admin\/mcp\/credentials\/([0-9a-f-]{36})$/i;
 
 type RequireAdmin = (req: IncomingMessage) => void;
 
-export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null, requireAdmin: RequireAdmin) {
+export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null, requireAdmin: RequireAdmin, onBindingsChanged: () => void) {
   return async (req: IncomingMessage, res: ServerResponse, method: string, path: string): Promise<boolean> => {
     const match = ID_PATH.exec(path);
     const deviceCollection = path === '/api/admin/mcp/device-bindings';
@@ -23,8 +24,28 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
     const proposalPrefix = '/api/admin/mcp/dashboard-proposals/';
     const proposalParts = path.startsWith(proposalPrefix) ? path.slice(proposalPrefix.length).split('/') : [];
     const proposalItem = proposalParts.length === 2 && /^[0-9a-f-]{36}$/i.test(proposalParts[0]!) && ['approve', 'reject'].includes(proposalParts[1]!);
-    if (path !== COLLECTION && !match && !deviceCollection && !deviceItem && !proposalCollection && !proposalItem) return false;
+    const showPath = /^\/api\/admin\/mcp\/hidden\/(group|binding)\/(\d{1,15})$/.exec(path);
+    const hiddenCollection = path === '/api/admin/mcp/hidden';
+    if (!showPath && !hiddenCollection && path !== COLLECTION && !match && !deviceCollection && !deviceItem && !proposalCollection && !proposalItem) return false;
     requireAdmin(req);
+
+    if (hiddenCollection && method === 'GET') {
+      const groups = listGroups(db).filter((g) => g.hidden).map((g) => ({ kind: 'group', id: g.id, name: g.name }));
+      const bindings = listBindings(db).filter((b) => b.hidden).map((b) => {
+        const friendly = ha?.states.get(b.entity_id)?.attributes.friendly_name;
+        return { kind: 'binding', id: b.id, name: b.label ?? (typeof friendly === 'string' ? friendly.slice(0, 80) : b.entity_id) };
+      });
+      sendJson(res, 200, { items: [...groups, ...bindings] });
+      return true;
+    }
+    if (showPath && method === 'DELETE') {
+      const table = showPath[1] === 'group' ? 'device_groups' : 'ha_bindings';
+      const result = db.prepare(`UPDATE ${table} SET hidden = 0 WHERE id = ? AND hidden = 1`).run(Number(showPath[2]));
+      if (Number(result.changes) !== 1) throw new HttpError(404, 'not_found');
+      onBindingsChanged();
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
 
     if (path === COLLECTION && method === 'GET') {
       sendJson(res, 200, { credentials: listMcpCredentials(db) });
@@ -57,13 +78,11 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
     if (path === '/api/admin/mcp/device-bindings' && method === 'GET') {
       const rows = db.prepare('SELECT binding_id, approved, climate_baseline, max_offset FROM mcp_device_bindings').all() as Array<{ binding_id: number; approved: number; climate_baseline: number | null; max_offset: number }>;
       const settings = new Map(rows.map((r) => [r.binding_id, r]));
-      const denied = /(?:^|[^a-z0-9])(?:alarm|alarma|siren|sirena|lock|child.?lock|blocare|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irrigation|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)(?:$|[^a-z0-9])/i;
       const bindings = listBindings(db).flatMap((b) => {
         const domain = b.entity_id.split('.')[0] ?? '';
         if (!config.mcp.deviceControlAllowedDomains.includes(domain) || !['light', 'switch', 'climate', 'vacuum', 'media_player'].includes(domain)) return [];
         const state = ha?.states.get(b.entity_id);
-        const text = `${b.entity_id} ${b.label ?? ''} ${typeof state?.attributes.friendly_name === 'string' ? state.attributes.friendly_name : ''}`.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-        if (!state || denied.test(text)) return [];
+        if (!state || hardDeniedName(b.entity_id, b.label, state.attributes.friendly_name)) return [];
         const row = settings.get(b.id);
         return [{ id: b.id, entity_id: b.entity_id, domain, label: b.label, approved: row?.approved === 1, climate_baseline: row?.climate_baseline ?? null, max_offset: row?.max_offset ?? 3 }];
       });
@@ -78,9 +97,7 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
       const domain = binding.entity_id.split('.')[0] ?? '';
       if (!config.mcp.deviceControlAllowedDomains.includes(domain) || !['light', 'switch', 'climate', 'vacuum', 'media_player'].includes(domain)) throw new HttpError(403, 'domain_not_allowed');
       const state = ha?.states.get(binding.entity_id);
-      const denied = /(?:^|[^a-z0-9])(?:alarm|alarma|siren|sirena|lock|child.?lock|blocare|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irrigation|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)(?:$|[^a-z0-9])/i;
-      const text = `${binding.entity_id} ${binding.label ?? ''} ${typeof state?.attributes.friendly_name === 'string' ? state.attributes.friendly_name : ''}`.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-      if (!state || denied.test(text)) throw new HttpError(403, 'not_eligible');
+      if (!state || hardDeniedName(binding.entity_id, binding.label, state.attributes.friendly_name)) throw new HttpError(403, 'not_eligible');
       const body = await readJson(req, 4096);
       if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new HttpError(400, 'invalid_body');
       const input = body as Record<string, unknown>;

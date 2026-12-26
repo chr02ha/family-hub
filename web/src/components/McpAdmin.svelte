@@ -34,6 +34,8 @@
   let credentials = $state<Credential[]>([]);
   let deviceBindings = $state<DeviceBinding[]>([]);
   let proposals = $state<DashboardProposal[]>([]);
+  interface HiddenItem { kind: 'group' | 'binding'; id: number; name: string | null }
+  let hiddenItems = $state<HiddenItem[]>([]);
   let name = $state('');
   let scopes = $state<Scope[]>([]);
   let expiryDays = $state('90');
@@ -49,14 +51,16 @@
     loading = true;
     error = '';
     try {
-      const [credentialData, deviceData, proposalData] = await Promise.all([
+      const [credentialData, deviceData, proposalData, hiddenData] = await Promise.all([
         api<{ credentials: Credential[] }>('/admin/mcp/credentials'),
         api<{ bindings: DeviceBinding[] }>('/admin/mcp/device-bindings'),
         api<{ proposals: DashboardProposal[] }>('/admin/mcp/dashboard-proposals'),
+        api<{ items: HiddenItem[] }>('/admin/mcp/hidden'),
       ]);
       credentials = credentialData.credentials;
       deviceBindings = deviceData.bindings;
       proposals = proposalData.proposals;
+      hiddenItems = hiddenData.items;
     } catch {
       error = t('mcp.loadError');
     } finally {
@@ -136,6 +140,17 @@
       await load();
     } catch {
       error = t('mcp.proposalError');
+    }
+  }
+
+  async function showHidden(item: HiddenItem): Promise<void> {
+    error = notice = '';
+    try {
+      await api(`/admin/mcp/hidden/${item.kind}/${item.id}`, { method: 'DELETE' });
+      notice = t('mcp.shown');
+      await load();
+    } catch {
+      error = t('mcp.showError');
     }
   }
 
@@ -302,6 +317,23 @@
       </ul>
     {/if}
   </section>
+
+  {#if hiddenItems.length > 0}
+    <section class="admin-subsection" aria-labelledby="mcp-hidden-heading">
+      <h4 id="mcp-hidden-heading">{t('mcp.hiddenTitle')}</h4>
+      <ul class="fh-list">
+        {#each hiddenItems as item (`${item.kind}-${item.id}`)}
+          <li class="credential">
+            <div class="credential-main">
+              <strong>{item.name ?? t('mcp.group')}</strong>
+              <small>{t(item.kind === 'group' ? 'mcp.group' : 'mcp.widget')}</small>
+            </div>
+            <button type="button" class="fh-btn" onclick={() => showHidden(item)}>{t('mcp.show')}</button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 </section>
 
 <style>

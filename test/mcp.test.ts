@@ -420,6 +420,36 @@ test('MCP dashboard changes require Admin approval and can hide/reorder existing
       jsonrpc: '2.0', id: 55, method: 'tools/call', params: { name: 'apply_dashboard_changes', arguments: { proposal: proposal.proposal } },
     }, protocol);
     assert.equal(repeated.data.result.isError, true);
+    const hidden = await (await fetch(`${s.base}/api/admin/mcp/hidden`)).json() as { items: Array<{ kind: string; id: number }> };
+    assert.deepEqual(hidden.items.map((i) => [i.kind, i.id]), [['group', kitchen.id], ['binding', hiddenWidget.id]]);
+    for (const item of hidden.items) {
+      const shown = await fetch(`${s.base}/api/admin/mcp/hidden/${item.kind}/${item.id}`, { method: 'DELETE', headers: { 'x-fh': '1' } });
+      assert.equal(shown.status, 200);
+    }
+    const restored = await (await fetch(`${s.base}/api/dashboard`)).json() as { groups: unknown[]; bindings: unknown[] };
+    assert.deepEqual([restored.groups.length, restored.bindings.length], [2, 3]);
+    const controlAgain = await fetch(`${s.base}/api/control`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-fh': '1' }, body: JSON.stringify({ service: 'light.turn_on', entity_id: 'light.living' }) });
+    assert.equal(controlAgain.status, 200);
+  } finally { await s.stop(); }
+});
+
+test('MCP dashboard proposals with more than 30 changes can be applied', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    const group = createGroup(s.db, { name: 'Big' });
+    addBinding(s.db, `g${group.id}`, 'light.living');
+    const writer = createMcpCredential(s.db, 'big writer', ['dashboard:read', 'dashboard:write']);
+    const protocol = await initializeMcp(s.base, writer.token);
+    const structure = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 80, method: 'tools/call', params: { name: 'get_dashboard_structure', arguments: {} } }, protocol);
+    const groupRef = JSON.parse(structure.data.result.content[0].text).groups[0].ref;
+    const changes = Array.from({ length: 31 }, (_, i) => ({ ref: groupRef, name: `Name ${i}` }));
+    const proposed = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 81, method: 'tools/call', params: { name: 'propose_dashboard_changes', arguments: { changes } } }, protocol);
+    const proposal = JSON.parse(proposed.data.result.content[0].text);
+    const row = s.db.prepare('SELECT id FROM mcp_dashboard_proposals WHERE credential_id = ?').get(writer.id) as { id: string };
+    await fetch(`${s.base}/api/admin/mcp/dashboard-proposals/${row.id}/approve`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-fh': '1' }, body: '{}' });
+    const applied = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 82, method: 'tools/call', params: { name: 'apply_dashboard_changes', arguments: { proposal: proposal.proposal } } }, protocol);
+    assert.equal(applied.data.result.isError, undefined);
   } finally { await s.stop(); }
 });
 
@@ -443,6 +473,17 @@ test('MCP device control requires scope, deployment allowlist and explicit per-b
     }, protocol);
     assert.equal(controlled.data.result.isError, undefined);
     assert.ok(s.fake.calls.some((call: any) => call.domain === 'light' && call.service === 'turn_on' && call.entity_id === 'light.living'));
+    // The budget is per client across requests: 8 a minute, then refused.
+    const budget = createMcpCredential(s.db, 'busy controller', ['devices:read', 'devices:control']);
+    const busyProtocol = await initializeMcp(s.base, budget.token);
+    const busyStates = await mcpRpc(s.base, budget.token, { jsonrpc: '2.0', id: 70, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, busyProtocol);
+    const busyRef = JSON.parse(busyStates.data.result.content[0].text).devices.find((item: any) => item.category === 'light').ref;
+    const outcomes: boolean[] = [];
+    for (let i = 0; i < 9; i++) {
+      const call = await mcpRpc(s.base, budget.token, { jsonrpc: '2.0', id: 71 + i, method: 'tools/call', params: { name: 'set_light_state', arguments: { ref: busyRef, state: 'off' } } }, busyProtocol);
+      outcomes.push(call.data.result.isError === true);
+    }
+    assert.deepEqual(outcomes, [false, false, false, false, false, false, false, false, true]);
     const climate = addBinding(s.db, 'main', 'climate.thermostat');
     const gate = addBinding(s.db, 'main', 'switch.gate_privacy');
     s.db.prepare('INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at) VALUES (?, 1, 21, 3, ?)').run(climate.id, now);
