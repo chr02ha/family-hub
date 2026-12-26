@@ -50,6 +50,10 @@ Key design choices:
 
 These invariants are protected by tests (`test/security.test.ts` and the domain tests). Keep them.
 
+## MCP gateway proposal
+
+The proposed AI-facing MCP boundary, scopes, tool contract and threat model are documented in [docs/mcp-design.md](docs/mcp-design.md). The document is a design proposal; MCP is not implemented yet.
+
 ## Database
 
 SQLite in `/data/family-hub.db` (WAL), migrations in `server/db.ts`.
