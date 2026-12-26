@@ -163,7 +163,7 @@ test('MCP shopping-list writes require lists:write and only add one validated it
     const writer = createMcpCredential(s.db, 'shopping writer', ['lists:write']);
     const protocol = await initializeMcp(s.base, writer.token);
     const listed = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} }, protocol);
-    assert.deepEqual(listed.data.result.tools.map((tool: { name: string }) => tool.name), ['add_shopping_item']);
+    assert.deepEqual(listed.data.result.tools.map((tool: { name: string }) => tool.name), ['add_shopping_item', 'add_family_note']);
 
     const added = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 4, method: 'tools/call',
