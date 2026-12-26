@@ -393,12 +393,14 @@ test('MCP device control requires scope, deployment allowlist and explicit per-b
     }, protocol);
     assert.equal(controlled.data.result.isError, undefined);
     assert.ok(s.fake.calls.some((call: any) => call.domain === 'light' && call.service === 'turn_on' && call.entity_id === 'light.living'));
-    const unapproved = addBinding(s.db, 'main', 'light.kitchen');
+    addBinding(s.db, 'main', 'light.kitchen');
+    const allStates = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 58, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
+    const unapproved = JSON.parse(allStates.data.result.content[0].text).devices.find((item: any) => item.ref !== target.ref);
+    assert.ok(unapproved?.ref);
     const denied = await mcpRpc(s.base, writer.token, {
-      jsonrpc: '2.0', id: 58, method: 'tools/call',
-      params: { name: 'set_light_state', arguments: { ref: (await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 59, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol)).data.result.content[0].text && 'not-a-real-reference', state: 'off' } },
+      jsonrpc: '2.0', id: 59, method: 'tools/call',
+      params: { name: 'set_light_state', arguments: { ref: unapproved.ref, state: 'off' } },
     }, protocol);
     assert.equal(denied.data.result.isError, true);
-    assert.ok(unapproved.id > 0);
   } finally { await s.stop(); }
 });
