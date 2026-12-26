@@ -148,12 +148,14 @@ export function createApp(deps: AppDeps): App {
   };
   let visible = new Set<string>();
   const refreshBound = (): void => {
-    const row = boundEntityIds(db);
+    const visibleGroupPages = new Set(listGroups(db).filter((g) => !g.hidden).map((g) => `g${g.id}`));
+    const visibleBindings = listBindings(db).filter((b) => !b.hidden && (!/^g\\d+$/.test(b.page) || visibleGroupPages.has(b.page)));
+    const row = new Set(visibleBindings.map((b) => b.entity_id));
     // Camera companions (privacy switch, night vision) and vacuum maps come with the bound item.
     const extra: string[] = [];
     // SECURITY: a plan vacuum counts only with a tap action (like every controllable plan item).
     const planned = planEntityIds(db, true);
-    for (const b of listBindings(db)) {
+    for (const b of visibleBindings) {
       if (b.links?.privacy) extra.push(b.links.privacy);
       if (b.links?.night) extra.push(b.links.night);
     }
