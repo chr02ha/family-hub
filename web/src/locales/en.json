@@ -1036,7 +1036,7 @@
   "mcp.scopeAgendaWrite": "Create family events",
   "mcp.scopeAgendaWriteHint": "Can create family-wide events in the linked shared calendar; cannot edit or delete.",
   "mcp.scopeDashboardWrite": "Propose dashboard layout changes",
-  "mcp.scopeDashboardWriteHint": "Can propose label, size and group-style changes; an administrator must approve each proposal.",
+  "mcp.scopeDashboardWriteHint": "Can propose label, size, visibility and order changes for existing widgets/groups; an administrator must approve each proposal.",
   "mcp.scopeDevicesControl": "Control approved devices",
   "mcp.scopeDevicesControlHint": "Only fixed actions on individually approved devices, within deployment allowlists.",
   "mcp.deviceApprovals": "Per-device control approvals",
