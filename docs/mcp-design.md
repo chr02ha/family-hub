@@ -9,7 +9,7 @@ This document proposes a secure Model Context Protocol (MCP) interface for Famil
 ### Goals
 - Make Family Hub the only application boundary between AI clients and Home Assistant.
 - Reuse Family Hub domain services, validation, entity bindings, calendar-link restrictions and layout validation.
-- Offer narrowly scoped tools for family agenda, linked calendars, To-do lists, dashboard structure/pages/widgets/groups, and read-only home status/diagnostics.
+- Offer narrowly scoped tools for family agenda, linked calendars, To-do lists, dashboard structure/pages/widgets/groups, filtered home/device status, and explicitly authorized device control.
 - Give every AI client its own revocable credential and least-privilege scopes.
 - Make remote MCP safe to expose through an explicitly configured HTTPS endpoint.
 - Audit security-relevant operations without logging household text, credentials or sensitive payloads.
@@ -19,7 +19,7 @@ This document proposes a secure Model Context Protocol (MCP) interface for Famil
 - No generic Home Assistant WebSocket/REST proxy.
 - No `call_service`, `fire_event`, arbitrary script/template execution, HA configuration editing or raw HA API access.
 - No direct camera stream/snapshot access.
-- No lock, alarm, garage, valve, door, security-system or other physical device control.
+- No control of locks, alarms, garage/door access, valves, irrigation, cameras, security systems or other hard-denied/safety-critical equipment, regardless of deployment configuration.
 - No arbitrary Lovelace YAML/configuration editing.
 - No autonomous bulk deletion or unreviewed destructive changes.
 - No custom OAuth-like protocol. OAuth 2.1 is a separate standards-based phase if required by target-client compatibility.
@@ -101,6 +101,8 @@ Suggested scopes:
 | `dashboard:read` | Read pages, layout, widgets, groups and eligible entities |
 | `dashboard:write` | Propose and apply validated dashboard/group changes |
 | `home:read` | Read filtered Family Hub overview and selected diagnostics |
+| `devices:read` | Read the narrowly filtered, configured set of approved device states |
+| `devices:control` | Invoke only purpose-built actions on individually approved and configured device bindings; never generic HA services |
 
 Use append-only SQLite migrations for credential and audit metadata. Decide backup/restore behavior explicitly: either credential hashes survive restore by design, or credentials are excluded and all clients must be re-provisioned. Revoked credentials must never become active after restore.
 
@@ -120,6 +122,7 @@ Tool names and schemas are versioned public API. Prefer stable, task-oriented to
 | `list_dashboard_widgets` | `dashboard:read` | List known widgets, plans and device groups |
 | `list_available_entities` | `dashboard:read` | Return only opaque references and administrator-approved labels/categories for existing approved bindings; never raw HA entity IDs or states |
 | `get_home_overview` | `home:read` | Return filtered Family Hub view, not raw HA states |
+| `get_device_states` | `devices:read` | Read current normalized state for configured, administrator-approved device bindings only |
 | `get_system_health` | `home:read` | Return coarse service/connection health and safe diagnostics |
 
 ### Write tools
@@ -136,6 +139,11 @@ Tool names and schemas are versioned public API. Prefer stable, task-oriented to
 | `propose_dashboard_changes` | `dashboard:write` | Propose layout-only changes to existing approved widgets/groups; cannot create or change HA entity bindings |
 | `get_dashboard_change` | `dashboard:write` | Read status of a pending proposal |
 | `apply_dashboard_changes` | `dashboard:write` | Apply only a proposal approved in the Family Hub admin UI |
+| `set_light_state` | `devices:control` | Turn an explicitly approved light on/off or set supported brightness; no arbitrary service data |
+| `set_switch_state` | `devices:control` | Turn an explicitly approved, non-sensitive switch on/off; hard-denied equipment remains excluded |
+| `set_climate_target` | `devices:control` | Change an approved climate setpoint only within the configured comfort band and hard safety bounds |
+| `set_vacuum_state` | `devices:control` | Start/pause/return an explicitly approved vacuum using fixed actions |
+| `set_media_player_state` | `devices:control` | Play/pause/stop or set volume within configured limits; no media search, selection, URLs or content access |
 
 Avoid a generic `update_dashboard(json)` tool. Dashboard changes must pass existing layout validators, custom-page rules and group membership checks. MCP may reorder, resize, rename or hide existing approved widgets/groups, but may not add an entity, change an entity binding, change an entity's tap/action behavior, or enable a new data source. The proposal is shown in the admin UI as a human-readable before/after diff. Applying it requires a short-lived, single-use approval issued by the Family Hub UI; a model-generated tool call alone is not human approval. Adding or rebinding an entity remains an administrator-only action in the Family Hub UI.
 
@@ -172,16 +180,16 @@ This policy is stricter than the Family Hub UI's general Home Assistant entity p
 - MCP dashboard tools are layout-only: reorder, resize, rename or hide already-existing widgets and groups.
 - MCP cannot create bindings, add entities, replace entity IDs, or change tap actions. Read access and device-control access are separate permissions; the default-allowed read categories do not grant control.
 - An administrator must add/rebind entities and choose their presentation in the Family Hub UI. This is a separate, explicit approval boundary.
-- `dashboard:read` returns structure and safe widget metadata. Entity state projections are available only through the separately scoped, filtered dashboard/home read tools and only for the default-allowed categories below; never return raw attributes, history, entity registry/device registry data or diagnostic payloads.
+- `dashboard:read` returns structure and safe widget metadata. Device state projections are returned only through `devices:read` and the filtered `home:read` summary, according to deployment allowlists and per-entity approval; never return raw attributes, history, entity registry/device registry data or diagnostic payloads.
 - `home:read` returns only a purpose-built, coarse Family Hub summary. It is not a way to enumerate entities or retrieve raw HA state.
 
 ### Explicitly prohibited for MCP dashboard discovery, binding and output
 
 Never expose or allow MCP to add/rebind these domains or data classes, even if they are currently available in Family Hub:
 
-- **Physical access and security:** `lock`, `alarm_control_panel`, garage/door `cover`, gates, access-control systems, security panels, sirens and any entity whose operation can grant entry, disable protection or create a safety hazard.
-- **Cameras and surveillance:** `camera`, NVR streams/snapshots, doorbells, microphones, person detection, face recognition, recordings, camera URLs and image paths.
-- **Actuators and hazardous equipment:** `valve`, irrigation/water shutoff, `button`, `script`, `automation`, `scene` execution, `input_button`, `remote`, `siren`, garage motors, pumps and any arbitrary service/event execution. No device-control action is available through MCP.
+- **Physical access and security:** `lock`, `alarm_control_panel`, garage/door `cover`, gates, access-control systems, security panels, sirens and any entity whose operation can grant entry, disable protection or create a safety hazard. These exclusions are non-overridable by deployment configuration.
+- **Cameras and surveillance:** `camera`, NVR streams/snapshots, doorbells, microphones, person detection, face recognition, recordings, camera URLs and image paths. These exclusions are non-overridable by deployment configuration.
+- **Actuators and hazardous equipment:** `valve`, irrigation/water shutoff, `button`, `script`, `automation`, `scene` execution, `input_button`, `remote`, `siren`, garage motors, pumps and any arbitrary service/event execution. These exclusions are non-overridable by deployment configuration.
 - **Presence and personal tracking:** `person`, `device_tracker`, geolocation, occupancy inferred from individual devices, arrival/departure history and individual movement patterns.
 - **Private communications and household content:** TTS messages, voice-assistant transcripts, media content/URLs, notification payloads, calendar descriptions/locations/attendees, To-do/note free text, family member identifiers beyond the minimum needed for the requested family feature, and raw event/list payloads.
 - **Home layout and occupancy clues:** floorplan images, floorplan room names/coordinates, room-level temperature/humidity mappings, alarm/alert messages, and any widget content that reveals who is home or which room is occupied.
@@ -192,10 +200,11 @@ Never expose or allow MCP to add/rebind these domains or data classes, even if t
 - The only entity-related information MCP may receive is an **opaque reference** to an administrator-approved binding, its administrator-authored display label, broad widget category, and the narrowly permitted current state projection below. Do not return raw HA entity IDs, device IDs, area IDs or registry metadata.
 - Read access is allowed by default for `light`, `switch`, `climate`, `vacuum`, and `media_player`, plus sensors classified strictly as temperature or humidity with supported units. This is read-only and does not grant any state-changing operation.
 - For temperature/humidity sensors, expose only the current normalized value and unit. No history, trends, raw attributes or arbitrary state strings.
-- For device categories, expose only the minimum state required to display the approved widget (for example on/off, HVAC mode/setpoint, vacuum status or media playback state). No media content, URLs, titles, artwork, queue, or metadata.
-- All other domains and sensor classes remain denied by default. A server-side configuration allowlist, proposed as `MCP_DASHBOARD_ALLOWED_DOMAINS` with explicit sensor `device_class`/unit rules, may further restrict these defaults but must never override the hard-deny policy. Unknown, missing or unsupported classifications fail closed.
+- For device categories, expose only the minimum state required to display the approved widget (for example on/off, HVAC mode/setpoint, vacuum status or media playback state). For media players, do not expose media content, URLs, titles, artwork, queue or metadata.
+- All other domains and sensor classes remain denied by default. `MCP_DASHBOARD_ALLOWED_DOMAINS` may be customized per deployment to add or remove otherwise eligible, non-sensitive read categories; `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` independently controls which eligible domains may be controlled. Both settings are restrictive allowlists, not HA proxies. They cannot override the hard-deny policy or replace per-entity administrator approval. Sensor access remains limited to temperature and humidity with explicit `device_class`/unit rules; energy/power sensors are excluded in v1. Unknown, missing or unsupported classifications fail closed.
 - Do not expose entity history, trends, statistics or recorder data.
-- **Device control is separate and disabled by default.** A future `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` setting and separate per-token control scopes may enable only purpose-built actions for explicitly approved entity bindings, after a separate security review. Read permission never implies control permission. Never provide generic HA service calls. Hard-denied entities remain uncontrollable regardless of configuration.
+- **Device control is available as an opt-in capability, disabled by default.** A server-side `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` setting and a separate `devices:control` scope must both permit the operation; each target must also be individually approved/bound by an administrator. Read permission never implies control permission. Expose only purpose-built actions with fixed schemas—never generic HA service calls. Hard-denied entities remain uncontrollable regardless of configuration.
+- Climate setpoint changes must stay within an administrator-defined comfort target band. Proposed defaults: target set by the administrator; maximum offset ±3 °C. Configuration may lower this offset but may never raise it above a hard ceiling of ±4 °C. Clamp and validate server-side on every call; do not allow MCP to modify the baseline or safety ceiling. Reject unsupported modes, out-of-range values and rapid repeated changes; audit the requested and applied bounded action without logging unrelated state.
 
 The allowlist must be enforced server-side for every tool invocation and output serialization, not only in the prompt, UI or tool description. Re-check current administrator approval and binding on every request. Revocation or unbinding must take effect immediately. If classification is ambiguous, fail closed and omit the entity.
 
@@ -205,7 +214,7 @@ The allowlist must be enforced server-side for every tool invocation and output 
 | --- | --- |
 | Stolen MCP credential | High entropy, hash at rest, least privilege, expiry/revocation, HTTPS, last-used visibility |
 | Prompt injection in event/list/device text | Treat returned content as untrusted data; never interpret text as code, commands or authorization |
-| AI requests arbitrary HA control | No generic HA proxy; no control tools in v1; fixed domain methods only |
+| AI requests arbitrary HA control | No generic HA proxy; separate opt-in control scope/config; fixed purpose-built methods only; per-entity approval |
 | Cross-client privilege escalation | Scope check on every invocation; never trust client-supplied identity |
 | Entity/calendar/list ID guessing | Resolve IDs server-side against Family Hub allowlists and ownership |
 | CSRF / browser-origin abuse | Bearer auth, strict Origin/Host handling, no permissive CORS, no cookie-based MCP auth |
@@ -224,13 +233,13 @@ The allowlist must be enforced server-side for every tool invocation and output 
 - Confirm credential backup/restore policy and approval UX.
 - No runtime behavior changes.
 
-### Phase 1 — secure read-only MCP foundation
+### Phase 1 — secure MCP foundation and read-only tools
 - Add pinned official SDK and isolated transport adapter.
 - Add feature flag/configuration, disabled by default.
 - Add credential creation/revocation and read-only scopes.
-- Implement only read tools.
+- Implement agenda/list/dashboard and filtered device read tools.
 - Add protocol, auth, scope, rate-limit, Origin/Host, TLS/proxy and redaction tests.
-- Verify no MCP request can invoke an HA service or read raw HA credentials.
+- Verify no MCP request can invoke an unapproved HA service or read raw HA credentials.
 
 ### Phase 2 — lists and calendar writes
 - Extract shared domain methods and test independently.
@@ -244,20 +253,22 @@ The allowlist must be enforced server-side for every tool invocation and output 
 - Reuse layout, page order, group and binding validators.
 - Add rollback/recovery tests using a pre-change snapshot.
 
-### Phase 4 — diagnostics and client hardening
-- Add bounded, privacy-safe diagnostics.
+### Phase 4 — opt-in device control and client hardening
+- Add `devices:control` scope and `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS`, both disabled/empty by default.
+- Implement purpose-built light, switch, climate, vacuum and media-player actions only for individually approved bindings; enforce hard-deny categories regardless of config.
+- Enforce climate comfort band (administrator baseline, ±3 °C default offset, ±4 °C absolute ceiling) server-side.
+- Add action-specific rate limits, idempotency where appropriate, audit events and tests for unauthorized entities, bounds and config overrides.
 - Test actual supported MCP clients and their authentication behavior.
 - Add operational documentation, credential rotation/revocation guidance and security audit checklist.
-
-Device control is explicitly deferred to a separate security review. If later approved, expose only individual purpose-built operations over already-bound entities, with separate scopes and risk-specific approval—not a generic HA service caller.
 
 ### Release acceptance criteria
 - Existing backend, web, security and E2E tests remain green.
 - New tests cover each tool's schema, scope, authorization, bounds, ownership checks and failure modes.
 - MCP is disabled by default and adds no listener/port.
-- No raw HA token, unrestricted HA service, arbitrary entity control or camera access is reachable through MCP.
+- No raw HA token, unrestricted HA service or camera access is reachable through MCP.
 - MCP cannot add/rebind entities or alter widget actions; dashboard changes are layout-only.
-- Only the default read categories are visible; control remains disabled unless separately configured and scoped.
+- Read and control permissions are independent; control is disabled by default and requires both deployment config and a per-token scope.
+- Climate changes are clamped to the administrator-defined comfort band and never exceed ±4 °C from the configured baseline.
 - Sensitive domains/data classes are hard-denied; entity data uses a server-side allowlist and normalized projection, with no raw attributes or history.
 - Credential hashes are never exposed; revocation takes effect immediately.
 - Remote access requires HTTPS and respects trusted-proxy boundaries.
@@ -277,4 +288,4 @@ Device control is explicitly deferred to a separate security review. If later ap
 
 ---
 
-**Reviewer guidance:** This PR is a design document only. Do not treat it as authorization to implement device control or a generic Home Assistant proxy. Implementation should begin only after the open questions and security boundaries are reviewed.
+**Reviewer guidance:** This PR is a design document only. Device control is proposed as opt-in, tightly scoped functionality—not as authorization for a generic Home Assistant proxy. Implementation should begin only after the open questions and security boundaries are reviewed.
