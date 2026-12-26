@@ -18,6 +18,7 @@ const TEMP_UNITS = new Set(['°C', '°F', 'K', 'C', 'F']);
 const HVAC_MODES = new Set(['off', 'heat', 'cool', 'auto', 'heat_cool', 'dry', 'fan_only']);
 const VACUUM_STATES = new Set(['cleaning', 'docked', 'idle', 'paused', 'returning', 'error', 'unavailable', 'unknown']);
 const PLAYBACK_STATES = new Set(['playing', 'paused', 'idle', 'off', 'unavailable', 'unknown']);
+const HARD_DENY_RE = /\\b(?:alarm|alarma|siren|sirena|lock|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)\\b/i;
 function finiteNumber(value: unknown): number | null {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
   if (typeof value === 'string' && value.trim() === '') return null;
@@ -34,8 +35,14 @@ function sensorProjection(state: HaState): { category: 'temperature' | 'humidity
   if (dc === 'humidity' && unit === '%') return { category: 'humidity', value, unit };
   return null;
 }
+function hardDenied(binding: ReturnType<typeof listBindings>[number], state: HaState): boolean {
+  const text = `${binding.entity_id} ${binding.label ?? ''} ${typeof state.attributes.friendly_name === 'string' ? state.attributes.friendly_name : ''}`
+    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  return HARD_DENY_RE.test(text);
+}
 function projectDevice(binding: ReturnType<typeof listBindings>[number], state: HaState, principalId: string, allowed: readonly string[]): Record<string, unknown> | null {
   const domain = binding.entity_id.split('.')[0] ?? '';
+  if (hardDenied(binding, state)) return null;
   const ref = opaqueRef(principalId, 'binding', binding.id);
   if (domain === 'sensor') {
     const sensor = sensorProjection(state);
@@ -120,6 +127,8 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     () => {
       const bindings = listBindings(db);
       const eligible = (b: typeof bindings[number]): boolean => {
+        const state = ha?.states.get(b.entity_id);
+        if (!state || hardDenied(b, state)) return false;
         const domain = b.entity_id.split('.')[0] ?? '';
         if (domain === 'sensor') { const state = ha?.states.get(b.entity_id); return !!state && !!sensorProjection(state); }
         return config.mcp.dashboardAllowedDomains.includes(domain);

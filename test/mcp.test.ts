@@ -154,6 +154,8 @@ test('MCP device projection uses only approved bindings and omits entity ids, ro
     addBinding(s.db, 'main', 'sensor.outdoor_temperature');
     addBinding(s.db, 'main', 'sensor.pv_power');
     addBinding(s.db, 'main', 'media_player.kitchen_speaker');
+    addBinding(s.db, 'main', 'switch.irrigation_pump');
+    s.ha!.states.set('switch.irrigation_pump', { entity_id: 'switch.irrigation_pump', state: 'on', attributes: { friendly_name: 'Pompa irigație' } });
     const created = createMcpCredential(s.db, 'device reader', ['devices:read']);
     const protocol = await initializeMcp(s.base, created.token);
     const result = await mcpRpc(s.base, created.token, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
@@ -165,6 +167,8 @@ test('MCP device projection uses only approved bindings and omits entity ids, ro
     assert.ok(payload.devices.some((d: any) => d.category === 'light' && d.state === 'off'));
     assert.ok(payload.devices.some((d: any) => d.category === 'temperature' && d.value === 3.5 && d.unit === '°C'));
     assert.ok(!payload.devices.some((d: any) => d.category === 'power'));
+    assert.ok(!serialized.includes('irrigation_pump'));
+    assert.ok(!serialized.includes('Pompa irigație'));
     assert.ok(!serialized.includes('light.living'));
     assert.ok(!serialized.includes('sensor.outdoor_temperature'));
     assert.ok(!serialized.includes('media_title'));
