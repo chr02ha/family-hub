@@ -77,6 +77,18 @@ import { startStack } from './helpers.ts';
 import { addBinding, listBindings, updateBinding } from '../server/bindings.ts';
 import { createGroup } from '../server/groups.ts';
 
+test('MCP safety-class migration revokes every legacy device-control approval', () => {
+  const db = openDb(':memory:');
+  try {
+    migrate(db, 27);
+    const binding = addBinding(db, 'main', 'switch.relay_01');
+    db.prepare("INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at) VALUES (?, 1, NULL, 3, ?)").run(binding.id, new Date().toISOString());
+    migrate(db);
+    const row = db.prepare('SELECT approved, safety_class FROM mcp_device_bindings WHERE binding_id = ?').get(binding.id) as { approved: number; safety_class: string };
+    assert.deepEqual(row, { approved: 0, safety_class: 'unclassified' });
+  } finally { db.close(); }
+});
+
 function decodeRpc(text: string): any {
   const data = text.split('\n').find((line) => line.startsWith('data: '));
   return JSON.parse(data ? data.slice(6) : text);
