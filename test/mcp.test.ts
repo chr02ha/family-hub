@@ -437,3 +437,28 @@ test('MCP device control requires scope, deployment allowlist and explicit per-b
     assert.equal(denied.data.result.isError, true);
   } finally { await s.stop(); }
 });
+
+test('MCP device approvals are per-binding, allowlisted and climate-bound', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.deviceControlAllowedDomains = ['light', 'climate', 'switch'];
+    const light = addBinding(s.db, 'main', 'light.living');
+    const climate = addBinding(s.db, 'main', 'climate.thermostat');
+    addBinding(s.db, 'main', 'switch.gate_privacy');
+    const headers = { 'content-type': 'application/json', 'x-fh': '1' };
+    const listed = await fetch(`${s.base}/api/admin/mcp/device-bindings`, { headers });
+    assert.equal(listed.status, 200);
+    const candidates = (await listed.json() as { bindings: Array<{ id: number }> }).bindings;
+    assert.deepEqual(candidates.map((item) => item.id).sort((a,b) => a-b), [light.id, climate.id].sort((a,b) => a-b));
+    const missingBaseline = await fetch(`${s.base}/api/admin/mcp/device-bindings/${climate.id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ approved: true }),
+    });
+    assert.equal(missingBaseline.status, 400);
+    const saved = await fetch(`${s.base}/api/admin/mcp/device-bindings/${climate.id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ approved: true, climate_baseline: 21, max_offset: 2 }),
+    });
+    assert.equal(saved.status, 200);
+    const row = s.db.prepare('SELECT approved, climate_baseline, max_offset FROM mcp_device_bindings WHERE binding_id = ?').get(climate.id) as { approved: number; climate_baseline: number; max_offset: number };
+    assert.deepEqual({ approved: row.approved, climate_baseline: row.climate_baseline, max_offset: row.max_offset }, { approved: 1, climate_baseline: 21, max_offset: 2 });
+  } finally { await s.stop(); }
+});
