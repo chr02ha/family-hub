@@ -412,6 +412,10 @@ test('MCP dashboard changes require Admin approval and can hide/reorder existing
     const publicData = await publicDashboard.json() as { groups: Array<{ id: number }>; bindings: Array<{ id: number }> };
     assert.deepEqual(publicData.groups.map((g) => g.id), [living.id]);
     assert.deepEqual(publicData.bindings.map((b) => b.id), [visibleWidget.id]);
+    const hiddenControl = await fetch(`${s.base}/api/control`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-fh': '1' }, body: JSON.stringify({ service: 'light.toggle', entity_id: 'light.living' }) });
+    assert.equal(hiddenControl.status, 403, 'hidden widgets are removed from the wall control allowlist');
+    const visibleControl = await fetch(`${s.base}/api/control`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-fh': '1' }, body: JSON.stringify({ service: 'light.toggle', entity_id: 'light.hidden_one' }) });
+    assert.equal(visibleControl.status, 200);
     const repeated = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 55, method: 'tools/call', params: { name: 'apply_dashboard_changes', arguments: { proposal: proposal.proposal } },
     }, protocol);
