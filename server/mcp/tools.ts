@@ -512,12 +512,19 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     });
   registerControl('set_climate_target', 'climate', z.object({ ref: z.string().min(20).max(32), temperature: z.number().min(5).max(35) }).strict(),
     async (entity, state, input, policy) => {
-      const baseline = policy.climate_baseline, offset = Math.min(4, Math.max(0, policy.max_offset));
+      const baseline = policy.climate_baseline, offset = policy.max_offset;
       if (baseline === null || !Number.isFinite(baseline)) throw new Error('baseline_required');
-      const min = Math.max(5, Number(state.attributes.min_temp ?? 5), baseline - offset);
-      const max = Math.min(35, Number(state.attributes.max_temp ?? 35), baseline + offset);
-      const requested = Number(input.temperature);
-      if (requested < min || requested > max || !Number.isFinite(requested)) throw new Error('outside_comfort_band');
+      // Treat persisted policy and HA-reported limits as untrusted input. Never let NaN
+      // make the range comparisons fail open, and do not silently clamp corrupt policy.
+      if (!Number.isFinite(offset) || offset < 0 || offset > 4) throw new Error('invalid_climate_policy');
+      const haMin = state.attributes.min_temp == null ? 5 : Number(state.attributes.min_temp);
+      const haMax = state.attributes.max_temp == null ? 35 : Number(state.attributes.max_temp);
+      if (!Number.isFinite(haMin) || !Number.isFinite(haMax)) throw new Error('invalid_climate_limits');
+      const min = Math.max(5, haMin, baseline - offset);
+      const max = Math.min(35, haMax, baseline + offset);
+      if (!Number.isFinite(min) || !Number.isFinite(max) || min > max) throw new Error('invalid_climate_limits');
+      const requested = input.temperature;
+      if (!Number.isFinite(requested) || requested < min || requested > max) throw new Error('outside_comfort_band');
       await ha!.callService('climate', 'set_temperature', { temperature: requested }, entity);
       return { applied: true, category: 'climate', temperature: requested };
     });
