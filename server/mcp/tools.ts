@@ -18,6 +18,23 @@ const TEMP_UNITS = new Set(['°C', '°F', 'K', 'C', 'F']);
 const HVAC_MODES = new Set(['off', 'heat', 'cool', 'auto', 'heat_cool', 'dry', 'fan_only']);
 const VACUUM_STATES = new Set(['cleaning', 'docked', 'idle', 'paused', 'returning', 'error', 'unavailable', 'unknown']);
 const PLAYBACK_STATES = new Set(['playing', 'paused', 'idle', 'off', 'unavailable', 'unknown']);
+
+const TODO_WRITE_LIMIT = 10;
+const TODO_WRITE_WINDOW_MS = 60_000;
+const todoWriteBuckets = new Map<string, { started: number; count: number }>();
+function allowTodoWrite(principalId: string, now: number): boolean {
+  let bucket = todoWriteBuckets.get(principalId);
+  if (!bucket || now - bucket.started >= TODO_WRITE_WINDOW_MS) {
+    bucket = { started: now, count: 0 };
+    todoWriteBuckets.set(principalId, bucket);
+  }
+  if (bucket.count >= TODO_WRITE_LIMIT) return false;
+  bucket.count++;
+  if (todoWriteBuckets.size > 512) {
+    for (const [id, value] of todoWriteBuckets) if (now - value.started >= TODO_WRITE_WINDOW_MS) todoWriteBuckets.delete(id);
+  }
+  return true;
+}
 const HARD_DENY_RE = /\\b(?:alarm|alarma|siren|sirena|lock|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)\\b/i;
 function finiteNumber(value: unknown): number | null {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
@@ -120,13 +137,18 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     }, async ({ item }) => {
       if (!principal.scopes.includes('lists:write')) throw new Error('not_authorized');
       try {
+        const now = deps.now?.().getTime() ?? Date.now();
+        if (!allowTodoWrite(principal.id, now)) throw new Error('rate_limited');
         if (!ha?.connected) throw new Error('todo_unavailable');
         const entity = todoEntity(ha, readSettings(db), 'shopping');
         if (!entity) throw new Error('todo_unavailable');
         const state = ha.states.get(entity);
         if (!state || !(Number(state.attributes.supported_features ?? 0) & 1)) throw new Error('todo_not_supported');
+        const current = await ha.todoCommand('todo/item/list', { entity_id: entity }) as { items?: unknown };
+        if (!Array.isArray(current?.items)) throw new Error('todo_unavailable');
+        if (current.items.length >= 200) throw new Error('todo_full');
         await ha.callService('todo', 'add_item', { item }, entity);
-        recordMcpAudit(db, principal.id, 'add_shopping_item', 'lists:write', 'success');
+        recordMcpAudit(db, principal.id, 'add_shopping_item', 'lists:write', 'success', deps.now?.() ?? new Date());
         return { content: [{ type: 'text', text: JSON.stringify({ added: true, list: 'shopping' }) }] };
       } catch {
         try { recordMcpAudit(db, principal.id, 'add_shopping_item', 'lists:write', 'error'); } catch { /* do not leak household data */ }

@@ -1,6 +1,6 @@
 # MCP operations
 
-MCP is an opt-in, read-only integration in this implementation. It is disabled unless `MCP_ENABLED=true` (standalone) or `mcp_enabled: true` (add-on options). Enabling it does not create credentials or grant Home Assistant access to a client.
+MCP is opt-in. Read tools are available through individual scopes; the only write operation currently available is a narrowly scoped, single-item addition to the configured shopping list. It is disabled unless `MCP_ENABLED=true` (standalone) or `mcp_enabled: true` (add-on options). Enabling it does not create credentials or grant Home Assistant access to a client.
 
 ## Create and revoke a client credential
 
@@ -36,7 +36,7 @@ Direct clients must use HTTPS. HA Ingress is accepted as a trusted local TLS-ter
 
 - `get_family_agenda`: next 14 days; title and times only.
 - `get_todo_overview` (`lists:read`): list counts only. No item text, due dates or UIDs.
-- `add_shopping_item` (`lists:write`): adds one validated item (1–120 characters) to the administrator-selected shopping list. It returns only `{ added: true, list: "shopping" }`; it cannot read, edit, delete, choose another list or perform bulk operations. The item text is not included in audit records.
+- `add_shopping_item` (`lists:write`): adds one validated item (1–120 characters) to the administrator-selected shopping list, with a 10-write-per-minute per-token limit and a 200-item list cap. It returns only `{ added: true, list: "shopping" }`; it cannot read, edit, delete, choose another list or perform bulk operations. The item text is not included in audit records.
 - `get_dashboard_structure`: layout summary, counts and broad categories only.
 - `get_device_states`: normalized state of administrator-approved bindings in the configured allowlist. Media players expose playback state only. Temperature/humidity sensors expose current value and unit without room labels.
 - `get_system_health`: coarse Family Hub and Home Assistant connection status.
