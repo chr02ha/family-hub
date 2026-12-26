@@ -446,7 +446,7 @@ export const MIGRATIONS: Migration[] = [
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       credential_id TEXT NOT NULL,
       tool_name TEXT NOT NULL CHECK (length(tool_name) BETWEEN 1 AND 64),
-      scope TEXT NOT NULL CHECK (scope IN ('agenda:read', 'lists:read', 'dashboard:read', 'home:read', 'devices:read')),
+      scope TEXT NOT NULL CHECK (scope IN ('agenda:read', 'agenda:write', 'lists:read', 'lists:write', 'dashboard:read', 'dashboard:write', 'home:read', 'devices:read', 'devices:control')),
       occurred_at TEXT NOT NULL,
       outcome TEXT NOT NULL CHECK (outcome IN ('success', 'error'))
     ) STRICT;
