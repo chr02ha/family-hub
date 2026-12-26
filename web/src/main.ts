@@ -10,14 +10,18 @@ import { mount } from 'svelte';
 import App from './App.svelte';
 import PairApprove from './components/PairApprove.svelte';
 import Pairing from './components/Pairing.svelte';
+import { seedBootstrap, type Bootstrap } from './lib/store.svelte';
 
-/** False only when the server says so; any other trouble is left to the app's own retries. */
-async function isPaired(): Promise<boolean> {
+/** Checks pairing once before mounting App, returning the bootstrap payload when allowed. */
+async function probeBootstrap(): Promise<{ kind: 'paired'; data: Bootstrap } | { kind: 'unpaired' } | { kind: 'unknown' }> {
   try {
     const res = await fetch('./api/bootstrap');
-    return res.status !== 401 || ((await res.json()) as { error?: string }).error !== 'pairing_required';
+    const data = (await res.json().catch(() => null)) as (Bootstrap & { error?: string }) | null;
+    if (res.ok && data) return { kind: 'paired', data };
+    if (res.status === 401 && data?.error === 'pairing_required') return { kind: 'unpaired' };
+    return { kind: 'unknown' };
   } catch {
-    return true;
+    return { kind: 'unknown' };
   }
 }
 
@@ -27,9 +31,13 @@ window.addEventListener('hashchange', () => location.reload());
 const target = document.getElementById('app')!;
 const code = /^#pair=([A-Za-z0-9]{6})$/.exec(location.hash)?.[1];
 if (code) mount(PairApprove, { target, props: { code: code.toUpperCase() } });
-// A paired screen starts at once; only one the server has refused asks first.
-else if (location.hash !== '#unpaired') mount(App, { target });
-else if (await isPaired()) {
-  history.replaceState(null, '', location.pathname + location.search);
-  mount(App, { target });
-} else mount(Pairing, { target });
+else {
+  const boot = await probeBootstrap();
+  if (boot.kind === 'unpaired') {
+    mount(Pairing, { target });
+  } else {
+    if (boot.kind === 'paired') seedBootstrap(boot.data);
+    if (location.hash === '#unpaired') history.replaceState(null, '', location.pathname + location.search);
+    mount(App, { target });
+  }
+}

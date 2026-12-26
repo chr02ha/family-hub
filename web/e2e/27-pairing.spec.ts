@@ -12,8 +12,14 @@ test('pairing: unpaired screen -> phone approves with the PIN -> dashboard -> re
   const phone = await browser.newContext({ baseURL, storageState: nobody, viewport: { width: 402, height: 874 }, hasTouch: true });
   try {
     const screen = await tv.newPage();
+    let loads = 0;
+    screen.on('load', () => {
+      loads += 1;
+    });
     await screen.goto('./');
     await expect(screen.getByRole('heading', { name: /Asociază acest ecran|Pair this screen/ })).toBeVisible();
+    expect(loads).toBe(1);
+    expect(screen.url()).not.toContain('#unpaired');
     await expect(screen.locator('.clock')).toHaveCount(0);
     expect((await tv.request.get('./api/dashboard')).status()).toBe(401);
     const code = (await screen.getByTestId('pair-code').innerText()).replace('-', '');
@@ -61,8 +67,35 @@ test('pairing: from Home Assistant the code is typed in Admin, no PIN', async ({
   await adminSection(page, /Ecrane|Screens/);
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: /Codul de pe ecran|Code on the screen/ }).fill(start.code);
+  await dialog.getByRole('textbox', { name: /Numele ecranului|Screen name/ }).fill('Tabletă living');
   await dialog.getByRole('button', { name: /Adaugă ecranul|Add screen/ }).click();
   await expect(dialog.getByRole('status')).toHaveText(/Ecran aprobat|Screen approved/);
   const done = await request.post('./api/pair/poll', { headers: { 'x-fh': '1' }, data: { secret: start.secret } });
   expect((await done.json()).status).toBe('approved');
+  // The list refreshes live over SSE as soon as the new screen claims its token.
+  const added = dialog.locator('li').filter({ hasText: 'Tabletă living' }).last();
+  await expect(added).toBeVisible();
+  await added.getByRole('button', { name: /Elimină ecranul|Remove screen/ }).click();
+  await added.getByRole('button', { name: /Confirmă|Confirm/ }).click();
+  await expect(added).toHaveCount(0);
+});
+
+test('screens admin: load error shows retry button and recovers', async ({ page }, info) => {
+  test.skip(isKiosk(info), 'ingress only');
+  let failOnce = true;
+  await page.route('**/api/admin/screens', async (route) => {
+    if (failOnce) {
+      failOnce = false;
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'internal' }) });
+    } else {
+      await route.continue();
+    }
+  });
+  await page.goto('./');
+  await openAdmin(page, info);
+  await adminSection(page, /Ecrane|Screens/);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('alert')).toContainText(/Nu am putut încărca datele|The data could not be loaded/);
+  await dialog.getByRole('button', { name: /Reîncearcă|Try again/ }).click();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
 });

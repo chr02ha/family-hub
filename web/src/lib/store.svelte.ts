@@ -111,7 +111,7 @@ export interface Weather {
   forecast?: ForecastPoint[];
 }
 
-interface Bootstrap {
+export interface Bootstrap {
   settings: Settings;
   ha: { configured: boolean; connected: boolean };
   actor: 'ingress' | 'direct';
@@ -151,13 +151,22 @@ export const app = $state({
   wantEdit: false,
   weather: null as Weather | null,
   now: new Date(),
+  /** Bumped on SSE `screens` events so Admin → Screens refreshes live. */
+  screensSeq: 0,
 });
+
+let initialBootstrap: Bootstrap | null = null;
+/** Reuses the startup bootstrap probe from main.ts so paired screens do not fetch /api/bootstrap twice. */
+export function seedBootstrap(b: Bootstrap): void {
+  initialBootstrap = b;
+}
 
 async function loadBootstrap(): Promise<void> {
   // A live "ha" / "settings" event during this request is newer than the answer (lib/fresh.ts).
   const ha = mark('ha');
   const st = mark('settings');
-  const b = await api<Bootstrap>('/bootstrap');
+  const b = initialBootstrap ?? (await api<Bootstrap>('/bootstrap'));
+  initialBootstrap = null;
   if (!stale('settings', st)) app.settings = { ...b.settings, layout: normalizeLayout(b.settings.layout) };
   app.haConfigured = b.ha.configured;
   if (!stale('ha', ha)) app.haConnected = b.ha.connected;
@@ -294,6 +303,9 @@ function connectEvents(): void {
     void loadAdvent();
   });
   es.addEventListener('advent', () => void loadAdvent());
+  es.addEventListener('screens', () => {
+    app.screensSeq += 1;
+  });
   es.addEventListener('weather', (e) => {
     if (!app.weather?.available) return;
     Object.assign(app.weather, JSON.parse((e as MessageEvent).data));
