@@ -50,7 +50,10 @@ async function seed(request: APIRequestContext, info: TestInfo): Promise<void> {
       const fitter = notes.notes.find((n) => n.text.startsWith('Joi vine'));
       if (fitter) expect((await call(request, 'PATCH', `/admin/notes/${fitter.id}`, { pinned: true }, token)).ok()).toBeTruthy();
     }
-    await post('/admin/countdowns', { title: 'Crăciun', icon: '🎄', date: '2026-12-25' });
+    // The next Christmas: a fixed date drops off the agenda once it has passed.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest' }).format(new Date());
+    const year = Number(today.slice(0, 4)) + (today.slice(5) > '12-25' ? 1 : 0);
+    await post('/admin/countdowns', { title: 'Crăciun', icon: '🎄', date: `${year}-12-25` });
     // Sensor charts are items of a device widget of their own (the first widget = the devices, made by 02-home or here).
     expect([201, 409]).toContain((await call(request, 'POST', '/admin/bindings', { entity_id: 'light.living' }, token)).status());
     const charts = (await (await call(request, 'POST', '/admin/groups', {}, token)).json()) as { id: number };
