@@ -1,6 +1,6 @@
 # MCP operations
 
-MCP is opt-in. Read tools are available through individual scopes; the only write operation currently available is a narrowly scoped, single-item addition to the configured shopping list. It is disabled unless `MCP_ENABLED=true` (standalone) or `mcp_enabled: true` (add-on options). Enabling it does not create credentials or grant Home Assistant access to a client.
+MCP is opt-in and disabled unless `MCP_ENABLED=true` (standalone) or `mcp_enabled: true` (add-on options). Enabling it does not create credentials or grant Home Assistant access to a client. Each client requires its own bearer credential and explicit scopes.
 
 ## Create and revoke a client credential
 
@@ -32,21 +32,32 @@ The Streamable HTTP endpoint is `/mcp`. Send the credential as `Authorization: B
 
 Direct clients must use HTTPS. HA Ingress is accepted as a trusted local TLS-terminating hop, but still requires the MCP bearer token. A reverse proxy must be explicitly trusted through `TRUST_PROXY` / `trusted_proxies`; forwarded headers from any other peer are ignored. When an `Origin` header is present, it must match the request host and effective HTTPS scheme. No CORS access is enabled.
 
-## Tools
+## Tools and scopes
 
-- `get_family_agenda`: next 14 days; title and times only.
+- `get_family_agenda` (`agenda:read`): next 14 days; event title and times only.
+- `create_calendar_event` (`agenda:write`): creates one family-wide event in the linked shared calendar. Only title and times are accepted; no member routing, description, location, attendees, edit or delete.
 - `get_todo_overview` (`lists:read`): list counts only. No item text, due dates or UIDs.
-- `add_shopping_item` (`lists:write`): adds one validated item (1–120 characters) to the administrator-selected shopping list, with a 10-write-per-minute per-token limit and a 200-item list cap. It returns only `{ added: true, list: "shopping" }`; it cannot read, edit, delete, choose another list or perform bulk operations. The item text is not included in audit records.
-- `get_dashboard_structure`: layout summary, counts and broad categories only.
-- `get_device_states`: normalized state of administrator-approved bindings in the configured allowlist. Media players expose playback state only. Temperature/humidity sensors expose current value and unit without room labels.
-- `get_system_health`: coarse Family Hub and Home Assistant connection status.
+- `add_shopping_item` (`lists:write`): adds one validated item (1–120 characters) to the administrator-selected shopping list, with a 10-write-per-minute per-token limit and a 200-item list cap. It returns only `{ added: true, list: "shopping" }`; it cannot read, edit, delete, choose another list or perform bulk operations. Item text is not included in audit records.
+- `get_dashboard_structure` (`dashboard:read`): layout summary and opaque references for existing eligible bindings/groups; no HA entity IDs, raw attributes or state history.
+- `propose_dashboard_changes`, `get_dashboard_change`, `apply_dashboard_changes` (`dashboard:write`): propose changes only to labels, sizes and group names/styles of existing approved bindings/groups. Each proposal expires after 15 minutes. The Family Hub Admin UI must approve it before the MCP client can apply it once. Entity bindings, entity IDs, widget actions, data sources and membership cannot be changed.
+- `get_device_states` (`devices:read`): normalized current state of administrator-approved bindings in the configured read allowlist. Media players expose playback state only. Temperature/humidity sensors expose current value and unit without room labels.
+- `get_system_health` (`home:read`): coarse Family Hub and Home Assistant connection status.
+- `set_light_state`, `set_switch_state`, `set_climate_target`, `set_vacuum_state`, `set_media_player_state` (`devices:control`): fixed purpose-built actions only. The client must have the scope, the domain must be enabled in `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS`, and the exact Family Hub binding must be individually approved in Admin. No generic HA service call, volume/media selection, mode/preset/fan/swing control, or arbitrary target is accepted.
 
-No tool exposes raw HA entity IDs, raw attributes, recorder/history, cameras, security devices, presence, arbitrary HA services, existing To-do item text, calendar descriptions/locations/attendees, or media content. The only write operation in this phase is the single-item shopping-list addition above; calendar writes, edits, completion, deletion, bulk operations and device control remain unavailable.
+### Device-control safety
+
+- `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` defaults to an empty list. Enabling a domain does not approve any entity.
+- Only existing Family Hub bindings can be approved. Hard-denied access, security, camera, surveillance, irrigation, valve, pump, presence and other sensitive entities remain excluded regardless of configuration.
+- Climate control requires an administrator-set baseline for each binding. The default maximum offset is ±3 °C; the Admin UI may lower it but never raise it above the hard ceiling of ±4 °C. Every request is checked against the baseline, the offset and the entity's supported temperature range. Without a baseline, control is denied.
+- Control actions have an additional per-token rate limit and are audited without arguments or household text.
+
+No tool exposes raw HA entity IDs to the AI client, raw attributes, recorder/history, cameras, security devices, presence, arbitrary HA services, existing To-do item text, calendar descriptions/locations/attendees, or media content.
 
 ## Configuration
 
 - `MCP_ENABLED`: false unless explicitly enabled.
-- `MCP_DASHBOARD_ALLOWED_DOMAINS`: defaults to `light,switch,climate,vacuum,media_player`. Only these supported, non-sensitive categories can be added to the read projection. Temperature and humidity sensors are separately restricted by device class and supported unit.
-- `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS`: empty by default. This implementation has no device-control tool; configuring this list does not enable control.
+- `MCP_DASHBOARD_ALLOWED_DOMAINS`: defaults to `light,switch,climate,vacuum,media_player`. Temperature and humidity sensors are separately restricted by device class and supported unit.
+- `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS`: empty by default; only the supported purpose-built control tools use it.
+- `TRUST_PROXY` / add-on `trusted_proxies`: explicit proxy IP allowlist. Never trust arbitrary forwarded headers.
 
 The endpoint enforces a 64 KiB request-body cap and 60 requests per credential per minute. MCP requests do not inherit kiosk pairing or admin sessions. Tool calls write a bounded audit record (last 5,000 calls): credential ID, tool name, scope, timestamp and success/error only. Arguments, results, entity IDs and household text are never written to the audit table.
