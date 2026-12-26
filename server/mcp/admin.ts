@@ -52,7 +52,7 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
     if (path === '/api/admin/mcp/device-bindings' && method === 'GET') {
       const rows = db.prepare('SELECT binding_id, approved, climate_baseline, max_offset FROM mcp_device_bindings').all() as Array<{ binding_id: number; approved: number; climate_baseline: number | null; max_offset: number }>;
       const settings = new Map(rows.map((r) => [r.binding_id, r]));
-      const denied = //(?:^|[^a-z0-9])(?:alarm|alarma|siren|sirena|lock|child.?lock|blocare|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irrigation|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)(?:$|[^a-z0-9])/i/i;
+      const denied = /(?:^|[^a-z0-9])(?:alarm|alarma|siren|sirena|lock|child.?lock|blocare|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irrigation|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)(?:$|[^a-z0-9])/i;
       const bindings = listBindings(db).flatMap((b) => {
         const domain = b.entity_id.split('.')[0] ?? '';
         if (!config.mcp.deviceControlAllowedDomains.includes(domain) || !['light', 'switch', 'climate', 'vacuum', 'media_player'].includes(domain)) return [];
@@ -73,7 +73,7 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
       const domain = binding.entity_id.split('.')[0] ?? '';
       if (!config.mcp.deviceControlAllowedDomains.includes(domain) || !['light', 'switch', 'climate', 'vacuum', 'media_player'].includes(domain)) throw new HttpError(403, 'domain_not_allowed');
       const state = ha?.states.get(binding.entity_id);
-      const denied = //(?:^|[^a-z0-9])(?:alarm|alarma|siren|sirena|lock|child.?lock|blocare|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irrigation|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)(?:$|[^a-z0-9])/i/i;
+      const denied = /(?:^|[^a-z0-9])(?:alarm|alarma|siren|sirena|lock|child.?lock|blocare|incuietoare|yala|garage|garaj|gate|poarta|door|usa|valve|vana|robinet|irrigat|irrigation|irig|sprinkler|pump|pompa|water.?shut.?off|security|supraveghere|microphone|microfon|person|persoana|presence|prezenta|tracker|location|locatie|access.?control|entry)(?:$|[^a-z0-9])/i;
       const text = `${binding.entity_id} ${binding.label ?? ''} ${typeof state?.attributes.friendly_name === 'string' ? state.attributes.friendly_name : ''}`.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
       if (!state || denied.test(text)) throw new HttpError(403, 'not_eligible');
       const body = await readJson(req, 4096);
