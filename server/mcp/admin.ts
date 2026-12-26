@@ -15,7 +15,11 @@ type RequireAdmin = (req: IncomingMessage) => void;
 export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null, requireAdmin: RequireAdmin) {
   return async (req: IncomingMessage, res: ServerResponse, method: string, path: string): Promise<boolean> => {
     const match = ID_PATH.exec(path);
-    if (path !== COLLECTION && !match) return false;
+    const deviceCollection = path === '/api/admin/mcp/device-bindings';
+    const deviceItem = /^\\/api\\/admin\\/mcp\\/device-bindings\\/\\d+$/.test(path);
+    const proposalCollection = path === '/api/admin/mcp/dashboard-proposals';
+    const proposalItem = /^\\/api\\/admin\\/mcp\\/dashboard-proposals\\/[0-9a-f-]{36}\\/(?:approve|reject)$/i.test(path);
+    if (path !== COLLECTION && !match && !deviceCollection && !deviceItem && !proposalCollection && !proposalItem) return false;
     requireAdmin(req);
 
     if (path === COLLECTION && method === 'GET') {
