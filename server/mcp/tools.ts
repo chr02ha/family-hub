@@ -251,7 +251,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     });
 
   addReadTool(server, db, principal, 'devices:read', 'get_device_states',
-    'Read normalized current states from administrator-approved Family Hub bindings only. Supports configured lights, switches, climate, vacuum, media playback state, and temperature/humidity sensors. Never returns Home Assistant entity IDs or raw attributes.',
+    'Read normalized current states from administrator-configured Family Hub bindings (the read-approval boundary) only. The separate per-binding MCP approval is required for control, not reading. Supports allowlisted lights, switches, climate, vacuum, media playback state, and temperature/humidity sensors. Never returns Home Assistant entity IDs or raw attributes.',
     () => {
       if (!ha?.connected) return { available: false, devices: [] };
       const devices = listBindings(db).flatMap((b) => {
