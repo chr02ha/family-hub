@@ -171,3 +171,41 @@ test('MCP device projection uses only approved bindings and omits entity ids, ro
     assert.ok(!serialized.includes('Radio'));
   } finally { await s.stop(); }
 });
+
+test('admin MCP credential API issues a one-time token, lists metadata and revokes immediately', async () => {
+  const s = await startStack();
+  try {
+    const headers = { 'content-type': 'application/json', 'x-fh': '1' };
+    let response = await fetch(`${s.base}/api/admin/mcp/credentials`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ name: 'ChatGPT', scopes: ['home:read', 'devices:read'] }),
+    });
+    assert.equal(response.status, 201);
+    const created = await response.json() as any;
+    assert.match(created.token, /^fh_mcp_[A-Za-z0-9_-]{43}$/);
+    response = await fetch(`${s.base}/api/admin/mcp/credentials`);
+    assert.equal(response.status, 200);
+    const listed = await response.json() as any;
+    assert.equal(listed.credentials.length, 1);
+    assert.equal(listed.credentials[0].name, 'ChatGPT');
+    assert.equal('token' in listed.credentials[0], false);
+    response = await fetch(`${s.base}/api/admin/mcp/credentials/${created.id}`, { method: 'DELETE', headers });
+    assert.equal(response.status, 200);
+    assert.equal(authenticateMcpCredential(s.db, created.token), null);
+  } finally { await s.stop(); }
+});
+
+test('admin MCP credential API rejects unknown fields and write scopes', async () => {
+  const s = await startStack();
+  try {
+    const headers = { 'content-type': 'application/json', 'x-fh': '1' };
+    let response = await fetch(`${s.base}/api/admin/mcp/credentials`, {
+      method: 'POST', headers, body: JSON.stringify({ name: 'AI', scopes: ['home:read'], admin: true }),
+    });
+    assert.equal(response.status, 400);
+    response = await fetch(`${s.base}/api/admin/mcp/credentials`, {
+      method: 'POST', headers, body: JSON.stringify({ name: 'AI', scopes: ['devices:control'] }),
+    });
+    assert.equal(response.status, 400);
+  } finally { await s.stop(); }
+});

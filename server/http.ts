@@ -53,6 +53,7 @@ import type { PhotoFrame } from './photos.ts';
 import { HaCalendar } from './ha/calendar.ts';
 import { authenticateMcpCredential } from './mcp/credentials.ts';
 import { handleMcpRequest } from './mcp/transport.ts';
+import { createMcpAdminRoute } from './mcp/admin.ts';
 
 export interface AppDeps {
   config: Config;
@@ -259,6 +260,8 @@ export function createApp(deps: AppDeps): App {
     if (!isAdmin(req)) throw new HttpError(401, 'admin_required');
   };
 
+  const mcpAdminRoute = createMcpAdminRoute(db, requireAdmin);
+
   const pinSet = (): boolean => getSecret(db, 'pin_hash') !== null;
 
   // SECURITY: one place checks a PIN, so login and pairing approval share the same budget.
@@ -409,6 +412,7 @@ export function createApp(deps: AppDeps): App {
       throw new HttpError(403, 'csrf');
     }
 
+    if (await mcpAdminRoute(req, res, method, path)) return true;
     if (await screens.route(req, res, method, path, url)) return true;
     if (await familyRoute(req, res, method, path, url)) return true;
     if (await agendaRoute(req, res, method, path)) return true;
