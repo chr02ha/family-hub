@@ -1036,7 +1036,7 @@
   "mcp.scopeAgendaWrite": "Creare evenimente de familie",
   "mcp.scopeAgendaWriteHint": "Poate crea evenimente pentru toată familia în calendarul comun asociat; nu poate modifica sau șterge.",
   "mcp.scopeDashboardWrite": "Propuneri de organizare a tabloului",
-  "mcp.scopeDashboardWriteHint": "Poate propune modificări de etichete, dimensiuni și stiluri de grup; fiecare propunere necesită aprobarea administratorului.",
+  "mcp.scopeDashboardWriteHint": "Poate propune modificări de etichete, dimensiuni, vizibilitate și ordine pentru widgeturi/grupuri existente; fiecare propunere necesită aprobarea administratorului.",
   "mcp.scopeDevicesControl": "Controlul dispozitivelor aprobate",
   "mcp.scopeDevicesControlHint": "Doar acțiuni fixe pe dispozitive aprobate individual și permise de configurație.",
   "mcp.deviceApprovals": "Aprobări de control per dispozitiv",
