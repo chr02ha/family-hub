@@ -64,6 +64,8 @@ export interface FakeHaOptions {
   weatherFeatures?: number;
   /** Start with the notes To-do list (`todo.notite`) already present (default: absent, so the backend creates it). */
   notesList?: boolean;
+  /** Enable the dedicated fake climate entity only in tests that need climate coverage. */
+  climate?: boolean;
   /**
    * Dev/e2e only: expose /__fake/* over HTTP so Playwright can drive the fake from another process.
    * SECURITY: requires the same random token in `x-fake-ha-token`; never enabled in unit tests.
@@ -85,12 +87,12 @@ export async function startFakeHa(opts: FakeHaOptions): Promise<FakeHa> {
     supported_features: opts.weatherFeatures ?? 3,
   });
   put('weather.forecast_home', 'sunny', { friendly_name: 'Forecast Home', temperature: 4, supported_features: 1 });
+  if (opts.climate) put('climate.thermostat', 'heat', { friendly_name: 'Termostat living', current_temperature: 21, temperature: 21, min_temp: 5, max_temp: 35, supported_features: 1 });
   put('light.living', 'off', { friendly_name: 'Lumină living', supported_color_modes: ['brightness'], brightness: null });
   put('light.kitchen', 'on', { friendly_name: 'Lumină bucătărie', supported_color_modes: ['brightness'], brightness: 204 });
   // Colour bulb (like a Zigbee RGB+CCT one): HA reports hs/color_temp modes and an rgb_color attribute.
   put('light.bedroom', 'off', { friendly_name: 'Lumină dormitor', supported_color_modes: ['color_temp', 'hs'], brightness: null, rgb_color: null, min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500, color_temp_kelvin: null, color_mode: null });
   put('light.hidden_one', 'off', { friendly_name: 'Ascunsă', supported_color_modes: ['onoff'] });
-  put('climate.thermostat', 'heat', { friendly_name: 'Termostat living', current_temperature: 21, temperature: 21, min_temp: 5, max_temp: 35, supported_features: 1 });
   put('switch.coffee', 'off', { friendly_name: 'Espressor' });
   // A device setting, like the many Zigbee "child lock" / "LED" switches of a real HA (entity_category: config).
   put('media_player.tv', 'off', { friendly_name: 'Televizor', supported_features: 21437 });
