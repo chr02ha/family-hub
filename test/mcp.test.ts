@@ -570,6 +570,18 @@ test('MCP device reads require an administrator-created binding; device control 
     assert.equal(s.fake.calls.length, callsBeforeInvalidOffset, 'invalid offset must not call Home Assistant');
 
     assert.equal(JSON.parse(climateStates.data.result.content[0].text).devices.some((item: any) => item.category === 'switch'), false, 'hard-denied gate privacy binding is not exposed');
+    // A neutral entity ID and friendly name do not grant control to a generic relay.
+    const relay = addBinding(s.db, 'main', 'switch.coffee');
+    s.db.prepare("INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at, safety_class) VALUES (?, 1, NULL, 3, ?, 'unclassified')").run(relay.id, now);
+    const relayStates = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 67, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
+    const relayRef = JSON.parse(relayStates.data.result.content[0].text).devices.find((item: any) => item.category === 'switch')?.ref;
+    assert.ok(relayRef, 'the binding may be read, but its safety class remains unclassified');
+    const relayDenied = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 68, method: 'tools/call', params: { name: 'set_switch_state', arguments: { ref: relayRef, state: 'on' } } }, protocol);
+    assert.equal(relayDenied.data.result.isError, true, 'an old approval flag cannot bypass an unclassified safety class');
+    s.db.prepare("UPDATE mcp_device_bindings SET safety_class = 'verified_safe_switch' WHERE binding_id = ?").run(relay.id);
+    const relayAllowed = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 69, method: 'tools/call', params: { name: 'set_switch_state', arguments: { ref: relayRef, state: 'on' } } }, protocol);
+    assert.equal(relayAllowed.data.result.isError, undefined);
+    assert.ok(s.fake.calls.some((call: any) => call.domain === 'switch' && call.service === 'turn_on' && call.entity_id === 'switch.coffee'));
     addBinding(s.db, 'main', 'light.kitchen');
     const allStates = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 61, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
     const notControlApproved = JSON.parse(allStates.data.result.content[0].text).devices.find((item: any) => item.category === 'light' && item.ref !== target.ref);
