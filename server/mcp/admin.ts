@@ -107,10 +107,10 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
           changes = (parsed.changes ?? []).map((change) => {
             if (change.kind === 'group') {
               const current = groups.find((g) => g.id === Number(change.id));
-              return current ? { type: 'group', current_name: current.name, current_style: current.style, name: change.name ?? current.name, style: change.style ?? current.style } : { type: 'stale' };
+              return current ? { type: 'group', current_name: current.name, current_style: current.style, current_hidden: current.hidden, current_order: current.sort_order, name: change.name ?? current.name, style: change.style ?? current.style, hidden: change.hidden ?? current.hidden, order: change.order ?? current.sort_order } : { type: 'stale' };
             }
             const current = bindings.find((b) => b.id === Number(change.id));
-            return current ? { type: 'binding', entity: current.entity_id, current_label: current.label, label: change.label ?? current.label, current_size: current.size, size: change.size !== undefined ? change.size : current.size } : { type: 'stale' };
+            return current ? { type: 'binding', entity: current.entity_id, current_label: current.label, label: change.label ?? current.label, current_size: current.size, size: change.size !== undefined ? change.size : current.size, current_hidden: current.hidden, hidden: change.hidden ?? current.hidden, current_order: current.sort_order, order: change.order ?? current.sort_order } : { type: 'stale' };
           });
         } catch { changes = [{ type: 'invalid' }]; }
         return { id: row.id, credential_id: row.credential_id, status: Date.parse(row.expires_at) <= Date.now() && row.status === 'pending' ? 'expired' : row.status, created_at: row.created_at, expires_at: row.expires_at, changes };
