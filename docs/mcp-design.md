@@ -239,8 +239,8 @@ The allowlist must be enforced server-side for every tool invocation and output 
 - List text is never read back through MCP; destructive list operations and calendar deletion are not exposed. No bulk operations are available.
 
 ### Phase 3 — dashboard organization
-- Implemented: opaque references, layout-only proposals for existing group names/styles and binding labels/sizes, 15-minute expiry, Admin review, single-use apply and live dashboard broadcast.
-- Deliberate current limits: no new bindings, entity rebinding, widget actions, data-source changes, page creation, hide/delete or page-order mutation.
+- Implemented: opaque references, layout-only proposals for existing group names/styles, binding labels/sizes, group/widget visibility and complete group/widget ordering, with 15-minute expiry, Admin review, single-use apply and live dashboard broadcast.
+- Deliberate current limits: no new bindings, entity rebinding, widget actions, data-source changes, page creation/deletion or page-order mutation. Hiding is reversible and affects rendering only.
 
 ### Phase 4 — opt-in device control
 - Implemented: purpose-built light, switch, climate, vacuum and media-player tools, requiring the client scope, deployment domain allowlist and per-binding Admin approval.
