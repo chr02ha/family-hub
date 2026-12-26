@@ -33,3 +33,38 @@ export function hardDeniedName(...names: unknown[]): boolean {
     .toLowerCase();
   return HARD_DENY_RE.test(text);
 }
+
+/**
+ * A binding's safety class is an administrator decision separate from its mutable HA ID/label.
+ * Generic relays are unclassified by default; only a physically verified non-critical switch
+ * can be opted into MCP control. Safety-critical and unknown equipment can never be approved.
+ */
+export const MCP_SAFETY_CLASSES = [
+  'unclassified', 'lighting', 'verified_safe_switch', 'climate', 'vacuum', 'media_player', 'safety_critical',
+] as const;
+export type McpSafetyClass = (typeof MCP_SAFETY_CLASSES)[number];
+
+const CONTROL_CLASS_BY_DOMAIN: Record<string, McpSafetyClass> = {
+  light: 'lighting',
+  switch: 'verified_safe_switch',
+  climate: 'climate',
+  vacuum: 'vacuum',
+  media_player: 'media_player',
+};
+
+export function safetyClassAllowsControl(safetyClass: unknown, domain: string): safetyClass is McpSafetyClass {
+  return typeof safetyClass === 'string'
+    && CONTROL_CLASS_BY_DOMAIN[domain] !== undefined
+    && safetyClass === CONTROL_CLASS_BY_DOMAIN[domain];
+}
+
+/** HA device-class metadata is more stable than display names and adds a second deny signal. */
+const HARD_DENY_DEVICE_CLASSES = new Set([
+  'gas', 'water', 'opening', 'garage', 'lock', 'safety', 'smoke', 'moisture',
+  'door', 'window', 'valve', 'pump',
+]);
+
+export function hardDeniedEntityMetadata(attributes: Record<string, unknown>): boolean {
+  const deviceClass = attributes.device_class;
+  return typeof deviceClass === 'string' && HARD_DENY_DEVICE_CLASSES.has(deviceClass.toLowerCase());
+}
