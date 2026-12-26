@@ -395,7 +395,7 @@ test('MCP dashboard changes require Admin approval and can be applied only once'
 });
 
 test('MCP device control requires scope, deployment allowlist and explicit per-binding approval', async () => {
-  const s = await startStack();
+  const s = await startStack({ climate: true });
   try {
     s.config.mcp.enabled = true;
     s.config.mcp.deviceControlAllowedDomains = ['light', 'climate', 'switch'];
