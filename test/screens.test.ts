@@ -181,3 +181,124 @@ test('screens: device label', () => {
   assert.equal(deviceLabel('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Safari/604.1'), 'iPad · Safari');
   assert.equal(deviceLabel(undefined), '?');
 });
+
+test('screens: clears stale, forged, or revoked fh_screen cookie on 401 pairing_required', async () => {
+  const s = await lanStack();
+  try {
+    const clearHeader = 'fh_screen=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict';
+    const noCookie = await browser(s.base).call('GET', '/bootstrap');
+    assert.equal(noCookie.status, 401);
+    assert.equal(noCookie.set, null);
+
+    const forged = await fetch(`${s.base}/api/bootstrap`, { headers: { cookie: `fh_screen=${'A'.repeat(43)}` } });
+    assert.equal(forged.status, 401);
+    assert.equal(forged.headers.get('set-cookie'), clearHeader);
+
+    const malformed = await fetch(`${s.base}/api/bootstrap`, { headers: { cookie: 'fh_screen=not-valid' } });
+    assert.equal(malformed.status, 401);
+    assert.equal(malformed.headers.get('set-cookie'), clearHeader);
+
+    const tv = browser(s.base);
+    const start = (await tv.call('POST', '/pair/start', {})).data;
+    assert.equal((await tv.call('POST', '/pair/approve', { code: start.code, pin: PIN })).status, 200);
+    assert.equal((await tv.call('POST', '/pair/poll', { secret: start.secret })).status, 200);
+    assert.equal((await tv.call('GET', '/bootstrap')).status, 200);
+
+    const token = ((await (await fetch(`${s.base}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'x-fh': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ pin: PIN }),
+    })).json()) as any).token;
+    const list = ((await (await fetch(`${s.base}/api/admin/screens`, {
+      headers: { 'x-fh': '1', 'x-admin-token': token },
+    })).json()) as any).screens;
+    const tvRow = list.find((x: any) => !x.current);
+    assert.equal((await fetch(`${s.base}/api/admin/screens/${tvRow.id}`, {
+      method: 'DELETE',
+      headers: { 'x-fh': '1', 'x-admin-token': token },
+    })).status, 200);
+
+    const afterRevoke = await tv.call('GET', '/bootstrap');
+    assert.equal(afterRevoke.status, 401);
+    assert.equal(afterRevoke.set, clearHeader);
+  } finally {
+    await s.stop();
+  }
+});
+
+test('screens: POST /api/pair/poll is rate-limited per address', async () => {
+  let t = Date.parse('2026-12-25T12:00:00Z');
+  const s = await startStack({ now: () => new Date(t) });
+  try {
+    s.config.trustIngress = false;
+    const tv = browser(s.base);
+    for (let i = 0; i < 120; i++) {
+      const r = await tv.call('POST', '/pair/poll', { secret: 'unknown' });
+      assert.equal(r.status, 200, `poll ${i}`);
+    }
+    const limited = await tv.call('POST', '/pair/poll', { secret: 'unknown' });
+    assert.equal(limited.status, 429);
+    assert.equal(limited.data.error, 'rate_limited');
+    t += 61_000;
+    const reset = await tv.call('POST', '/pair/poll', { secret: 'unknown' });
+    assert.equal(reset.status, 200);
+  } finally {
+    await s.stop();
+  }
+});
+
+test('screens: double approval returns 409 already_approved without overwriting device name', async () => {
+  const s = await startStack();
+  try {
+    const parent = browser(s.base);
+    const start = (await parent.call('POST', '/pair/start', {})).data;
+    assert.equal((await parent.call('POST', '/pair/approve', { code: start.code, name: 'Living' })).status, 200);
+    const second = await parent.call('POST', '/pair/approve', { code: start.code, name: 'Other' });
+    assert.equal(second.status, 409);
+    assert.equal(second.data.error, 'already_approved');
+    const done = await parent.call('POST', '/pair/poll', { secret: start.secret });
+    assert.equal(done.status, 200);
+    assert.equal(done.data.status, 'approved');
+    const added = (await parent.call('GET', '/admin/screens')).data.screens.at(-1);
+    assert.equal(added.name, 'Living');
+  } finally {
+    await s.stop();
+  }
+});
+
+test('screens: MAX_SCREENS is enforced at INSERT in POST /api/pair/poll', async () => {
+  const s = await startStack();
+  try {
+    const at = new Date().toISOString();
+    const insert = s.db.prepare('INSERT INTO screens (name, address, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)');
+    for (let i = 0; i < 48; i++) insert.run(`seed-${i}`, '127.0.0.1', `hash-${i}`, at, at);
+    assert.equal((s.db.prepare('SELECT COUNT(*) AS n FROM screens').get() as { n: number }).n, 49);
+
+    const a = browser(s.base);
+    const b = browser(s.base);
+    const startA = (await a.call('POST', '/pair/start', {})).data;
+    const startB = (await b.call('POST', '/pair/start', {})).data;
+    assert.equal((await a.call('POST', '/pair/approve', { code: startA.code })).status, 200);
+    assert.equal((await b.call('POST', '/pair/approve', { code: startB.code })).status, 200);
+
+    const pollA = await a.call('POST', '/pair/poll', { secret: startA.secret });
+    assert.equal(pollA.status, 200);
+    assert.equal(pollA.data.status, 'approved');
+    assert.equal((s.db.prepare('SELECT COUNT(*) AS n FROM screens').get() as { n: number }).n, 50);
+
+    const pollB = await b.call('POST', '/pair/poll', { secret: startB.secret });
+    assert.equal(pollB.status, 409);
+    assert.equal(pollB.data.error, 'too_many_screens');
+    assert.equal((s.db.prepare('SELECT COUNT(*) AS n FROM screens').get() as { n: number }).n, 50);
+
+    const screens = (await a.call('GET', '/admin/screens')).data.screens;
+    const victim = screens.find((x: any) => x.name === 'seed-0');
+    assert.equal((await a.call('DELETE', `/admin/screens/${victim.id}`)).status, 200);
+
+    const pollBAgain = await b.call('POST', '/pair/poll', { secret: startB.secret });
+    assert.equal(pollBAgain.status, 200);
+    assert.equal(pollBAgain.data.status, 'approved');
+  } finally {
+    await s.stop();
+  }
+});

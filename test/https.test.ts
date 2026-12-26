@@ -46,6 +46,9 @@ test('https: direct clients use HTTPS (Secure cookie); plain HTTP only for Ingre
     for (const path of ['/', '/api/bootstrap']) assert.equal((await fetch(`${lan.http}${path}`)).status, 403, path);
     assert.equal((await fetch(`${lan.http}/api/pair/start`, { method: 'POST', headers: { 'x-fh': '1' } })).status, 403);
     assert.equal((await get(lan.https, '/api/bootstrap')).status, 401, 'still needs pairing');
+    const stale = await get(lan.https, '/api/bootstrap', { cookie: 'fh_screen=stale' });
+    assert.equal(stale.status, 401);
+    assert.equal(stale.cookie, 'fh_screen=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict; Secure');
     const paired = await get(lan.https, '/api/bootstrap', { cookie: s.screenCookie });
     assert.equal(paired.status, 200);
     assert.match(paired.cookie, /; Secure/);

@@ -57,8 +57,20 @@ function cookieToken(req: IncomingMessage): string | null {
   return null;
 }
 
+function hasScreenCookie(req: IncomingMessage): boolean {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const at = part.indexOf('=');
+    if (at > 0 && part.slice(0, at).trim() === SCREEN_COOKIE && part.slice(at + 1).trim() !== '') {
+      return true;
+    }
+  }
+  return false;
+}
+
 const screenCookie = (req: IncomingMessage, token: string): string =>
   `${SCREEN_COOKIE}=${token}; Path=/; Max-Age=${COOKIE_MAX_AGE_S}; HttpOnly; SameSite=Strict${(req.socket as TLSSocket).encrypted ? '; Secure' : ''}`;
+const clearScreenCookie = (req: IncomingMessage): string =>
+  `${SCREEN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict${(req.socket as TLSSocket).encrypted ? '; Secure' : ''}`;
 
 /** A short label from the User-Agent ("Android · Chrome"), so a parent can tell screens apart. */
 export function deviceLabel(userAgent: string | undefined): string {
@@ -105,6 +117,8 @@ export function createScreens(deps: ScreensDeps) {
   };
   const startAllowed = perAddress(10);
   const lookupAllowed = perAddress(30);
+  const pollAllowed = perAddress(120);
+  const screenCount = (): number => (db.prepare('SELECT COUNT(*) AS n FROM screens').get() as { n: number }).n;
 
   const prune = (): void => {
     const t = now();
@@ -142,6 +156,11 @@ export function createScreens(deps: ScreensDeps) {
     if (token && identify(req) !== null) res.setHeader('set-cookie', screenCookie(req, token));
   }
 
+  /** Drops a stale or invalid screen cookie when rejecting an unpaired request. */
+  function clearIfPresent(req: IncomingMessage, res: ServerResponse): void {
+    if (hasScreenCookie(req)) res.setHeader('set-cookie', clearScreenCookie(req));
+  }
+
   function byCode(value: unknown): Pending {
     prune();
     const p = pending.get(cleanCode(value));
@@ -177,6 +196,7 @@ export function createScreens(deps: ScreensDeps) {
 
     // The new screen waits here. Approved: it (and only it, by the secret) receives the cookie, once.
     if (method === 'POST' && path === '/api/pair/poll') {
+      if (!pollAllowed(address)) throw new HttpError(429, 'rate_limited');
       const body = (await readJson(req)) as { secret?: unknown } | null;
       const secret = body?.secret;
       prune();
@@ -190,6 +210,7 @@ export function createScreens(deps: ScreensDeps) {
         sendJson(res, 200, { status: 'pending' });
         return true;
       }
+      if (screenCount() >= MAX_SCREENS) throw new HttpError(409, 'too_many_screens');
       pending.delete(p.code);
       const token = randomBytes(32).toString('base64url');
       const at = new Date(now()).toISOString();
@@ -227,9 +248,8 @@ export function createScreens(deps: ScreensDeps) {
         if (!deps.pinSet()) throw new HttpError(409, 'pin_not_set');
         if (!(await deps.checkPin(req, res, body?.pin))) return true;
       }
-      if ((db.prepare('SELECT COUNT(*) AS n FROM screens').get() as { n: number }).n >= MAX_SCREENS) {
-        throw new HttpError(409, 'too_many_screens');
-      }
+      if (p.approved) throw new HttpError(409, 'already_approved');
+      if (screenCount() >= MAX_SCREENS) throw new HttpError(409, 'too_many_screens');
       p.approved = true;
       if (name) p.device = name;
       log.info('screen approved', { actor: deps.isIngress(req) ? 'ingress' : 'direct' });
@@ -269,5 +289,5 @@ export function createScreens(deps: ScreensDeps) {
     return false;
   }
 
-  return { route, identify, track, renew };
+  return { route, identify, track, renew, clearIfPresent };
 }
