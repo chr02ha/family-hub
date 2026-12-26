@@ -480,6 +480,19 @@ export const MIGRATIONS: Migration[] = [
     ) STRICT;
     CREATE INDEX mcp_dashboard_proposals_status ON mcp_dashboard_proposals (status, expires_at);`,
   },
+  {
+    // Dashboard group ordering and visibility are presentation-only; entity membership is unchanged.
+    id: 26,
+    name: 'dashboard_group_layout',
+    sql: `ALTER TABLE device_groups ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE device_groups ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1));`,
+  },
+  {
+    // Existing widget visibility flag. Hidden bindings remain approved/bound but are not rendered on the wall.
+    id: 27,
+    name: 'dashboard_binding_visibility',
+    sql: `ALTER TABLE ha_bindings ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1));`,
+  },
 ];
 
 /** `upTo` exists for tests of a data-copying migration (start from an older schema). */
