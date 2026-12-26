@@ -427,11 +427,11 @@ test('MCP device control requires scope, deployment allowlist and explicit per-b
     assert.equal(outsideBand.data.result.isError, true);
     assert.equal(JSON.parse(climateStates.data.result.content[0].text).devices.some((item: any) => item.category === 'switch'), false, 'hard-denied gate privacy binding is not exposed');
     addBinding(s.db, 'main', 'light.kitchen');
-    const allStates = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 58, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
-    const unapproved = JSON.parse(allStates.data.result.content[0].text).devices.find((item: any) => item.ref !== target.ref);
+    const allStates = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 61, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
+    const unapproved = JSON.parse(allStates.data.result.content[0].text).devices.find((item: any) => item.category === 'light' && item.ref !== target.ref);
     assert.ok(unapproved?.ref);
     const denied = await mcpRpc(s.base, writer.token, {
-      jsonrpc: '2.0', id: 59, method: 'tools/call',
+      jsonrpc: '2.0', id: 62, method: 'tools/call',
       params: { name: 'set_light_state', arguments: { ref: unapproved.ref, state: 'off' } },
     }, protocol);
     assert.equal(denied.data.result.isError, true);
