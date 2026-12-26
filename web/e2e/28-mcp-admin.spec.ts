@@ -38,6 +38,13 @@ test('MCP credentials can be created, shown once, listed and revoked from Admin'
     await route.fallback();
   });
 
+  let hidden = [{ kind: 'binding', id: 7, name: 'Lampă birou' }];
+  await page.route('**/api/admin/mcp/hidden', (route) => route.fulfill({ json: { items: hidden } }));
+  await page.route('**/api/admin/mcp/hidden/binding/7', (route) => {
+    hidden = [];
+    return route.fulfill({ json: { ok: true } });
+  });
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
   await page.locator('nav.pages button.nav-admin.first').click();
@@ -46,6 +53,9 @@ test('MCP credentials can be created, shown once, listed and revoked from Admin'
   await dialog.getByLabel('Secțiune de administrare').selectOption('mcp');
 
   await expect(dialog.getByRole('heading', { name: 'Clienți AI (MCP)' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Elemente ascunse' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Arată', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Elemente ascunse' })).toHaveCount(0);
   await dialog.getByLabel('Numele clientului').fill('ChatGPT');
   await expect(dialog.locator('fieldset input[type="checkbox"]:checked')).toHaveCount(0);
   await dialog.locator('fieldset input[type="checkbox"]').first().check();

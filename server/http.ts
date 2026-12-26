@@ -27,7 +27,7 @@ import type { Logger } from './logger.ts';
 import { errorMessage } from './logger.ts';
 import { BINDING_SIZES, MAX_BINDINGS, MAX_CHARTS, addBinding, boundEntityIds, cleanIcon, cleanLabel, cleanPresets, countBindings, countCharts, getBinding, listBindings, removeBinding, reorder, updateBinding, type BindingPatch, type BindingSize } from './bindings.ts';
 import { isPeriod } from './insights.ts';
-import { MAX_GROUPS, createGroup, defaultGroup, deleteGroup, getGroup, groupPage, listGroups, updateGroup, validateGroup } from './groups.ts';
+import { MAX_GROUPS, createGroup, defaultGroup, deleteGroup, getGroup, groupPage, listGroups, updateGroup, validateGroup, wallBindings } from './groups.ts';
 import { createPlansRoutes, publicPlan } from './plans-routes.ts';
 import { listPlans, planEntityIds } from './plans.ts';
 import { entityView, kindOf } from './dashboard.ts';
@@ -148,8 +148,7 @@ export function createApp(deps: AppDeps): App {
   };
   let visible = new Set<string>();
   const refreshBound = (): void => {
-    const visibleGroupPages = new Set(listGroups(db).filter((g) => !g.hidden).map((g) => `g${g.id}`));
-    const visibleBindings = listBindings(db).filter((b) => !b.hidden && (b.page === 'main' || visibleGroupPages.has(b.page)));
+    const visibleBindings = wallBindings(db);
     const row = new Set(visibleBindings.map((b) => b.entity_id));
     // Camera companions (privacy switch, night vision) and vacuum maps come with the bound item.
     const extra: string[] = [];
@@ -205,7 +204,8 @@ export function createApp(deps: AppDeps): App {
     if (url.search) throw new HttpError(400, 'invalid_request');
     if (!config.mcp.enabled) throw new HttpError(404, 'not_found');
     const method = req.method ?? 'GET';
-    if (method !== 'POST' && method !== 'GET') throw new HttpError(405, 'method_not_allowed');
+    // POST only: the stateless server has nothing to push, and an open GET stream would outlive revocation.
+    if (method !== 'POST') throw new HttpError(405, 'method_not_allowed');
     if (actorOf(req) !== 'ingress' && !isSecure(req)) throw new HttpError(403, 'https_required');
     const origin = req.headers.origin;
     if (origin !== undefined && (typeof origin !== 'string' || !validMcpOrigin(origin, req))) throw new HttpError(403, 'origin_not_allowed');
@@ -222,7 +222,7 @@ export function createApp(deps: AppDeps): App {
     }
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     res.setHeader('cache-control', 'no-store');
-    await handleMcpRequest(req, res, { db, config, ha, principal, now: deps.now, onBindingsChanged: () => { refreshBound(); broadcast('bindings', {}); } });
+    await handleMcpRequest(req, res, { db, config, ha, principal, now: deps.now, onBindingsChanged: () => bindingsChanged(true) });
     return true;
   };
 
@@ -262,7 +262,7 @@ export function createApp(deps: AppDeps): App {
     if (!isAdmin(req)) throw new HttpError(401, 'admin_required');
   };
 
-  const mcpAdminRoute = createMcpAdminRoute(db, config, ha, requireAdmin, () => { refreshBound(); broadcast('bindings', {}); });
+  const mcpAdminRoute = createMcpAdminRoute(db, config, ha, requireAdmin, () => bindingsChanged(true));
 
   const pinSet = (): boolean => getSecret(db, 'pin_hash') !== null;
 
@@ -703,6 +703,8 @@ export function createApp(deps: AppDeps): App {
         // No widget named: the first one (created when there is none, e.g. the first device ever).
         const group = body.group === undefined ? defaultGroup(db).id : (body.group as number);
         const b = addBinding(db, groupPage(group), id, display);
+        // Adding to a widget an AI proposal had hidden shows it again: the new item must appear.
+        db.prepare('UPDATE device_groups SET hidden = 0 WHERE id = ?').run(group);
         refreshBound();
         bindingsChanged(!!display);
         sendJson(res, 201, { ...b, group_id: group, kind: kindOf(id) });

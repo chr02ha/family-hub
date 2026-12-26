@@ -13,6 +13,12 @@ const HARD_DENY_WORDS = [
   'security', 'securitatea?', 'supraveghere(?:a)?', 'supravegherii', 'microphones?', 'microfon(?:ul|ului|e|ele)?',
   'persons?', 'persoan(?:a|e|ei|ele)', 'presence', 'prezent(?:a|ei)', 'trackers?',
   'location', 'locati(?:e|a|ei|i)', 'access.?control', 'acces(?:ului)?', 'entry',
+  // Surveillance. "camera" alone means "room" in Romanian, so only the device phrases are listed.
+  '(?:front|back|rear|ip|security).?camera', 'camera.?(?:video|privacy|record(?:ing|er)?|motion|detection|siren)',
+  'webcam', 'cctv', '[nd]vr', 'recording', 'privacy', 'motion.?detect(?:ion|or)?', 'doorbell', 'soneri[ae]',
+  '(?:video)?interfon(?:ul)?', 'intercom', '(?:front|back)door', 'strike', 'keypad', '(?:dis)?arm(?:ed)?',
+  // Hazards.
+  'smoke', 'fum', 'gas', 'gaz(?:ul|e)?', 'water.?main',
 ];
 const HARD_DENY_RE = new RegExp(`(?<![a-z])(?:${HARD_DENY_WORDS.join('|')})(?![a-z])`);
 

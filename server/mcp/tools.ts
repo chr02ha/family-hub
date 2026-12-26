@@ -21,7 +21,9 @@ const HVAC_MODES = new Set(['off', 'heat', 'cool', 'auto', 'heat_cool', 'dry', '
 const VACUUM_STATES = new Set(['cleaning', 'docked', 'idle', 'paused', 'returning', 'error', 'unavailable', 'unknown']);
 const PLAYBACK_STATES = new Set(['playing', 'paused', 'idle', 'off', 'unavailable', 'unknown']);
 
+/** Writes (lists and calendar together) per client per minute. */
 const TODO_WRITE_LIMIT = 10;
+const MAX_PENDING_PROPOSALS = 10;
 const TODO_WRITE_WINDOW_MS = 60_000;
 const todoWriteBuckets = new Map<string, { started: number; count: number }>();
 function allowTodoWrite(principalId: string, now: number): boolean {
@@ -50,6 +52,8 @@ function controlAllowed(id: string, now: number): boolean {
 }
 /** A page holds up to 150 widgets and a reorder must list them all. */
 const MAX_PROPOSAL_CHANGES = 150;
+/** The SDK counts every value: a full proposal is 150 changes with up to 7 fields each. */
+const MAX_TOOL_INPUT_ELEMENTS = 2000;
 function finiteNumber(value: unknown): number | null {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
   if (typeof value === 'string' && value.trim() === '') return null;
@@ -124,7 +128,7 @@ function todoEntity(ha: HaClient, settings: ReturnType<typeof readSettings>, kin
 }
 export function createMcpServer(deps: McpToolDeps): McpServer {
   const { db, config, ha, principal } = deps;
-  const server = new McpServer({ name: 'family-hub', version: '0.3.2' }, { maxToolInputElements: 100 });
+  const server = new McpServer({ name: 'family-hub', version: process.env.FH_VERSION || 'dev' }, { maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS });
 
   addReadTool(server, db, principal, 'agenda:read', 'get_family_agenda',
     'Read the next 14 days of linked Family Hub calendar events. Returns event title and time only; no description, location, attendee, calendar or member identifiers.',
@@ -277,6 +281,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     }, async (input) => {
       try {
+        if (!allowTodoWrite(principal.id, deps.now?.().getTime() ?? Date.now())) throw new Error('rate_limited');
         if (!ha?.connected || !config.ha.restUrl) throw new Error('unavailable');
         const validated = validateEvent(input, readSettings(db).time_zone || 'UTC');
         if (!validated.ok) throw new Error('invalid_event');
@@ -306,6 +311,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     }, async (input) => {
       try {
+        if (!allowTodoWrite(principal.id, deps.now?.().getTime() ?? Date.now())) throw new Error('rate_limited');
         if (!ha?.connected || !config.ha.restUrl) throw new Error('unavailable');
         const validated = validateEvent(input, readSettings(db).time_zone || 'UTC');
         if (!validated.ok) throw new Error('invalid_event');
@@ -388,6 +394,10 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
           if (changesForPage.length !== current.length || ids.size !== current.length || current.some((b) => !ids.has(b.id)) || orders.some((n, i) => n !== i)) throw new Error('incomplete_binding_order');
         }
         const id = randomUUID(), now = deps.now?.() ?? new Date(), expires = new Date(now.getTime() + 15 * 60_000);
+        db.prepare('DELETE FROM mcp_dashboard_proposals WHERE expires_at < ?').run(new Date(now.getTime() - 24 * 3_600_000).toISOString());
+        const waiting = db.prepare(`SELECT COUNT(*) AS n FROM mcp_dashboard_proposals
+          WHERE credential_id = ? AND status IN ('pending', 'approved') AND expires_at > ?`).get(principal.id, now.toISOString()) as { n: number };
+        if (Number(waiting.n) >= MAX_PENDING_PROPOSALS) throw new Error('too_many_proposals');
         db.prepare('INSERT INTO mcp_dashboard_proposals (id, credential_id, proposal_json, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
           .run(id, principal.id, JSON.stringify({ changes: normalized }), 'pending', now.toISOString(), expires.toISOString());
         recordMcpAudit(db, principal.id, 'propose_dashboard_changes', 'dashboard:write', 'success', now);

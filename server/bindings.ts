@@ -122,12 +122,17 @@ export function removeBinding(db: Db, id: number): boolean {
 }
 
 export function reorder(db: Db, page: string, ids: number[]): boolean {
-  const existing = new Set(listBindings(db, page).map((b) => b.id));
+  const all = listBindings(db, page);
+  // The wall only knows what it shows: hidden items may be left out, and then keep their place.
+  const expected = ids.length === all.length ? all : all.filter((b) => !b.hidden);
+  const existing = new Set(expected.map((b) => b.id));
   if (ids.length !== existing.size || !ids.every((i) => existing.has(i)) || new Set(ids).size !== ids.length) return false;
+  let next = 0;
+  const order = expected === all ? ids : all.map((b) => (b.hidden ? b.id : ids[next++]!));
   db.exec('BEGIN');
   try {
     const stmt = db.prepare('UPDATE ha_bindings SET sort_order = ? WHERE id = ?');
-    ids.forEach((id, i) => stmt.run(i, id));
+    order.forEach((id, i) => stmt.run(i, id));
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');

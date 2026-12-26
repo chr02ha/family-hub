@@ -28,7 +28,7 @@ The optional `expires_at` field is an ISO-8601 timestamp. If omitted, credential
 
 ## Connect
 
-The Streamable HTTP endpoint is `/mcp`. Send the credential as `Authorization: Bearer fh_mcp_...`. Every HTTP request is authenticated independently; the transport is stateless and has no long-lived MCP session.
+The Streamable HTTP endpoint is `/mcp`. Send the credential as `Authorization: Bearer fh_mcp_...`. Every HTTP request is authenticated independently; the transport is stateless and has no long-lived MCP session. Only POST is accepted, one message per request (no JSON-RPC batches).
 
 Direct clients must use HTTPS. HA Ingress is accepted as a trusted local TLS-terminating hop, but still requires the MCP bearer token. A reverse proxy must be explicitly trusted through `TRUST_PROXY` / `trusted_proxies`; forwarded headers from any other peer are ignored. When an `Origin` header is present, it must match the request host and effective HTTPS scheme. No CORS access is enabled.
 
@@ -48,7 +48,7 @@ Direct clients must use HTTPS. HA Ingress is accepted as a trusted local TLS-ter
 ### Device-control safety
 
 - `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` defaults to an empty list. Enabling a domain does not approve any entity.
-- Only existing Family Hub bindings can be approved. Hard-denied access, security, camera, surveillance, irrigation, valve, pump, presence and other sensitive entities remain excluded regardless of configuration. The exclusion matches names (entity ID, label, friendly name), so it cannot recognize a sensitive relay with a neutral name: check what a device actually switches before approving it. Device actions are limited to 8 per minute per client.
+- Only existing Family Hub bindings can be approved. Hard-denied access, security, camera, surveillance, irrigation, valve, pump, presence and other sensitive entities remain excluded regardless of configuration. The exclusion matches names (entity ID, label, friendly name), so it cannot recognize a sensitive relay with a neutral name: check what a device actually switches before approving it. Device actions are limited to 8 per minute per client, list and calendar writes together to 10, and a client can have 10 dashboard proposals open at once.
 - Climate control requires an administrator-set baseline for each binding. The default maximum offset is ±3 °C; the Admin UI may lower it but never raise it above the hard ceiling of ±4 °C. Every request is checked against the baseline, the offset and the entity's supported temperature range. Without a baseline, control is denied.
 - Control actions have an additional per-token rate limit and are audited without arguments or household text.
 

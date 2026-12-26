@@ -147,5 +147,8 @@ export function recordMcpAudit(
   db.prepare(`INSERT INTO mcp_audit (credential_id, tool_name, scope, occurred_at, outcome) VALUES (?, ?, ?, ?, ?)`)
     .run(credentialId, toolName, scope, now.toISOString(), outcome);
   // Keep the most recent 5,000 metadata-only records; do not log arguments or returned data.
-  db.prepare('DELETE FROM mcp_audit WHERE id NOT IN (SELECT id FROM mcp_audit ORDER BY id DESC LIMIT 5000)').run();
+  // Reads and changes are kept apart, so a flood of reads cannot push out the record of a change.
+  const read = scope.endsWith(':read') ? 1 : 0;
+  db.prepare(`DELETE FROM mcp_audit WHERE (scope LIKE '%:read') = ? AND id NOT IN
+    (SELECT id FROM mcp_audit WHERE (scope LIKE '%:read') = ? ORDER BY id DESC LIMIT 5000)`).run(read, read);
 }

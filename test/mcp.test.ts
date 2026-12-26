@@ -74,7 +74,7 @@ test('restoring a Family Hub backup revokes MCP credentials and never exports th
 });
 
 import { startStack } from './helpers.ts';
-import { addBinding } from '../server/bindings.ts';
+import { addBinding, listBindings, updateBinding } from '../server/bindings.ts';
 import { createGroup } from '../server/groups.ts';
 
 function decodeRpc(text: string): any {
@@ -443,13 +443,58 @@ test('MCP dashboard proposals with more than 30 changes can be applied', async (
     const protocol = await initializeMcp(s.base, writer.token);
     const structure = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 80, method: 'tools/call', params: { name: 'get_dashboard_structure', arguments: {} } }, protocol);
     const groupRef = JSON.parse(structure.data.result.content[0].text).groups[0].ref;
-    const changes = Array.from({ length: 31 }, (_, i) => ({ ref: groupRef, name: `Name ${i}` }));
+    const changes = Array.from({ length: 120 }, (_, i) => ({ ref: groupRef, name: `Name ${i}` }));
     const proposed = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 81, method: 'tools/call', params: { name: 'propose_dashboard_changes', arguments: { changes } } }, protocol);
     const proposal = JSON.parse(proposed.data.result.content[0].text);
     const row = s.db.prepare('SELECT id FROM mcp_dashboard_proposals WHERE credential_id = ?').get(writer.id) as { id: string };
     await fetch(`${s.base}/api/admin/mcp/dashboard-proposals/${row.id}/approve`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-fh': '1' }, body: '{}' });
     const applied = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 82, method: 'tools/call', params: { name: 'apply_dashboard_changes', arguments: { proposal: proposal.proposal } } }, protocol);
     assert.equal(applied.data.result.isError, undefined);
+  } finally { await s.stop(); }
+});
+
+test('MCP refuses batches and GET streams, and caps calendar writes and pending proposals', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    setCalendarLinks(s.db, [{ entity_id: 'calendar.family', member_id: null }]);
+    const client = createMcpCredential(s.db, 'flooder', ['agenda:write', 'dashboard:read', 'dashboard:write']);
+    const protocol = await initializeMcp(s.base, client.token);
+    const call = (id: number, name: string, args: object) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+    const event = { summary: 'x', all_day: true, start: '2030-01-01', end: '2030-01-01' };
+    const before = s.fake.calls.length;
+    const batch = await mcpRpc(s.base, client.token, [call(90, 'create_calendar_event', event), call(91, 'create_calendar_event', event)], protocol);
+    assert.equal(batch.response.status, 400);
+    assert.equal(s.fake.calls.length, before);
+    const stream = await fetch(`${s.base}/mcp`, { headers: { authorization: `Bearer ${client.token}`, accept: 'text/event-stream' } });
+    assert.equal(stream.status, 405);
+    const writes: boolean[] = [];
+    for (let i = 0; i < 11; i++) writes.push((await mcpRpc(s.base, client.token, call(100 + i, 'create_calendar_event', event), protocol)).data.result.isError === true);
+    assert.deepEqual(writes, [...Array(10).fill(false), true]);
+    createGroup(s.db, { name: 'G' });
+    const structure = await mcpRpc(s.base, client.token, call(120, 'get_dashboard_structure', {}), protocol);
+    const ref = JSON.parse(structure.data.result.content[0].text).groups[0].ref;
+    const proposals: boolean[] = [];
+    for (let i = 0; i < 11; i++) proposals.push((await mcpRpc(s.base, client.token, call(130 + i, 'propose_dashboard_changes', { changes: [{ ref, name: `N${i}` }] }), protocol)).data.result.isError === true);
+    assert.deepEqual(proposals, [...Array(10).fill(false), true]);
+  } finally { await s.stop(); }
+});
+
+test('hidden widgets do not break wall reordering or adding devices', async () => {
+  const s = await startStack();
+  try {
+    const group = createGroup(s.db, { name: 'G' });
+    const [a, b, c] = ['light.living', 'light.hidden_one', 'switch.coffee'].map((id) => addBinding(s.db, `g${group.id}`, id));
+    updateBinding(s.db, b!.id, { hidden: true });
+    const headers = { 'content-type': 'application/json', 'x-fh': '1' };
+    const reordered = await fetch(`${s.base}/api/admin/bindings-order`, { method: 'PUT', headers, body: JSON.stringify({ ids: [c!.id, a!.id] }) });
+    assert.equal(reordered.status, 200);
+    assert.deepEqual(listBindings(s.db, `g${group.id}`).map((x) => x.id), [c!.id, b!.id, a!.id]);
+    s.db.prepare('UPDATE device_groups SET hidden = 1').run();
+    const added = await fetch(`${s.base}/api/admin/bindings`, { method: 'POST', headers, body: JSON.stringify({ entity_id: 'light.kitchen' }) });
+    assert.equal(added.status, 201);
+    const wall = await (await fetch(`${s.base}/api/dashboard`)).json() as { bindings: Array<{ entity_id: string }> };
+    assert.ok(wall.bindings.some((x) => x.entity_id === 'light.kitchen'));
   } finally { await s.stop(); }
 });
 

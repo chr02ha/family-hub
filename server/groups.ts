@@ -3,7 +3,7 @@
 // SECURITY: names are text only (control characters stripped, capped); the style is an enum. Admin only (http.ts).
 // COMPLIANCE: a widget name is a short title typed by the family (e.g. "Kitchen").
 import type { Db } from './db.ts';
-import { cleanLabel } from './bindings.ts';
+import { cleanLabel, listBindings, type Binding } from './bindings.ts';
 
 export interface DeviceGroup {
   id: number;
@@ -70,5 +70,12 @@ export function deleteGroup(db: Db, id: number): boolean {
 
 /** The widget new items go to when none is named: the first one, created if there is none yet. */
 export function defaultGroup(db: Db): DeviceGroup {
-  return listGroups(db)[0] ?? createGroup(db, {});
+  const groups = listGroups(db);
+  return groups.find((g) => !g.hidden) ?? groups[0] ?? createGroup(db, {});
+}
+
+/** What the wall actually shows: neither the item nor its widget is hidden. */
+export function wallBindings(db: Db): Binding[] {
+  const pages = new Set(listGroups(db).filter((g) => !g.hidden).map((g) => groupPage(g.id)));
+  return listBindings(db).filter((b) => !b.hidden && (b.page === 'main' || pages.has(b.page)));
 }
