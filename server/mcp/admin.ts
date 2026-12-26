@@ -30,6 +30,7 @@ export function createMcpAdminRoute(db: Db, requireAdmin: RequireAdmin) {
       } catch (error) {
         const code = error instanceof Error ? error.message : '';
         if (['invalid_name', 'invalid_scopes', 'invalid_expiry'].includes(code)) throw new HttpError(400, code);
+        if (code === 'credential_limit') throw new HttpError(409, code);
         throw error;
       }
       return true;

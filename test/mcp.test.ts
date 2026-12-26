@@ -36,6 +36,7 @@ test('MCP credentials reject invalid scopes, duplicate scopes and invalid expiry
     assert.throws(() => createMcpCredential(db, 'AI', ['admin'], null), /invalid_scopes/);
     assert.throws(() => createMcpCredential(db, 'AI', ['home:read', 'home:read'], null), /invalid_scopes/);
     assert.throws(() => createMcpCredential(db, 'AI', ['home:read'], 'not-a-date'), /invalid_expiry/);
+    assert.throws(() => createMcpCredential(db, 'AI', ['home:read'], ''), /invalid_expiry/);
     assert.throws(() => createMcpCredential(db, 'AI', ['home:read'], '2026-12-25T00:00:00Z', new Date('2026-12-26T00:00:00Z')), /invalid_expiry/);
     assert.throws(() => createMcpCredential(db, '   ', ['home:read']), /invalid_name/);
     assert.throws(() => createMcpCredential(db, 'AI', ['home:read'], '2028-01-01T00:00:00Z', new Date('2026-12-26T00:00:00Z')), /invalid_expiry/);
@@ -228,4 +229,15 @@ test('admin MCP credential API refuses unprivileged direct requests', async () =
     });
     assert.equal(response.status, 401);
   } finally { await s.stop(); }
+});
+
+test('MCP credential issuance has a bounded active-token count', () => {
+  const db = database();
+  try {
+    for (let i = 0; i < 50; i++) createMcpCredential(db, `AI ${i}`, ['home:read']);
+    assert.throws(() => createMcpCredential(db, 'overflow', ['home:read']), /credential_limit/);
+    const first = listMcpCredentials(db)[49]!;
+    assert.equal(revokeMcpCredential(db, first.id), true);
+    assert.doesNotThrow(() => createMcpCredential(db, 'replacement', ['home:read']));
+  } finally { db.close(); }
 });

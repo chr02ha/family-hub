@@ -33,6 +33,7 @@ const TOKEN_PREFIX = 'fh_mcp_';
 const TOKEN_RE = /^fh_mcp_[A-Za-z0-9_-]{43}$/;
 const DEFAULT_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const MAX_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+const MAX_ACTIVE_CREDENTIALS = 50;
 
 const hashToken = (token: string): string => createHash('sha256').update(token, 'utf8').digest('hex');
 function normalizeScopes(input: unknown): McpScope[] {
@@ -56,7 +57,8 @@ function readScopes(raw: string): McpScope[] | null {
 }
 
 function validateExpiry(expiresAt: string | null | undefined, now: Date): string | null {
-  if (expiresAt == null || expiresAt === '') return null;
+  if (expiresAt == null) return null;
+  if (expiresAt === '') throw new Error('invalid_expiry');
   if (typeof expiresAt !== 'string') throw new Error('invalid_expiry');
   const ms = Date.parse(expiresAt);
   if (!Number.isFinite(ms) || ms <= now.getTime() || ms > now.getTime() + MAX_TTL_MS) throw new Error('invalid_expiry');
@@ -74,6 +76,9 @@ export function createMcpCredential(
   if (!name || name.length > 48 || /[\u0000-\u001f\u007f]/.test(name)) throw new Error('invalid_name');
   const scopes = normalizeScopes(scopesInput);
   const expiry = validateExpiry(expiresAt ?? new Date(now.getTime() + DEFAULT_TTL_MS).toISOString(), now);
+  const active = db.prepare(`SELECT COUNT(*) AS count FROM mcp_credentials
+    WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`).get(now.toISOString()) as { count: number };
+  if (Number(active.count) >= MAX_ACTIVE_CREDENTIALS) throw new Error('credential_limit');
   const token = TOKEN_PREFIX + randomBytes(32).toString('base64url');
   const id = randomUUID();
   const created = now.toISOString();
