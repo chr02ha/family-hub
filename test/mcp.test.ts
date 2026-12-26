@@ -69,3 +69,105 @@ test('restoring a Family Hub backup revokes MCP credentials and never exports th
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+import { startStack } from './helpers.ts';
+import { addBinding } from '../server/bindings.ts';
+
+function decodeRpc(text: string): any {
+  const data = text.split('\n').find((line) => line.startsWith('data: '));
+  return JSON.parse(data ? data.slice(6) : text);
+}
+async function mcpRpc(base: string, token: string, body: unknown, protocol?: string, origin?: string) {
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${token}`,
+    accept: 'application/json, text/event-stream',
+    'content-type': 'application/json',
+  };
+  if (protocol) headers['mcp-protocol-version'] = protocol;
+  if (origin) headers.origin = origin;
+  const response = await fetch(`${base}/mcp`, { method: 'POST', headers, body: JSON.stringify(body) });
+  const text = await response.text();
+  return { response, data: text ? decodeRpc(text) : null };
+}
+async function initializeMcp(base: string, token: string): Promise<string> {
+  const { response, data } = await mcpRpc(base, token, {
+    jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2026-07-28', capabilities: {}, clientInfo: { name: 'family-hub-test', version: '1.0.0' } },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(data.error, undefined);
+  return data.result.protocolVersion;
+}
+
+test('MCP endpoint is disabled by default and rejects missing or invalid bearer credentials', async () => {
+  const s = await startStack();
+  try {
+    let response = await fetch(`${s.base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(response.status, 404);
+    s.config.mcp.enabled = true;
+    response = await fetch(`${s.base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+    response = await fetch(`${s.base}/mcp`, { method: 'POST', headers: { authorization: 'Bearer invalid', 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(response.status, 401);
+  } finally { await s.stop(); }
+});
+
+test('MCP requires TLS for direct clients and rejects cross-origin requests', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    const created = createMcpCredential(s.db, 'test', ['home:read']);
+    s.config.trustIngress = false;
+    let response = await fetch(`${s.base}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${created.token}`, 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(response.status, 403);
+    s.config.trustIngress = true;
+    const result = await mcpRpc(s.base, created.token, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2026-07-28', capabilities: {}, clientInfo: { name: 'x', version: '1' } } }, undefined, 'https://attacker.example');
+    assert.equal(result.response.status, 403);
+  } finally { await s.stop(); }
+});
+
+test('MCP Streamable HTTP exposes only tools covered by the individual token scopes', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    const home = createMcpCredential(s.db, 'health client', ['home:read']);
+    const protocol = await initializeMcp(s.base, home.token);
+    const listed = await mcpRpc(s.base, home.token, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }, protocol);
+    assert.equal(listed.response.status, 200);
+    const names = listed.data.result.tools.map((tool: { name: string }) => tool.name);
+    assert.deepEqual(names, ['get_system_health']);
+    const called = await mcpRpc(s.base, home.token, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_system_health', arguments: {} } }, protocol);
+    assert.equal(called.response.status, 200);
+    assert.equal(called.data.result.isError, undefined);
+    const payload = JSON.parse(called.data.result.content[0].text);
+    assert.equal(payload.familyHub, 'ok');
+    assert.equal(payload.homeAssistant, 'connected');
+  } finally { await s.stop(); }
+});
+
+test('MCP device projection uses only approved bindings and omits entity ids, room sensor labels and media content', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    addBinding(s.db, 'main', 'light.living');
+    addBinding(s.db, 'main', 'sensor.outdoor_temperature');
+    addBinding(s.db, 'main', 'sensor.pv_power');
+    addBinding(s.db, 'main', 'media_player.kitchen_speaker');
+    const created = createMcpCredential(s.db, 'device reader', ['devices:read']);
+    const protocol = await initializeMcp(s.base, created.token);
+    const result = await mcpRpc(s.base, created.token, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'get_device_states', arguments: {} } }, protocol);
+    assert.equal(result.response.status, 200);
+    assert.equal(result.data.result.isError, undefined);
+    const payload = JSON.parse(result.data.result.content[0].text);
+    const serialized = JSON.stringify(payload);
+    assert.equal(payload.available, true);
+    assert.ok(payload.devices.some((d: any) => d.category === 'light' && d.state === 'off'));
+    assert.ok(payload.devices.some((d: any) => d.category === 'temperature' && d.value === 3.5 && d.unit === '°C'));
+    assert.ok(!payload.devices.some((d: any) => d.category === 'power'));
+    assert.ok(!serialized.includes('light.living'));
+    assert.ok(!serialized.includes('sensor.outdoor_temperature'));
+    assert.ok(!serialized.includes('media_title'));
+    assert.ok(!serialized.includes('Radio'));
+  } finally { await s.stop(); }
+});
