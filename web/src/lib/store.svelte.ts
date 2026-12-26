@@ -161,18 +161,21 @@ export function seedBootstrap(b: Bootstrap): void {
   initialBootstrap = b;
 }
 
-async function loadBootstrap(): Promise<void> {
-  // A live "ha" / "settings" event during this request is newer than the answer (lib/fresh.ts).
-  const ha = mark('ha');
-  const st = mark('settings');
-  const b = initialBootstrap ?? (await api<Bootstrap>('/bootstrap'));
-  initialBootstrap = null;
+function applyBootstrap(b: Bootstrap, ha: number, st: number): void {
   if (!stale('settings', st)) app.settings = { ...b.settings, layout: normalizeLayout(b.settings.layout) };
   app.haConfigured = b.ha.configured;
   if (!stale('ha', ha)) app.haConnected = b.ha.connected;
   app.actor = b.actor;
   app.pinSet = b.pinSet;
   app.admin = b.actor === 'ingress' || hasAdminToken();
+}
+
+async function loadBootstrap(): Promise<void> {
+  // A live "ha" / "settings" event during this request is newer than the answer (lib/fresh.ts).
+  const ha = mark('ha');
+  const st = mark('settings');
+  const b = await api<Bootstrap>('/bootstrap');
+  applyBootstrap(b, ha, st);
 }
 
 export async function loadWeather(): Promise<void> {
@@ -314,10 +317,17 @@ function connectEvents(): void {
 
 export async function start(): Promise<void> {
   tickClock();
-  try {
-    await loadBootstrap();
-  } finally {
+  if (initialBootstrap) {
+    const b = initialBootstrap;
+    initialBootstrap = null;
+    applyBootstrap(b, mark('ha'), mark('settings'));
     app.ready = true;
+  } else {
+    try {
+      await loadBootstrap();
+    } finally {
+      app.ready = true;
+    }
   }
   await Promise.all([loadWeather(), loadDashboard(), loadFamily(), loadAgenda(), loadNotes(), loadQuote(), loadStats(), loadAlerts()]);
   connectEvents();
