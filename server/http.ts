@@ -220,7 +220,7 @@ export function createApp(deps: AppDeps): App {
     }
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     res.setHeader('cache-control', 'no-store');
-    await handleMcpRequest(req, res, { db, config, ha, principal, now: deps.now });
+    await handleMcpRequest(req, res, { db, config, ha, principal, now: deps.now, onBindingsChanged: () => broadcast('bindings', {}) });
     return true;
   };
 
