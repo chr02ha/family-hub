@@ -118,7 +118,7 @@ Tool names and schemas are versioned public API. Prefer stable, task-oriented to
 | `get_todo_items` | `lists:read` | Read items from a supported list |
 | `get_dashboard_structure` | `dashboard:read` | Read page order, layout and visible widgets |
 | `list_dashboard_widgets` | `dashboard:read` | List known widgets, plans and device groups |
-| `list_available_entities` | `dashboard:read` | Return only entities eligible for the existing Family Hub picker |
+| `list_available_entities` | `dashboard:read` | Return only entity IDs already explicitly approved and bound by an administrator; no unrestricted HA entity discovery |
 | `get_home_overview` | `home:read` | Return filtered Family Hub view, not raw HA states |
 | `get_system_health` | `home:read` | Return coarse service/connection health and safe diagnostics |
 
@@ -133,11 +133,11 @@ Tool names and schemas are versioned public API. Prefer stable, task-oriented to
 | `create_calendar_event` | `agenda:write` | Existing event validation, member routing and linked writable calendars |
 | `update_calendar_event` | `agenda:write` | Verify event UID/recurrence against a linked calendar before update |
 | `delete_calendar_event` | `agenda:write` | Verify event identity and writable calendar; audit deletion |
-| `propose_dashboard_changes` | `dashboard:write` | Validate a complete layout/group proposal and create a pending change |
+| `propose_dashboard_changes` | `dashboard:write` | Propose layout-only changes to existing approved widgets/groups; cannot create or change HA entity bindings |
 | `get_dashboard_change` | `dashboard:write` | Read status of a pending proposal |
 | `apply_dashboard_changes` | `dashboard:write` | Apply only a proposal approved in the Family Hub admin UI |
 
-Avoid a generic `update_dashboard(json)` tool. Dashboard changes must pass existing layout validators, custom-page rules, group membership checks and entity-offer checks. The proposal is shown in the admin UI as a human-readable before/after diff. Applying it requires a short-lived, single-use approval issued by the Family Hub UI; a model-generated tool call alone is not human approval.
+Avoid a generic `update_dashboard(json)` tool. Dashboard changes must pass existing layout validators, custom-page rules and group membership checks. MCP may reorder, resize, rename or hide existing approved widgets/groups, but may not add an entity, change an entity binding, change an entity's tap/action behavior, or enable a new data source. The proposal is shown in the admin UI as a human-readable before/after diff. Applying it requires a short-lived, single-use approval issued by the Family Hub UI; a model-generated tool call alone is not human approval. Adding or rebinding an entity remains an administrator-only action in the Family Hub UI.
 
 For ordinary list/calendar writes, an administrator can explicitly grant the relevant write scope. For destructive or bulk operations, require separate Family Hub UI approval rather than relying on the AI client to claim user approval.
 
@@ -163,6 +163,40 @@ If a service cannot safely support MCP without reaching into route-local state, 
 - Never log todo/note text, event titles/descriptions, family member names or full tool arguments. Audit only credential ID, tool name, scope, timestamp, outcome, resource type/opaque ID and coarse change summary.
 - Document that AI providers may process tool results under their own data-handling terms; Family Hub cannot control downstream retention.
 
+## 7.1 Dashboard entity and data exposure policy
+
+This policy is stricter than the Family Hub UI's general Home Assistant entity picker. The picker is not an MCP authorization list. **Deny by default; an entity being present in HA, offered by the picker, or already bound elsewhere does not make it eligible for MCP dashboard exposure.**
+
+### What MCP may change
+
+- MCP dashboard tools are layout-only: reorder, resize, rename or hide already-existing widgets and groups.
+- MCP cannot create bindings, add entities, replace entity IDs, change tap actions, or turn a read-only widget into a control.
+- An administrator must add/rebind entities and choose their presentation in the Family Hub UI. This is a separate, explicit approval boundary.
+- `dashboard:read` returns structure and safe widget metadata only. It does not return live entity states, history, attributes, entity registry/device registry data or diagnostic payloads.
+- `home:read` returns only a purpose-built, coarse Family Hub summary. It is not a way to enumerate entities or retrieve raw HA state.
+
+### Explicitly prohibited for MCP dashboard discovery, binding and output
+
+Never expose or allow MCP to add/rebind these domains or data classes, even if they are currently available in Family Hub:
+
+- **Physical access and security:** `lock`, `alarm_control_panel`, garage/door `cover`, gates, access-control systems, security panels, sirens and any entity whose operation can grant entry, disable protection or create a safety hazard.
+- **Cameras and surveillance:** `camera`, NVR streams/snapshots, doorbells, microphones, person detection, face recognition, recordings, camera URLs and image paths.
+- **Actuators and hazardous equipment:** `valve`, irrigation/water shutoff, `button`, `script`, `automation`, `scene` execution, `input_button`, `remote`, `siren`, garage motors, pumps and any arbitrary service/event execution. No device-control action is available through MCP.
+- **Presence and personal tracking:** `person`, `device_tracker`, geolocation, occupancy inferred from individual devices, arrival/departure history and individual movement patterns.
+- **Private communications and household content:** TTS messages, voice-assistant transcripts, media content/URLs, notification payloads, calendar descriptions/locations/attendees, To-do/note free text, family member identifiers beyond the minimum needed for the requested family feature, and raw event/list payloads.
+- **Sensitive diagnostics and internals:** raw HA attributes, entity/device/area registry records, integration diagnostics, logs, recorder/history, statistics series, tokens, credentials, internal IDs and configuration.
+
+### Allowed presentation data
+
+- The only candidate entity data for MCP-assisted dashboard planning is a **read-only, administrator-approved projection** of entities that an administrator has already bound for the Family Hub dashboard.
+- The projection contains only entity ID, administrator-approved display label, coarse domain/category, and a normalized display value/unit when explicitly supported. Never pass raw attributes or arbitrary state strings through.
+- Default-eligible categories are non-sensitive environmental/utility measurements (for example temperature, humidity, energy and power) and simple non-personal status indicators. Eligibility is determined by an explicit server-side allowlist of entity IDs and supported `device_class`/unit combinations, not by domain alone.
+- Exclude any sensor or binary sensor with personal, security, access, presence, health, financial, or occupancy semantics, regardless of its domain. Unknown or missing `device_class`, unsupported units, unrecognized state values, and unclassified entities are denied.
+- Do not expose history or trends in the initial MCP release. A current normalized value is the maximum permitted entity-data granularity.
+- Media players, climate devices, vacuums, lights, switches and scenes may exist as Family Hub widgets, but MCP receives neither their live state nor control capability in v1. It may only rearrange/hide their already-approved widget cards.
+
+The allowlist must be enforced server-side for every tool invocation and output serialization, not only in the prompt, UI or tool description. Re-check current administrator approval and binding on every request. Revocation or unbinding must take effect immediately. If classification is ambiguous, fail closed and omit the entity.
+
 ## 8. Threat model and required controls
 
 | Threat | Required mitigation |
@@ -176,7 +210,7 @@ If a service cannot safely support MCP without reaching into route-local state, 
 | Reverse-proxy spoofing | Reuse trusted-proxy IP boundary; ignore forwarded identity from untrusted peers |
 | Resource exhaustion | Per-token/global limits, bounded body/results, timeouts, concurrency caps |
 | Sensitive data leakage | Narrow output schemas, redacted logs, generic errors, no raw HA payloads |
-| Unsafe dashboard reconfiguration | Existing validators plus human-reviewed pending proposal and one-time approval |
+| Unsafe dashboard reconfiguration | Layout-only proposals; entity bindings and actions remain admin-UI-only; human-reviewed pending proposal and one-time approval |\n| Sensitive entity/data exposure | Deny-by-default entity-ID allowlist, typed value projection, no raw states/attributes/history, per-request authorization and immediate revocation |
 | Dependency/supply-chain risk | Official SDK, exact version pin, license review, lockfile, audit and protocol tests |
 
 ## 9. Implementation phases and acceptance gates
@@ -218,7 +252,7 @@ Device control is explicitly deferred to a separate security review. If later ap
 - Existing backend, web, security and E2E tests remain green.
 - New tests cover each tool's schema, scope, authorization, bounds, ownership checks and failure modes.
 - MCP is disabled by default and adds no listener/port.
-- No raw HA token, unrestricted HA service, arbitrary entity control or camera access is reachable through MCP.
+- No raw HA token, unrestricted HA service, arbitrary entity control or camera access is reachable through MCP.\n- MCP cannot add/rebind entities or alter widget actions; dashboard changes are layout-only.\n- Sensitive domains/data classes are denied; entity data uses a server-side allowlist and normalized projection, with no raw attributes or history.
 - Credential hashes are never exposed; revocation takes effect immediately.
 - Remote access requires HTTPS and respects trusted-proxy boundaries.
 - Audit logs contain no household free text or secrets.
