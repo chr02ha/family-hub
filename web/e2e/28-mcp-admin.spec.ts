@@ -49,7 +49,7 @@ test('MCP credentials can be created, shown once, listed and revoked from Admin'
   await dialog.getByLabel('Numele clientului').fill('ChatGPT');
   await expect(dialog.locator('fieldset input[type="checkbox"]:checked')).toHaveCount(0);
   await dialog.locator('fieldset input[type="checkbox"]').first().check();
-  await dialog.locator('fieldset input[type="checkbox"]').nth(2).check();
+  await dialog.locator('fieldset input[type="checkbox"]').nth(3).check();
   await dialog.getByRole('button', { name: 'Creează token' }).click();
 
   await expect(dialog.getByRole('heading', { name: 'Token nou – copiază-l acum' })).toBeVisible();
