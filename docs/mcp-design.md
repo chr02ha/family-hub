@@ -88,7 +88,7 @@ Each credential has a random high-entropy secret, non-secret display name and st
 - Support revoke/rotate without restarting Family Hub.
 - Never put secrets in URLs, query strings, logs, audit records, error messages or browser local storage.
 - Default to read-only scopes. Write scopes must be explicitly enabled by an administrator.
-- Do not create a broad `admin` or `ha:all` scope. No device-control scope in v1.
+- Do not create a broad `admin` or `ha:all` scope. Device control uses a separate `devices:control` scope and is never granted by default.
 
 Suggested scopes:
 
@@ -141,9 +141,9 @@ Tool names and schemas are versioned public API. Prefer stable, task-oriented to
 | `apply_dashboard_changes` | `dashboard:write` | Apply only a proposal approved in the Family Hub admin UI |
 | `set_light_state` | `devices:control` | Turn an explicitly approved light on/off or set supported brightness; no arbitrary service data |
 | `set_switch_state` | `devices:control` | Turn an explicitly approved, non-sensitive switch on/off; hard-denied equipment remains excluded |
-| `set_climate_target` | `devices:control` | Change an approved climate setpoint only within the configured comfort band and hard safety bounds |
+| `set_climate_target` | `devices:control` | Change an approved climate temperature setpoint only within the configured comfort band; no mode, preset, fan or swing changes |
 | `set_vacuum_state` | `devices:control` | Start/pause/return an explicitly approved vacuum using fixed actions |
-| `set_media_player_state` | `devices:control` | Play/pause/stop or set volume within configured limits; no media search, selection, URLs or content access |
+| `set_media_player_state` | `devices:control` | Play/pause/stop only; no volume changes, media search, selection, URLs or content access |
 
 Avoid a generic `update_dashboard(json)` tool. Dashboard changes must pass existing layout validators, custom-page rules and group membership checks. MCP may reorder, resize, rename or hide existing approved widgets/groups, but may not add an entity, change an entity binding, change an entity's tap/action behavior, or enable a new data source. The proposal is shown in the admin UI as a human-readable before/after diff. Applying it requires a short-lived, single-use approval issued by the Family Hub UI; a model-generated tool call alone is not human approval. Adding or rebinding an entity remains an administrator-only action in the Family Hub UI.
 
@@ -201,7 +201,7 @@ Never expose or allow MCP to add/rebind these domains or data classes, even if t
 - Read access is allowed by default for `light`, `switch`, `climate`, `vacuum`, and `media_player`, plus sensors classified strictly as temperature or humidity with supported units. This is read-only and does not grant any state-changing operation.
 - For temperature/humidity sensors, expose only the current normalized value and unit. No history, trends, raw attributes or arbitrary state strings.
 - For device categories, expose only the minimum state required to display the approved widget (for example on/off, HVAC mode/setpoint, vacuum status or media playback state). For media players, do not expose media content, URLs, titles, artwork, queue or metadata.
-- All other domains and sensor classes remain denied by default. `MCP_DASHBOARD_ALLOWED_DOMAINS` may be customized per deployment to add or remove otherwise eligible, non-sensitive read categories; `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` independently controls which eligible domains may be controlled. Both settings are restrictive allowlists, not HA proxies. They cannot override the hard-deny policy or replace per-entity administrator approval. Sensor access remains limited to temperature and humidity with explicit `device_class`/unit rules; energy/power sensors are excluded in v1. Unknown, missing or unsupported classifications fail closed.
+- All other domains and sensor classes remain denied by default. `MCP_DASHBOARD_ALLOWED_DOMAINS` may be customized per deployment to add or remove otherwise eligible, non-sensitive read categories; `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` independently controls which eligible domains may be controlled. Both settings are restrictive allowlists, not HA proxies. They cannot override the hard-deny policy or replace per-entity administrator approval. Control configuration only enables operations for which Family Hub has an explicit purpose-built tool; it cannot add arbitrary controllable domains. Sensor access remains limited to temperature and humidity with explicit `device_class`/unit rules; energy/power sensors are excluded in v1. Unknown, missing or unsupported classifications fail closed.
 - Do not expose entity history, trends, statistics or recorder data.
 - **Device control is available as an opt-in capability, disabled by default.** A server-side `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` setting and a separate `devices:control` scope must both permit the operation; each target must also be individually approved/bound by an administrator. Read permission never implies control permission. Expose only purpose-built actions with fixed schemas—never generic HA service calls. Hard-denied entities remain uncontrollable regardless of configuration.
 - Climate setpoint changes must stay within an administrator-defined comfort target band. Proposed defaults: target set by the administrator; maximum offset ±3 °C. Configuration may lower this offset but may never raise it above a hard ceiling of ±4 °C. Clamp and validate server-side on every call; do not allow MCP to modify the baseline or safety ceiling. Reject unsupported modes, out-of-range values and rapid repeated changes; audit the requested and applied bounded action without logging unrelated state.
