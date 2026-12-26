@@ -1069,5 +1069,14 @@
   "mcp.size": "Size",
   "mcp.hidden": "hidden",
   "mcp.visible": "visible",
-  "mcp.staleProposal": "This target no longer exists; proposal cannot be applied."
+  "mcp.staleProposal": "This target no longer exists; proposal cannot be applied.",
+  "mcp.safetyClass": "Safety classification",
+  "mcp.safetyUnclassified": "Unclassified — control blocked",
+  "mcp.safetyLighting": "Lighting",
+  "mcp.safetyVerifiedSwitch": "Verified safe switch (not a generic relay)",
+  "mcp.safetyClimate": "Climate control",
+  "mcp.safetyVacuum": "Vacuum",
+  "mcp.safetyMediaPlayer": "Media player",
+  "mcp.safetyCritical": "Safety-critical — permanently blocked",
+  "mcp.switchSafetyWarning": "Generic switches and relays are blocked by default. Select “Verified safe switch” only after physically verifying that this relay does not operate a pump, valve, irrigation, access, alarm, or other safety-critical equipment."
 }
