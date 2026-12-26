@@ -190,6 +190,17 @@ test('MCP shopping-list writes require lists:write and only add one validated it
     assert.equal(extra.data.result.isError, true);
     assert.equal(s.fake.todos.get('todo.notite')?.length ?? 0, 0);
 
+    const noteWriter = createMcpCredential(s.db, 'notes writer', ['lists:write']);
+    const notesProtocol = await initializeMcp(s.base, noteWriter.token);
+    const note = await mcpRpc(s.base, noteWriter.token, {
+      jsonrpc: '2.0', id: 7, method: 'tools/call',
+      params: { name: 'add_family_note', arguments: { item: 'Programare dentist' } },
+    }, notesProtocol);
+    assert.equal(note.data.result.isError, undefined);
+    assert.deepEqual(JSON.parse(note.data.result.content[0].text), { added: true, list: 'notes' });
+    assert.ok(s.fake.todos.get('todo.notite')?.some((item) => item.summary === 'Programare dentist'));
+    assert.equal(JSON.stringify(note.data).includes('Programare dentist'), false);
+
     const audit = (s.db.prepare('SELECT tool_name, scope, outcome FROM mcp_audit').all() as Array<{ tool_name: string; scope: string; outcome: string }>).map((row) => ({ ...row }));
     assert.ok(audit.some((row) => row.tool_name === 'add_shopping_item' && row.scope === 'lists:write' && row.outcome === 'success'));
     assert.equal(JSON.stringify(audit).includes('Lapte'), false);
