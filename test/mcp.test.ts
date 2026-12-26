@@ -85,7 +85,7 @@ test('MCP safety-class migration revokes every legacy device-control approval', 
     db.prepare("INSERT INTO mcp_device_bindings (binding_id, approved, climate_baseline, max_offset, updated_at) VALUES (?, 1, NULL, 3, ?)").run(binding.id, new Date().toISOString());
     migrate(db);
     const row = db.prepare('SELECT approved, safety_class FROM mcp_device_bindings WHERE binding_id = ?').get(binding.id) as { approved: number; safety_class: string };
-    assert.deepEqual(row, { approved: 0, safety_class: 'unclassified' });
+    assert.deepEqual({ ...row }, { approved: 0, safety_class: 'unclassified' });
   } finally { db.close(); }
 });
 
@@ -572,7 +572,10 @@ test('MCP device reads require an administrator-created binding; device control 
       assert.equal(s.fake.calls.length, callsBefore, `invalid climate limits case ${i} must not call Home Assistant`);
     }
     s.ha!.states.set('climate.thermostat', originalClimateState);
+    // Simulate legacy/corrupt persisted data that bypassed the current CHECK constraint.
+    s.db.exec('PRAGMA ignore_check_constraints = ON');
     s.db.prepare('UPDATE mcp_device_bindings SET max_offset = 5 WHERE binding_id = ?').run(climate.id);
+    s.db.exec('PRAGMA ignore_check_constraints = OFF');
     const callsBeforeInvalidOffset = s.fake.calls.length;
     const invalidOffset = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 66, method: 'tools/call',
@@ -640,7 +643,7 @@ test('MCP device approvals are per-binding, allowlisted and climate-bound', asyn
     });
     assert.equal(reclassifiedCritical.status, 200);
     const criticalRow = s.db.prepare('SELECT approved, safety_class FROM mcp_device_bindings WHERE binding_id = ?').get(genericRelay.id) as { approved: number; safety_class: string };
-    assert.deepEqual(criticalRow, { approved: 0, safety_class: 'safety_critical' }, 'changing classification revokes the previous control approval');
+    assert.deepEqual({ ...criticalRow }, { approved: 0, safety_class: 'safety_critical' }, 'changing classification revokes the previous control approval');
     const missingBaseline = await fetch(`${s.base}/api/admin/mcp/device-bindings/${climate.id}`, {
       method: 'PUT', headers, body: JSON.stringify({ approved: true, safety_class: 'climate' }),
     });
