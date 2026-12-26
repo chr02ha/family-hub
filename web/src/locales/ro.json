@@ -1055,5 +1055,15 @@
   "mcp.reject": "Respinge",
   "mcp.proposalApproved": "Propunere aprobată. Clientul AI o poate aplica o singură dată.",
   "mcp.proposalRejected": "Propunere respinsă.",
-  "mcp.proposalError": "Nu am putut actualiza propunerea."
+  "mcp.proposalError": "Nu am putut actualiza propunerea.",
+  "mcp.group": "Grup",
+  "mcp.widget": "Widget",
+  "mcp.style": "Stil",
+  "mcp.visibility": "Vizibilitate",
+  "mcp.order": "Ordine",
+  "mcp.label": "Etichetă",
+  "mcp.size": "Dimensiune",
+  "mcp.hidden": "ascuns",
+  "mcp.visible": "vizibil",
+  "mcp.staleProposal": "Această țintă nu mai există; propunerea nu poate fi aplicată."
 }
