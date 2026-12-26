@@ -1069,5 +1069,14 @@
   "mcp.size": "Dimensiune",
   "mcp.hidden": "ascuns",
   "mcp.visible": "vizibil",
-  "mcp.staleProposal": "Această țintă nu mai există; propunerea nu poate fi aplicată."
+  "mcp.staleProposal": "Această țintă nu mai există; propunerea nu poate fi aplicată.",
+  "mcp.safetyClass": "Clasificare de siguranță",
+  "mcp.safetyUnclassified": "Neclasificat — control blocat",
+  "mcp.safetyLighting": "Iluminat",
+  "mcp.safetyVerifiedSwitch": "Întrerupător verificat ca sigur (nu releu generic)",
+  "mcp.safetyClimate": "Climatizare",
+  "mcp.safetyVacuum": "Aspirator robot",
+  "mcp.safetyMediaPlayer": "Player media",
+  "mcp.safetyCritical": "Echipament critic — blocat permanent",
+  "mcp.switchSafetyWarning": "Întrerupătoarele și releele generice sunt blocate implicit. Selectează „Întrerupător verificat ca sigur” numai după ce verifici fizic că releul nu comandă o pompă, o valvă, irigații, acces, alarmă sau alt echipament critic pentru siguranță."
 }
