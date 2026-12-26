@@ -110,7 +110,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       return { available: true, calendarsAvailable: results.every((list) => list !== null), events };
     });
 
-  addReadTool(server, principal, 'lists:read', 'get_todo_overview',
+  addReadTool(server, db, principal, 'lists:read', 'get_todo_overview',
     'Read counts for the Family Hub shopping, notes and (when enabled) quote lists. Item text, due dates, UIDs and list entity IDs are never returned.',
     async () => {
       if (!ha?.connected) return { available: false, lists: [] };
@@ -128,7 +128,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       return { available: true, lists };
     });
 
-  addReadTool(server, principal, 'dashboard:read', 'get_dashboard_structure',
+  addReadTool(server, db, principal, 'dashboard:read', 'get_dashboard_structure',
     'Read a privacy-preserving summary of the existing Family Hub dashboard. Returns group layout style, item counts and broad eligible categories; no entity IDs, room names, internal IDs or raw states.',
     () => {
       const bindings = listBindings(db);
@@ -151,7 +151,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       return { main: { itemCount: mainItems.length, categories: categories(mainItems) }, groups };
     });
 
-  addReadTool(server, principal, 'devices:read', 'get_device_states',
+  addReadTool(server, db, principal, 'devices:read', 'get_device_states',
     'Read normalized current states from administrator-approved Family Hub bindings only. Supports configured lights, switches, climate, vacuum, media playback state, and temperature/humidity sensors. Never returns Home Assistant entity IDs or raw attributes.',
     () => {
       if (!ha?.connected) return { available: false, devices: [] };
@@ -164,7 +164,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       return { available: true, devices };
     });
 
-  addReadTool(server, principal, 'home:read', 'get_system_health',
+  addReadTool(server, db, principal, 'home:read', 'get_system_health',
     'Read coarse Family Hub service health only. Does not expose hostnames, addresses, configuration, logs, tokens or household data.',
     () => ({ familyHub: 'ok', homeAssistant: ha?.connected ? 'connected' : 'disconnected' }));
   return server;
