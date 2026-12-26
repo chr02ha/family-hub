@@ -9,13 +9,15 @@ export interface DeviceGroup {
   id: number;
   name: string | null;
   style: 'tiles' | 'icons';
+  sort_order: number;
+  hidden: boolean;
 }
 export const MAX_GROUPS = 12;
 export const STYLES = ['tiles', 'icons'] as const;
 export const groupPage = (id: number): string => `g${id}`;
 
 export function listGroups(db: Db): DeviceGroup[] {
-  return db.prepare('SELECT id, name, style FROM device_groups ORDER BY id').all() as unknown as DeviceGroup[];
+  return db.prepare('SELECT id, name, style, sort_order, hidden FROM device_groups ORDER BY sort_order, id').all() as unknown as DeviceGroup[];
 }
 
 export const getGroup = (db: Db, id: number): DeviceGroup | undefined => listGroups(db).find((g) => g.id === id);
@@ -39,7 +41,8 @@ export function validateGroup(input: unknown): { ok: true; value: { name?: strin
 }
 
 export function createGroup(db: Db, v: { name?: string | null; style?: DeviceGroup['style'] }): DeviceGroup {
-  const r = db.prepare('INSERT INTO device_groups (name, style, created_at) VALUES (?, ?, ?)').run(v.name ?? null, v.style ?? 'tiles', new Date().toISOString());
+  const order = (db.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM device_groups').get() as { n: number }).n;
+  const r = db.prepare('INSERT INTO device_groups (name, style, created_at, sort_order, hidden) VALUES (?, ?, ?, ?, 0)').run(v.name ?? null, v.style ?? 'tiles', new Date().toISOString(), order);
   return getGroup(db, Number(r.lastInsertRowid))!;
 }
 
