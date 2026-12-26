@@ -29,7 +29,7 @@
   ];
   const expiryOptions = [30, 90, 180, 365].map((days) => ({ value: String(days), label: t('mcp.days', { days }) }));
 
-  interface DeviceBinding { id: number; entity_id: string; domain: string; label: string | null; approved: boolean; climate_baseline: number | null; max_offset: number }
+  interface DeviceBinding { id: number; entity_id: string; domain: string; label: string | null; approved: boolean; safety_class: 'unclassified' | 'lighting' | 'verified_safe_switch' | 'climate' | 'vacuum' | 'media_player' | 'safety_critical'; climate_baseline: number | null; max_offset: number }
   interface DashboardProposal { id: string; credential_id: string; status: string; created_at: string; expires_at: string; changes: Array<Record<string, unknown>> }
   let credentials = $state<Credential[]>([]);
   let deviceBindings = $state<DeviceBinding[]>([]);
@@ -119,12 +119,23 @@
     }
   }
 
-  async function updateDevice(binding: DeviceBinding, patch: Partial<Pick<DeviceBinding, 'approved' | 'climate_baseline' | 'max_offset'>>): Promise<void> {
+  function safetyClassForDomain(domain: string): DeviceBinding['safety_class'] | null {
+    if (domain === 'light') return 'lighting';
+    if (domain === 'switch') return 'verified_safe_switch';
+    if (domain === 'climate' || domain === 'vacuum' || domain === 'media_player') return domain;
+    return null;
+  }
+
+  function canApprove(binding: DeviceBinding): boolean {
+    return safetyClassForDomain(binding.domain) === binding.safety_class;
+  }
+
+  async function updateDevice(binding: DeviceBinding, patch: Partial<Pick<DeviceBinding, 'approved' | 'safety_class' | 'climate_baseline' | 'max_offset'>>): Promise<void> {
     error = '';
     try {
       await api(`/admin/mcp/device-bindings/${binding.id}`, {
         method: 'PUT',
-        body: { approved: patch.approved ?? binding.approved, climate_baseline: patch.climate_baseline ?? binding.climate_baseline, max_offset: patch.max_offset ?? binding.max_offset },
+        body: { approved: patch.approved ?? binding.approved, safety_class: patch.safety_class ?? binding.safety_class, climate_baseline: patch.climate_baseline ?? binding.climate_baseline, max_offset: patch.max_offset ?? binding.max_offset },
       });
       await load();
     } catch {
@@ -268,6 +279,18 @@
             <div class="credential-main">
               <strong>{binding.label || binding.entity_id}</strong>
               <small>{binding.domain}</small>
+              <label class="fh-label">{t('mcp.safetyClass')}
+                <select class="fh-input compact" value={binding.safety_class} onchange={(event) => updateDevice(binding, { safety_class: event.currentTarget.value as DeviceBinding['safety_class'], approved: false })}>
+                  <option value="unclassified">{t('mcp.safetyUnclassified')}</option>
+                  {#if binding.domain === 'light'}<option value="lighting">{t('mcp.safetyLighting')}</option>{/if}
+                  {#if binding.domain === 'switch'}<option value="verified_safe_switch">{t('mcp.safetyVerifiedSwitch')}</option>{/if}
+                  {#if binding.domain === 'climate'}<option value="climate">{t('mcp.safetyClimate')}</option>{/if}
+                  {#if binding.domain === 'vacuum'}<option value="vacuum">{t('mcp.safetyVacuum')}</option>{/if}
+                  {#if binding.domain === 'media_player'}<option value="media_player">{t('mcp.safetyMediaPlayer')}</option>{/if}
+                  <option value="safety_critical">{t('mcp.safetyCritical')}</option>
+                </select>
+              </label>
+              {#if binding.domain === 'switch'}<small>{t('mcp.switchSafetyWarning')}</small>{/if}
               {#if binding.domain === 'climate'}
                 <label class="fh-label">{t('mcp.climateBaseline')}
                   <input class="fh-input compact" type="number" min="5" max="35" step="0.5" value={binding.climate_baseline ?? ''} onchange={(event) => updateDevice(binding, { climate_baseline: event.currentTarget.value === '' ? null : Number(event.currentTarget.value) })} />
@@ -278,7 +301,7 @@
               {/if}
             </div>
             <label class="scope-option">
-              <input type="checkbox" checked={binding.approved} onchange={(event) => updateDevice(binding, { approved: event.currentTarget.checked })} />
+              <input type="checkbox" checked={binding.approved} disabled={!canApprove(binding)} onchange={(event) => updateDevice(binding, { approved: event.currentTarget.checked })} />
               <span><strong>{t('mcp.allowControl')}</strong></span>
             </label>
           </li>
