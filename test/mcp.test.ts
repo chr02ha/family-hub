@@ -326,7 +326,7 @@ test('MCP calendar writes create only family-wide events in the linked shared ca
   try {
     s.config.mcp.enabled = true;
     setCalendarLinks(s.db, [{ entity_id: 'calendar.family', member_id: null }]);
-    const writer = createMcpCredential(s.db, 'calendar writer', ['agenda:write']);
+    const writer = createMcpCredential(s.db, 'calendar writer', ['agenda:read', 'agenda:write']);
     const protocol = await initializeMcp(s.base, writer.token);
     const result = await mcpRpc(s.base, writer.token, {
       jsonrpc: '2.0', id: 51, method: 'tools/call',
@@ -335,6 +335,15 @@ test('MCP calendar writes create only family-wide events in the linked shared ca
     assert.equal(result.data.result.isError, undefined);
     assert.deepEqual(JSON.parse(result.data.result.content[0].text), { created: true, calendar: 'family' });
     assert.ok(s.fake.calls.some((call: any) => call.domain === 'calendar' && call.service === 'create_event' && call.entity_id === 'calendar.family'));
+    const agenda = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 52, method: 'tools/call', params: { name: 'get_family_agenda', arguments: {} } }, protocol);
+    const event = JSON.parse(agenda.data.result.content[0].text).events[0];
+    assert.ok(event.ref);
+    const updated = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 53, method: 'tools/call',
+      params: { name: 'update_calendar_event', arguments: { ref: event.ref, summary: 'Înot copii', all_day: false, start: '2026-12-27T10:30', end: '2026-12-27T11:30' } },
+    }, protocol);
+    assert.equal(updated.data.result.isError, undefined);
+    assert.ok(s.fake.calls.some((call: any) => call.domain === 'calendar' && call.service === 'update' && call.entity_id === 'calendar.family'));
   } finally { await s.stop(); }
 });
 
