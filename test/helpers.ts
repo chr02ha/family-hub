@@ -40,9 +40,9 @@ export function waitFor(cond: () => boolean, ms = 3000): Promise<void> {
   });
 }
 
-export async function startStack(opts: { weatherFeatures?: number; notesList?: boolean; quotes?: boolean; withHa?: boolean; now?: () => Date; onFamilyChange?: () => void; frame?: PhotoFrame | null } = {}) {
+export async function startStack(opts: { weatherFeatures?: number; notesList?: boolean; climate?: boolean; quotes?: boolean; withHa?: boolean; now?: () => Date; onFamilyChange?: () => void; frame?: PhotoFrame | null } = {}) {
   const token = randomToken();
-  const fake = await startFakeHa({ token, weatherFeatures: opts.weatherFeatures, notesList: opts.notesList });
+  const fake = await startFakeHa({ token, weatherFeatures: opts.weatherFeatures, notesList: opts.notesList, climate: opts.climate });
   const db = openDb(':memory:');
   migrate(db);
   // The thought-of-the-day fill (60 add_item calls) runs in the background; only tests that ask for it get it.
