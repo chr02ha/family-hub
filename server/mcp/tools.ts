@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { listBindings } from '../bindings.ts';
 import type { Config } from '../config.ts';
 import type { Db } from '../db.ts';
-import { listCalendarLinks } from '../agenda.ts';
+import { CAL_CREATE, listCalendarLinks, targetCalendar, validateEvent } from '../agenda.ts';
 import { listGroups } from '../groups.ts';
 import { HaCalendar } from '../ha/calendar.ts';
 import type { HaClient, HaState } from '../ha/client.ts';
@@ -92,6 +92,7 @@ function addReadTool(server: McpServer, db: Db, principal: McpPrincipal, scope: 
     }
   });
 }
+function bindingsForProposal(db: Db, id: number): ReturnType<typeof listBindings>[number] | null { return listBindings(db).find((b) => b.id === id) ?? null; }
 function todoEntity(ha: HaClient, settings: ReturnType<typeof readSettings>, kind: 'shopping' | 'note' | 'quote'): string | null {
   const selected = kind === 'shopping' ? settings.todo_shopping : kind === 'note' ? settings.todo_notes : settings.todo_quotes;
   if (selected) return ha.states.has(selected) && selected.startsWith('todo.') ? selected : null;
@@ -214,5 +215,222 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
   addReadTool(server, db, principal, 'home:read', 'get_system_health',
     'Read coarse Family Hub service health only. Does not expose hostnames, addresses, configuration, logs, tokens or household data.',
     () => ({ familyHub: 'ok', homeAssistant: ha?.connected ? 'connected' : 'disconnected' }));
+
+  // Calendar creation is deliberately family-wide: MCP cannot choose a member calendar or attach
+  // descriptions, locations, attendees, or arbitrary tags.
+  if (principal.scopes.includes('agenda:write')) {
+    server.registerTool('create_calendar_event', {
+      description: 'Create one family-wide event in the administrator-linked shared calendar. Only title and times are accepted; no location, description, attendees, or member routing.',
+      inputSchema: z.object({
+        summary: z.string().trim().min(1).max(100).refine((v) => !/[\\u0000-\\u001f\\u007f]/.test(v)),
+        all_day: z.boolean(),
+        start: z.string().min(10).max(32),
+        end: z.string().min(10).max(32),
+      }).strict(),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    }, async (input) => {
+      try {
+        if (!ha?.connected || !config.ha.restUrl) throw new Error('unavailable');
+        const validated = validateEvent(input, readSettings(db).time_zone || 'UTC');
+        if (!validated.ok) throw new Error('invalid_event');
+        const calendar = new HaCalendar(ha, config.ha.restUrl, config.ha.token);
+        const target = targetCalendar(listCalendarLinks(db), null, (id) => (calendar.features(id) & CAL_CREATE) !== 0);
+        if (!target) throw new Error('no_shared_calendar');
+        await calendar.create(target.entity_id, validated.value);
+        recordMcpAudit(db, principal.id, 'create_calendar_event', 'agenda:write', 'success', deps.now?.() ?? new Date());
+        return { content: [{ type: 'text', text: JSON.stringify({ created: true, calendar: 'family' }) }] };
+      } catch {
+        try { recordMcpAudit(db, principal.id, 'create_calendar_event', 'agenda:write', 'error'); } catch { /* metadata only */ }
+        throw new Error('temporarily_unavailable');
+      }
+    });
+  }
+
+  // Dashboard proposals are intentionally limited to existing groups/bindings. No entity binding,
+  // entity ID, widget action, data source, or raw HA state can be added or changed.
+  const proposalRef = (id: string): string => createHash('sha256')
+    .update('family-hub:mcp:proposal:v1\\0').update(principal.id).update('\\0').update(id)
+    .digest('base64url').slice(0, 22);
+  if (principal.scopes.includes('dashboard:write')) {
+    server.registerTool('propose_dashboard_changes', {
+      description: 'Propose layout-only changes to existing approved dashboard groups and bindings. Every proposal requires approval in the Family Hub Admin UI before it can be applied.',
+      inputSchema: z.object({
+        changes: z.array(z.object({
+          ref: z.string().min(20).max(32),
+          name: z.string().trim().min(1).max(40).optional(),
+          style: z.enum(['tiles', 'icons']).optional(),
+          label: z.string().trim().min(1).max(40).optional(),
+          size: z.enum(['s', 'w', 'l']).nullable().optional(),
+        }).strict()).min(1).max(30),
+      }).strict(),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    }, async ({ changes }) => {
+      try {
+        const groups = listGroups(db), bindings = listBindings(db);
+        const normalized: Array<Record<string, unknown>> = [];
+        for (const change of changes) {
+          const group = groups.find((g) => proposalRef('group:' + g.id) === change.ref);
+          if (group) {
+            if (change.label !== undefined || change.size !== undefined || (change.name === undefined && change.style === undefined)) throw new Error('invalid_change');
+            normalized.push({ kind: 'group', id: group.id, ...(change.name !== undefined ? { name: change.name } : {}), ...(change.style !== undefined ? { style: change.style } : {}) });
+            continue;
+          }
+          const binding = bindings.find((b) => proposalRef('binding:' + b.id) === change.ref);
+          if (!binding || change.name !== undefined || change.style !== undefined || (change.label === undefined && change.size === undefined)) throw new Error('invalid_change');
+          const state = ha?.states.get(binding.entity_id);
+          const domain = binding.entity_id.split('.')[0] ?? '';
+          if (!state || hardDenied(binding, state) || (domain !== 'sensor' && !config.mcp.dashboardAllowedDomains.includes(domain)) || (domain === 'sensor' && !sensorProjection(state))) throw new Error('not_eligible');
+          normalized.push({ kind: 'binding', id: binding.id, ...(change.label !== undefined ? { label: change.label } : {}), ...(change.size !== undefined ? { size: change.size } : {}) });
+        }
+        const id = randomUUID(), now = deps.now?.() ?? new Date(), expires = new Date(now.getTime() + 15 * 60_000);
+        db.prepare('INSERT INTO mcp_dashboard_proposals (id, credential_id, proposal_json, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(id, principal.id, JSON.stringify({ changes: normalized }), 'pending', now.toISOString(), expires.toISOString());
+        recordMcpAudit(db, principal.id, 'propose_dashboard_changes', 'dashboard:write', 'success', now);
+        return { content: [{ type: 'text', text: JSON.stringify({ proposal: proposalRef(id), status: 'pending', expires_at: expires.toISOString(), change_count: normalized.length }) }] };
+      } catch {
+        try { recordMcpAudit(db, principal.id, 'propose_dashboard_changes', 'dashboard:write', 'error'); } catch { /* metadata only */ }
+        throw new Error('invalid_or_unavailable');
+      }
+    });
+
+    server.registerTool('get_dashboard_change', {
+      description: 'Check whether one of this client’s dashboard proposals is pending, approved, rejected, applied, or expired. Does not return private dashboard data.',
+      inputSchema: z.object({ proposal: z.string().min(20).max(32) }).strict(),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    }, async ({ proposal }) => {
+      const rows = db.prepare('SELECT id, status, expires_at FROM mcp_dashboard_proposals WHERE credential_id = ?')
+        .all(principal.id) as Array<{ id: string; status: string; expires_at: string }>;
+      const row = rows.find((r) => proposalRef(r.id) === proposal);
+      if (!row) throw new Error('not_found');
+      const status = row.status === 'pending' && Date.parse(row.expires_at) <= (deps.now?.() ?? new Date()).getTime() ? 'expired' : row.status;
+      recordMcpAudit(db, principal.id, 'get_dashboard_change', 'dashboard:write', 'success', deps.now?.() ?? new Date());
+      return { content: [{ type: 'text', text: JSON.stringify({ status }) }] };
+    });
+
+    server.registerTool('apply_dashboard_changes', {
+      description: 'Apply a dashboard proposal only after an administrator has approved it in the Family Hub Admin UI. Approval is short-lived and single-use.',
+      inputSchema: z.object({ proposal: z.string().min(20).max(32) }).strict(),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    }, async ({ proposal }) => {
+      const rows = db.prepare('SELECT id, proposal_json, status, expires_at FROM mcp_dashboard_proposals WHERE credential_id = ?')
+        .all(principal.id) as Array<{ id: string; proposal_json: string; status: string; expires_at: string }>;
+      const row = rows.find((r) => proposalRef(r.id) === proposal);
+      const now = deps.now?.() ?? new Date();
+      if (!row || row.status !== 'approved' || Date.parse(row.expires_at) <= now.getTime()) throw new Error('approval_required');
+      try {
+        const parsed = JSON.parse(row.proposal_json) as { changes?: Array<Record<string, unknown>> };
+        if (!Array.isArray(parsed.changes) || parsed.changes.length < 1 || parsed.changes.length > 30) throw new Error('invalid_proposal');
+        db.exec('BEGIN');
+        for (const change of parsed.changes) {
+          if (change.kind === 'group') {
+            const id = Number(change.id);
+            if (!listGroups(db).some((g) => g.id === id)) throw new Error('stale_proposal');
+            const cur = listGroups(db).find((g) => g.id === id)!;
+            db.prepare('UPDATE device_groups SET name = ?, style = ? WHERE id = ?')
+              .run(change.name ?? cur.name, change.style ?? cur.style, id);
+          } else if (change.kind === 'binding') {
+            const id = Number(change.id);
+            const cur = bindingsForProposal(db, id);
+            if (!cur) throw new Error('stale_proposal');
+            db.prepare('UPDATE ha_bindings SET label = ?, size = ? WHERE id = ?')
+              .run(change.label ?? cur.label, change.size !== undefined ? change.size : cur.size, id);
+          } else throw new Error('invalid_proposal');
+        }
+        db.prepare("UPDATE mcp_dashboard_proposals SET status = 'applied', applied_at = ? WHERE id = ? AND status = 'approved'")
+          .run(now.toISOString(), row.id);
+        db.exec('COMMIT');
+        recordMcpAudit(db, principal.id, 'apply_dashboard_changes', 'dashboard:write', 'success', now);
+        return { content: [{ type: 'text', text: JSON.stringify({ applied: true }) }] };
+      } catch {
+        try { db.exec('ROLLBACK'); } catch { /* transaction may already be closed */ }
+        try { recordMcpAudit(db, principal.id, 'apply_dashboard_changes', 'dashboard:write', 'error'); } catch { /* metadata only */ }
+        throw new Error('temporarily_unavailable');
+      }
+    });
+  }
+
+  // Device control is available only when the token scope, deployment allowlist, and a separate
+  // per-binding administrator approval all agree. The HA target is resolved server-side.
+  const controlBuckets = new Map<string, { started: number; count: number }>();
+  const controlAllowed = (id: string, now: number): boolean => {
+    let b = controlBuckets.get(id);
+    if (!b || now - b.started >= 60_000) { b = { started: now, count: 0 }; controlBuckets.set(id, b); }
+    if (b.count >= 8) return false;
+    b.count++;
+    return true;
+  };
+  const authorizedBinding = (ref: string, domain: string) => {
+    if (!ha?.connected || !principal.scopes.includes('devices:control') || !config.mcp.deviceControlAllowedDomains.includes(domain)) return null;
+    const binding = listBindings(db).find((b) => opaqueRef(principal.id, 'binding', b.id) === ref);
+    if (!binding || binding.entity_id.split('.')[0] !== domain) return null;
+    const state = ha.states.get(binding.entity_id);
+    if (!state || hardDenied(binding, state)) return null;
+    const approval = db.prepare('SELECT approved, climate_baseline, max_offset FROM mcp_device_bindings WHERE binding_id = ?')
+      .get(binding.id) as { approved: number; climate_baseline: number | null; max_offset: number } | undefined;
+    if (!approval || approval.approved !== 1) return null;
+    return { binding, state, approval };
+  };
+  const registerControl = (name: string, domain: string, schema: z.ZodType, run: (entity: string, state: HaState, input: Record<string, unknown>, policy: { climate_baseline: number | null; max_offset: number }) => Promise<unknown>) => {
+    if (!principal.scopes.includes('devices:control') || !config.mcp.deviceControlAllowedDomains.includes(domain)) return;
+    server.registerTool(name, {
+      description: 'Control one individually approved Family Hub binding using a fixed, purpose-built action. Raw Home Assistant entity IDs and arbitrary service data are never accepted.',
+      inputSchema: schema,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    }, async (input: Record<string, unknown>) => {
+      try {
+        if (!controlAllowed(principal.id, (deps.now?.() ?? new Date()).getTime())) throw new Error('rate_limited');
+        const ref = typeof input.ref === 'string' ? input.ref : '';
+        const authorized = authorizedBinding(ref, domain);
+        if (!authorized) throw new Error('not_authorized');
+        const result = await run(authorized.binding.entity_id, authorized.state, input, authorized.approval);
+        recordMcpAudit(db, principal.id, name, 'devices:control', 'success', deps.now?.() ?? new Date());
+        return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+      } catch {
+        try { recordMcpAudit(db, principal.id, name, 'devices:control', 'error'); } catch { /* metadata only */ }
+        throw new Error('temporarily_unavailable');
+      }
+    });
+  };
+  registerControl('set_light_state', 'light', z.object({ ref: z.string().min(20).max(32), state: z.enum(['on', 'off']), brightness: z.number().int().min(1).max(255).optional() }).strict(),
+    async (entity, _state, input) => {
+      const service = input.state === 'on' ? 'turn_on' : 'turn_off';
+      await ha!.callService('light', service, service === 'turn_on' && input.brightness ? { brightness: input.brightness } : {}, entity);
+      return { applied: true, category: 'light', state: input.state };
+    });
+  registerControl('set_switch_state', 'switch', z.object({ ref: z.string().min(20).max(32), state: z.enum(['on', 'off']) }).strict(),
+    async (entity, _state, input) => {
+      await ha!.callService('switch', input.state === 'on' ? 'turn_on' : 'turn_off', {}, entity);
+      return { applied: true, category: 'switch', state: input.state };
+    });
+  registerControl('set_climate_target', 'climate', z.object({ ref: z.string().min(20).max(32), temperature: z.number().min(5).max(35) }).strict(),
+    async (entity, state, input, policy) => {
+      const baseline = policy.climate_baseline, offset = Math.min(4, Math.max(0, policy.max_offset));
+      if (baseline === null || !Number.isFinite(baseline)) throw new Error('baseline_required');
+      const min = Math.max(5, Number(state.attributes.min_temp ?? 5), baseline - offset);
+      const max = Math.min(35, Number(state.attributes.max_temp ?? 35), baseline + offset);
+      const requested = Number(input.temperature);
+      if (requested < min || requested > max || !Number.isFinite(requested)) throw new Error('outside_comfort_band');
+      await ha!.callService('climate', 'set_temperature', { temperature: requested }, entity);
+      return { applied: true, category: 'climate', temperature: requested };
+    });
+  registerControl('set_vacuum_state', 'vacuum', z.object({ ref: z.string().min(20).max(32), action: z.enum(['start', 'pause', 'return']) }).strict(),
+    async (entity, state, input) => {
+      const features = Number(state.attributes.supported_features ?? 0);
+      const map = { start: { bit: 8192, service: 'start' }, pause: { bit: 4, service: 'pause' }, return: { bit: 16, service: 'return_to_base' } } as const;
+      const selected = map[input.action as keyof typeof map];
+      if (!(features & selected.bit)) throw new Error('unsupported_action');
+      await ha!.callService('vacuum', selected.service, {}, entity);
+      return { applied: true, category: 'vacuum', action: input.action };
+    });
+  registerControl('set_media_player_state', 'media_player', z.object({ ref: z.string().min(20).max(32), action: z.enum(['play', 'pause', 'stop']) }).strict(),
+    async (entity, state, input) => {
+      const features = Number(state.attributes.supported_features ?? 0);
+      const map = { play: { bit: 16384, service: 'media_play' }, pause: { bit: 1, service: 'media_pause' }, stop: { bit: 4096, service: 'media_stop' } } as const;
+      const selected = map[input.action as keyof typeof map];
+      if (!(features & selected.bit)) throw new Error('unsupported_action');
+      await ha!.callService('media_player', selected.service, {}, entity);
+      return { applied: true, category: 'media_player', action: input.action };
+    });
+
   return server;
 }
