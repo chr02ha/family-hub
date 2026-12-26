@@ -395,7 +395,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         .all(principal.id) as Array<{ id: string; status: string; expires_at: string }>;
       const row = rows.find((r) => proposalRef(r.id) === proposal);
       if (!row) throw new Error('not_found');
-      const status = row.status === 'pending' && Date.parse(row.expires_at) <= (deps.now?.() ?? new Date()).getTime() ? 'expired' : row.status;
+      const status = ['pending', 'approved'].includes(row.status) && Date.parse(row.expires_at) <= (deps.now?.() ?? new Date()).getTime() ? 'expired' : row.status;
       recordMcpAudit(db, principal.id, 'get_dashboard_change', 'dashboard:write', 'success', deps.now?.() ?? new Date());
       return { content: [{ type: 'text', text: JSON.stringify({ status }) }] };
     });
