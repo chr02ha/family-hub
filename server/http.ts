@@ -51,6 +51,8 @@ import { HOME_KEYS, homeEntities } from './home-config.ts';
 import type { ViewContext } from './dashboard.ts';
 import type { PhotoFrame } from './photos.ts';
 import { HaCalendar } from './ha/calendar.ts';
+import { authenticateMcpCredential } from './mcp/credentials.ts';
+import { handleMcpRequest } from './mcp/transport.ts';
 
 export interface AppDeps {
   config: Config;
@@ -175,6 +177,50 @@ export function createApp(deps: AppDeps): App {
   const clients = new Set<ServerResponse>();
   let restoring = false;
   const staticRoot = resolve(config.staticDir);
+  const mcpRate = new Map<string, { started: number; count: number }>();
+  const mcpRateAllowed = (id: string): boolean => {
+    const now = Date.now();
+    let bucket = mcpRate.get(id);
+    if (!bucket || now - bucket.started >= 60_000) { bucket = { started: now, count: 0 }; mcpRate.set(id, bucket); }
+    if (bucket.count >= 60) return false;
+    bucket.count++;
+    if (mcpRate.size > 512) for (const [key, value] of mcpRate) if (now - value.started >= 60_000) mcpRate.delete(key);
+    return true;
+  };
+  const validMcpOrigin = (origin: string, req: IncomingMessage): boolean => {
+    try {
+      const secure = actorOf(req) === 'ingress' || isSecure(req);
+      const parsed = new URL(origin);
+      const host = req.headers.host;
+      if (!host || parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) return false;
+      const protocol = secure ? 'https:' : 'http:';
+      return parsed.protocol === protocol && parsed.host.toLowerCase() === new URL(protocol + '//' + host).host.toLowerCase();
+    } catch { return false; }
+  };
+  const mcpRoute = async (req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> => {
+    if (url.pathname !== '/mcp') return false;
+    if (!config.mcp.enabled) throw new HttpError(404, 'not_found');
+    const method = req.method ?? 'GET';
+    if (method !== 'POST' && method !== 'GET') throw new HttpError(405, 'method_not_allowed');
+    if (actorOf(req) !== 'ingress' && !isSecure(req)) throw new HttpError(403, 'https_required');
+    const origin = req.headers.origin;
+    if (origin !== undefined && (typeof origin !== 'string' || !validMcpOrigin(origin, req))) throw new HttpError(403, 'origin_not_allowed');
+    const authorization = req.headers.authorization;
+    const match = typeof authorization === 'string' ? /^Bearer (fh_mcp_[A-Za-z0-9_-]{43})$/.exec(authorization) : null;
+    const principal = match ? authenticateMcpCredential(db, match[1]) : null;
+    if (!principal) {
+      res.writeHead(401, { ...SECURITY_HEADERS, 'www-authenticate': 'Bearer', 'cache-control': 'no-store' });
+      res.end(); return true;
+    }
+    if (!mcpRateAllowed(principal.id)) {
+      res.writeHead(429, { ...SECURITY_HEADERS, 'retry-after': '60', 'cache-control': 'no-store' });
+      res.end(); return true;
+    }
+    res.setHeader('cache-control', 'no-store');
+    res.setHeader('x-content-type-options', 'nosniff');
+    await handleMcpRequest(req, res, { db, config, ha, principal, log, now: deps.now });
+    return true;
+  };
 
   const broadcast = (event: string, data: unknown): void => {
     const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -836,6 +882,7 @@ export function createApp(deps: AppDeps): App {
         }
         screens.track(screen, res);
       }
+      if (await mcpRoute(req, res, url)) return;
       if (await route(req, res, url)) return;
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed');
       serveStatic(req, res, url.pathname);

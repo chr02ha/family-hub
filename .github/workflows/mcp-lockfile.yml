@@ -1,0 +1,23 @@
+name: Generate MCP dependency lock
+on:
+  push:
+    branches:
+      - feat/mcp-secure-foundation
+permissions:
+  contents: read
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Resolve exact dependency lock without running package scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcp-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 1

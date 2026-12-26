@@ -1,0 +1,18 @@
+import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Config } from '../config.ts';
+import type { Db } from '../db.ts';
+import type { HaClient } from '../ha/client.ts';
+import type { McpPrincipal } from './credentials.ts';
+import { readJson } from '../http-util.ts';
+import { createMcpServer } from './tools.ts';
+export interface McpRequestDeps { db: Db; config: Config; ha: HaClient | null; principal: McpPrincipal; now?: () => Date }
+export async function handleMcpRequest(req: IncomingMessage, res: ServerResponse, deps: McpRequestDeps): Promise<void> {
+  const server = createMcpServer(deps);
+  const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined, maxRequestBodySize: 64 * 1024 });
+  await server.connect(transport);
+  try {
+    const body = req.method === 'POST' ? await readJson(req, 64 * 1024) : undefined;
+    await transport.handleRequest(req, res, body);
+  } finally { await transport.close().catch(() => {}); }
+}

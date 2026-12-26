@@ -59,7 +59,7 @@ export async function startStack(opts: { weatherFeatures?: number; notesList?: b
     ingressPeer: '127.0.0.1', // tests connect from loopback, so loopback plays the Supervisor
     allowedHosts: [],
     ha: { mode: 'standalone', wsUrl: `ws://127.0.0.1:${fake.port}/api/websocket`, restUrl: `http://127.0.0.1:${fake.port}`, token },
-    mcp: { enabled: false },
+    mcp: { enabled: false, dashboardAllowedDomains: ['light', 'switch', 'climate', 'vacuum', 'media_player'], deviceControlAllowedDomains: [] },
   };
   const ha =
     opts.withHa === false
