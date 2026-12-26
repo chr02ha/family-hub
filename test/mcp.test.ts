@@ -25,6 +25,7 @@ test('MCP credentials store only a hash and return the bearer token once', () =>
     assert.equal(authenticateMcpCredential(db, created.token, 'devices:read', new Date('2026-12-26T10:01:00Z'))?.id, created.id);
     assert.equal(authenticateMcpCredential(db, created.token, 'agenda:read'), null);
     assert.equal(listMcpCredentials(db)[0]?.name, 'ChatGPT');
+    assert.equal(Date.parse(created.expires_at!), Date.parse('2027-03-26T10:00:00.000Z'));
     assert.equal(listMcpCredentials(db)[0] && 'token' in listMcpCredentials(db)[0]!, false);
   } finally { db.close(); }
 });
@@ -37,6 +38,7 @@ test('MCP credentials reject invalid scopes, duplicate scopes and invalid expiry
     assert.throws(() => createMcpCredential(db, 'AI', ['home:read'], 'not-a-date'), /invalid_expiry/);
     assert.throws(() => createMcpCredential(db, 'AI', ['home:read'], '2026-12-25T00:00:00Z', new Date('2026-12-26T00:00:00Z')), /invalid_expiry/);
     assert.throws(() => createMcpCredential(db, '   ', ['home:read']), /invalid_name/);
+    assert.throws(() => createMcpCredential(db, 'AI', ['home:read'], '2028-01-01T00:00:00Z', new Date('2026-12-26T00:00:00Z')), /invalid_expiry/);
   } finally { db.close(); }
 });
 

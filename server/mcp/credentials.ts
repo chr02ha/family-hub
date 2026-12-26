@@ -31,12 +31,10 @@ export interface CreatedMcpCredential extends McpCredentialSummary {
 
 const TOKEN_PREFIX = 'fh_mcp_';
 const TOKEN_RE = /^fh_mcp_[A-Za-z0-9_-]{43}$/;
+const DEFAULT_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const MAX_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
 const hashToken = (token: string): string => createHash('sha256').update(token, 'utf8').digest('hex');
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 function normalizeScopes(input: unknown): McpScope[] {
   if (!Array.isArray(input) || input.length < 1 || input.length > MCP_SCOPES.length) throw new Error('invalid_scopes');
   const scopes = [...new Set(input)];
@@ -49,8 +47,9 @@ function normalizeScopes(input: unknown): McpScope[] {
 function readScopes(raw: string): McpScope[] | null {
   try {
     const value: unknown = JSON.parse(raw);
-    if (!Array.isArray(value) || value.some((s) => typeof s !== 'string' || !(MCP_SCOPES as readonly string[]).includes(s))) return null;
-    return [...new Set(value)] as McpScope[];
+    if (!Array.isArray(value) || value.length < 1 || value.some((s) => typeof s !== 'string' || !(MCP_SCOPES as readonly string[]).includes(s))) return null;
+    const scopes = [...new Set(value)];
+    return scopes.length === value.length ? scopes as McpScope[] : null;
   } catch {
     return null;
   }
@@ -74,7 +73,7 @@ export function createMcpCredential(
   const name = typeof nameInput === 'string' ? nameInput.trim() : '';
   if (!name || name.length > 48 || /[\u0000-\u001f\u007f]/.test(name)) throw new Error('invalid_name');
   const scopes = normalizeScopes(scopesInput);
-  const expiry = validateExpiry(expiresAt, now);
+  const expiry = validateExpiry(expiresAt ?? new Date(now.getTime() + DEFAULT_TTL_MS).toISOString(), now);
   const token = TOKEN_PREFIX + randomBytes(32).toString('base64url');
   const id = randomUUID();
   const created = now.toISOString();
