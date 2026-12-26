@@ -165,7 +165,7 @@ If a service cannot safely support MCP without reaching into route-local state, 
 
 ## 7.1 Dashboard entity and data exposure policy
 
-This policy is stricter than the Family Hub UI's general Home Assistant entity picker. The picker is not an MCP authorization list. **Deny by default; an entity being present in HA, offered by the picker, or already bound elsewhere does not make it eligible for MCP dashboard exposure.**
+This policy is stricter than the Family Hub UI's general Home Assistant entity picker. The picker is not an MCP authorization list. **Deny by default, except for the narrow read-only defaults explicitly listed below.** An entity being present in HA, offered by the picker, or already bound elsewhere does not make it eligible for MCP dashboard exposure.
 
 ### What MCP may change
 
@@ -183,17 +183,19 @@ Never expose or allow MCP to add/rebind these domains or data classes, even if t
 - **Cameras and surveillance:** `camera`, NVR streams/snapshots, doorbells, microphones, person detection, face recognition, recordings, camera URLs and image paths.
 - **Actuators and hazardous equipment:** `valve`, irrigation/water shutoff, `button`, `script`, `automation`, `scene` execution, `input_button`, `remote`, `siren`, garage motors, pumps and any arbitrary service/event execution. No device-control action is available through MCP.
 - **Presence and personal tracking:** `person`, `device_tracker`, geolocation, occupancy inferred from individual devices, arrival/departure history and individual movement patterns.
-- **Private communications and household content:** TTS messages, voice-assistant transcripts, media content/URLs, notification payloads, calendar descriptions/locations/attendees, To-do/note free text, family member identifiers beyond the minimum needed for the requested family feature, and raw event/list payloads.\n- **Home layout and occupancy clues:** floorplan images, floorplan room names/coordinates, room-level temperature/humidity mappings, alarm/alert messages, and any widget content that reveals who is home or which room is occupied.
+- **Private communications and household content:** TTS messages, voice-assistant transcripts, media content/URLs, notification payloads, calendar descriptions/locations/attendees, To-do/note free text, family member identifiers beyond the minimum needed for the requested family feature, and raw event/list payloads.
+- **Home layout and occupancy clues:** floorplan images, floorplan room names/coordinates, room-level temperature/humidity mappings, alarm/alert messages, and any widget content that reveals who is home or which room is occupied.
 - **Sensitive diagnostics and internals:** raw HA attributes, entity/device/area registry records, integration diagnostics, logs, recorder/history, statistics series, tokens, credentials, internal IDs and configuration.
 
-### Allowed presentation data
+### Allowed presentation data and default read permissions
 
-- The only candidate entity data for MCP-assisted dashboard planning is a **read-only, administrator-approved projection** of entities that an administrator has already bound for the Family Hub dashboard.
-- The projection contains only entity ID, administrator-approved display label, coarse domain/category, and a normalized display value/unit when explicitly supported. Never pass raw attributes or arbitrary state strings through.
-- Default-eligible categories are non-sensitive environmental/utility measurements (for example temperature, humidity, energy and power) and simple non-personal status indicators. Eligibility is determined by an explicit server-side allowlist of entity IDs and supported `device_class`/unit combinations, not by domain alone.
-- Exclude any sensor or binary sensor with personal, security, access, presence, health, financial, or occupancy semantics, regardless of its domain. Unknown or missing `device_class`, unsupported units, unrecognized state values, and unclassified entities are denied.
-- Do not expose history or trends in the initial MCP release. A current normalized value is the maximum permitted entity-data granularity.
-- Control is a separate capability, disabled by default and governed by a distinct configuration such as `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` plus separate per-token scopes. Do not enable it merely because a domain is allowed for reading. If enabled in a later reviewed phase, expose only purpose-built actions for explicitly approved entity bindings; never generic HA service calls. Hard-denied entities remain uncontrollable regardless of configuration.
+- The only entity-related information MCP may receive is an **opaque reference** to an administrator-approved binding, its administrator-authored display label, broad widget category, and the narrowly permitted current state projection below. Do not return raw HA entity IDs, device IDs, area IDs or registry metadata.
+- Read access is allowed by default for `light`, `switch`, `climate`, `vacuum`, and `media_player`, plus sensors classified strictly as temperature or humidity with supported units. This is read-only and does not grant any state-changing operation.
+- For temperature/humidity sensors, expose only the current normalized value and unit. No history, trends, raw attributes or arbitrary state strings.
+- For device categories, expose only the minimum state required to display the approved widget (for example on/off, HVAC mode/setpoint, vacuum status or media playback state). No media content, URLs, titles, artwork, queue, or metadata.
+- All other domains and sensor classes remain denied by default. A server-side configuration allowlist, proposed as `MCP_DASHBOARD_ALLOWED_DOMAINS` with explicit sensor `device_class`/unit rules, may further restrict these defaults but must never override the hard-deny policy. Unknown, missing or unsupported classifications fail closed.
+- Do not expose entity history, trends, statistics or recorder data.
+- **Device control is separate and disabled by default.** A future `MCP_DEVICE_CONTROL_ALLOWED_DOMAINS` setting and separate per-token control scopes may enable only purpose-built actions for explicitly approved entity bindings, after a separate security review. Read permission never implies control permission. Never provide generic HA service calls. Hard-denied entities remain uncontrollable regardless of configuration.
 
 The allowlist must be enforced server-side for every tool invocation and output serialization, not only in the prompt, UI or tool description. Re-check current administrator approval and binding on every request. Revocation or unbinding must take effect immediately. If classification is ambiguous, fail closed and omit the entity.
 
@@ -210,7 +212,8 @@ The allowlist must be enforced server-side for every tool invocation and output 
 | Reverse-proxy spoofing | Reuse trusted-proxy IP boundary; ignore forwarded identity from untrusted peers |
 | Resource exhaustion | Per-token/global limits, bounded body/results, timeouts, concurrency caps |
 | Sensitive data leakage | Narrow output schemas, redacted logs, generic errors, no raw HA payloads |
-| Unsafe dashboard reconfiguration | Layout-only proposals; entity bindings and actions remain admin-UI-only; human-reviewed pending proposal and one-time approval |\n| Sensitive entity/data exposure | Deny-by-default entity-ID allowlist, typed value projection, no raw states/attributes/history, per-request authorization and immediate revocation |
+| Unsafe dashboard reconfiguration | Layout-only proposals; entity bindings and actions remain admin-UI-only; human-reviewed pending proposal and one-time approval |
+| Sensitive entity/data exposure | Deny-by-default entity-ID allowlist, typed value projection, no raw states/attributes/history, per-request authorization and immediate revocation |
 | Dependency/supply-chain risk | Official SDK, exact version pin, license review, lockfile, audit and protocol tests |
 
 ## 9. Implementation phases and acceptance gates
@@ -252,7 +255,10 @@ Device control is explicitly deferred to a separate security review. If later ap
 - Existing backend, web, security and E2E tests remain green.
 - New tests cover each tool's schema, scope, authorization, bounds, ownership checks and failure modes.
 - MCP is disabled by default and adds no listener/port.
-- No raw HA token, unrestricted HA service, arbitrary entity control or camera access is reachable through MCP.\n- MCP cannot add/rebind entities or alter widget actions; dashboard changes are layout-only.\n- Only the default read categories are visible; control remains disabled unless separately configured and scoped.\n- Sensitive domains/data classes are hard-denied; entity data uses a server-side allowlist and normalized projection, with no raw attributes or history.
+- No raw HA token, unrestricted HA service, arbitrary entity control or camera access is reachable through MCP.
+- MCP cannot add/rebind entities or alter widget actions; dashboard changes are layout-only.
+- Only the default read categories are visible; control remains disabled unless separately configured and scoped.
+- Sensitive domains/data classes are hard-denied; entity data uses a server-side allowlist and normalized projection, with no raw attributes or history.
 - Credential hashes are never exposed; revocation takes effect immediately.
 - Remote access requires HTTPS and respects trusted-proxy boundaries.
 - Audit logs contain no household free text or secrets.
