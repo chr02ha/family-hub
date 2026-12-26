@@ -23,7 +23,7 @@ test('MCP credentials can be created, shown once, listed and revoked from Admin'
         last_used_at: null,
         token: 'fh_mcp_' + 'a'.repeat(43),
       };
-      stored = [{ ...item }];
+      stored = [{ id: item.id, name: item.name, scopes: item.scopes, created_at: item.created_at, expires_at: item.expires_at, revoked_at: null, last_used_at: null }];
       await route.fulfill({ status: 201, json: item });
       return;
     }
@@ -55,6 +55,8 @@ test('MCP credentials can be created, shown once, listed and revoked from Admin'
   await expect(dialog.locator('#mcp-token')).toHaveValue('fh_mcp_' + 'a'.repeat(43));
   expect(createdBody).toMatchObject({ name: 'ChatGPT', scopes: ['agenda:read'] });
   await expect(dialog.getByText('ChatGPT', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Am salvat tokenul' }).click();
+  await expect(dialog.locator('#mcp-token')).toHaveCount(0);
 
   await dialog.getByRole('button', { name: 'Revocă' }).click();
   await dialog.getByRole('button', { name: 'Confirmă revocarea' }).click();
