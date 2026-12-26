@@ -4,11 +4,14 @@ import type { Db } from '../db.ts';
 /** Explicit, narrowly scoped MCP permissions. Device control and destructive list operations are not exposed. */
 export const MCP_SCOPES = [
   'agenda:read',
+  'agenda:write',
   'lists:read',
   'lists:write',
   'dashboard:read',
+  'dashboard:write',
   'home:read',
   'devices:read',
+  'devices:control',
 ] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
