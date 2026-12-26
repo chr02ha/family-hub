@@ -17,7 +17,7 @@ export const STYLES = ['tiles', 'icons'] as const;
 export const groupPage = (id: number): string => `g${id}`;
 
 export function listGroups(db: Db): DeviceGroup[] {
-  return db.prepare('SELECT id, name, style, sort_order, hidden FROM device_groups ORDER BY sort_order, id').all() as unknown as DeviceGroup[];
+  return db.prepare('SELECT id, name, style, sort_order, hidden FROM device_groups ORDER BY sort_order, id').all().map((r) => { const row = r as Record<string, unknown>; return { ...row, hidden: row.hidden === 1 } as unknown as DeviceGroup; });
 }
 
 export const getGroup = (db: Db, id: number): DeviceGroup | undefined => listGroups(db).find((g) => g.id === id);
