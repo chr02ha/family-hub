@@ -37,7 +37,7 @@ function sensorProjection(state: HaState): { category: 'temperature' | 'humidity
 }
 function hardDenied(binding: ReturnType<typeof listBindings>[number], state: HaState): boolean {
   const text = `${binding.entity_id} ${binding.label ?? ''} ${typeof state.attributes.friendly_name === 'string' ? state.attributes.friendly_name : ''}`
-    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   return HARD_DENY_RE.test(text);
 }
 function projectDevice(binding: ReturnType<typeof listBindings>[number], state: HaState, principalId: string, allowed: readonly string[]): Record<string, unknown> | null {
@@ -114,7 +114,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     server.registerTool('add_shopping_item', {
       description: 'Add one item to the administrator-selected Family Hub shopping list. The tool cannot read list contents, choose another list, edit or delete items, or perform bulk operations. Returns only whether the item was added.',
       inputSchema: z.object({
-        item: z.string().trim().min(1).max(120).refine((value) => !/[\\u0000-\\u001f\\u007f]/.test(value), 'invalid_item'),
+        item: z.string().trim().min(1).max(120).refine((value) => !/[\u0000-\u001f\u007f]/.test(value), 'invalid_item'),
       }).strict(),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     }, async ({ item }) => {

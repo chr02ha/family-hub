@@ -1033,4 +1033,4 @@
   "mcp.limit": "You have reached the limit of 50 active tokens.",
   "mcp.scopeListsWrite": "Add to shopping list",
   "mcp.scopeListsWriteHint": "Can add one item to the configured shopping list. Cannot read, edit or delete items."
-}\n
+}

@@ -49,11 +49,12 @@ test('MCP credentials can be created, shown once, listed and revoked from Admin'
   await dialog.getByLabel('Numele clientului').fill('ChatGPT');
   await expect(dialog.locator('fieldset input[type="checkbox"]:checked')).toHaveCount(0);
   await dialog.locator('fieldset input[type="checkbox"]').first().check();
+  await dialog.locator('fieldset input[type="checkbox"]').nth(2).check();
   await dialog.getByRole('button', { name: 'Creează token' }).click();
 
   await expect(dialog.getByRole('heading', { name: 'Token nou – copiază-l acum' })).toBeVisible();
   await expect(dialog.locator('#mcp-token')).toHaveValue('fh_mcp_' + 'a'.repeat(43));
-  expect(createdBody).toMatchObject({ name: 'ChatGPT', scopes: ['agenda:read'] });
+  expect(createdBody).toMatchObject({ name: 'ChatGPT', scopes: ['agenda:read', 'lists:write'] });
   await expect(dialog.getByText('ChatGPT', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Am salvat tokenul' }).click();
   await expect(dialog.locator('#mcp-token')).toHaveCount(0);
