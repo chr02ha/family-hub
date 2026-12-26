@@ -18,7 +18,7 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
     const deviceCollection = path === '/api/admin/mcp/device-bindings';
     const devicePrefix = '/api/admin/mcp/device-bindings/';
     const deviceIdPath = path.startsWith(devicePrefix) ? path.slice(devicePrefix.length) : '';
-    const deviceItem = /^\\d+$/.test(deviceIdPath);
+    const deviceItem = deviceIdPath.length > 0 && [...deviceIdPath].every((char) => char >= '0' && char <= '9');
     const proposalCollection = path === '/api/admin/mcp/dashboard-proposals';
     const proposalPrefix = '/api/admin/mcp/dashboard-proposals/';
     const proposalParts = path.startsWith(proposalPrefix) ? path.slice(proposalPrefix.length).split('/') : [];
