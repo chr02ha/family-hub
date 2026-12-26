@@ -196,7 +196,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         return { ref: opaqueRef(principal.id, 'group', g.id), style: g.style, itemCount: items.length, categories: categories(items) };
       });
       const mainItems = bindings.filter((b) => b.page === 'main' && eligible(b));
-      const visibleBindings = bindings.filter(eligible).slice(0, 150).map((b) => { const domain = b.entity_id.split('.')[0] ?? ''; const state = ha!.states.get(b.entity_id)!; return { ref: opaqueRef(principal.id, 'binding', b.id), category: domain === 'sensor' ? sensorProjection(state)!.category : domain, label: b.label, size: b.size }; });
+      const visibleBindings = bindings.filter(eligible).slice(0, 150).map((b) => { const domain = b.entity_id.split('.')[0] ?? ''; const state = ha!.states.get(b.entity_id)!; return { ref: opaqueRef(principal.id, 'binding', b.id), category: domain === 'sensor' ? sensorProjection(state)!.category : domain, size: b.size }; });
       return { main: { itemCount: mainItems.length, categories: categories(mainItems) }, groups, bindings: visibleBindings };
     });
 
