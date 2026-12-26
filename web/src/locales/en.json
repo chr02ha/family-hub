@@ -1030,5 +1030,7 @@
   "mcp.createError": "Could not create the token. Check the details and try again.",
   "mcp.revokeError": "Could not revoke the token.",
   "mcp.copyError": "Clipboard unavailable. Select and copy the token manually.",
-  "mcp.limit": "You have reached the limit of 50 active tokens."
-}
+  "mcp.limit": "You have reached the limit of 50 active tokens.",
+  "mcp.scopeListsWrite": "Add to shopping list",
+  "mcp.scopeListsWriteHint": "Can add one item to the configured shopping list. Cannot read, edit or delete items."
+}\n

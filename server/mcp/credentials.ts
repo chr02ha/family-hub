@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Db } from '../db.ts';
 
-/** Read-only scopes for the first MCP implementation. Write/control scopes are deliberately absent. */
+/** Explicit, narrowly scoped MCP permissions. Device control and destructive list operations are not exposed. */
 export const MCP_SCOPES = [
   'agenda:read',
   'lists:read',
+  'lists:write',
   'dashboard:read',
   'home:read',
   'devices:read',

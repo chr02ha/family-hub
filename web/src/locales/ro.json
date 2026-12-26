@@ -1030,5 +1030,7 @@
   "mcp.createError": "Nu am putut crea tokenul. Verifică datele și încearcă din nou.",
   "mcp.revokeError": "Nu am putut revoca tokenul.",
   "mcp.copyError": "Clipboard indisponibil. Selectează și copiază tokenul manual.",
-  "mcp.limit": "Ai atins limita de 50 de tokenuri active."
-}
+  "mcp.limit": "Ai atins limita de 50 de tokenuri active.",
+  "mcp.scopeListsWrite": "Adăugare în lista de cumpărături",
+  "mcp.scopeListsWriteHint": "Poate adăuga câte un element în lista de cumpărături configurată. Nu poate citi, modifica sau șterge elemente."
+}\n

@@ -32,15 +32,16 @@ The Streamable HTTP endpoint is `/mcp`. Send the credential as `Authorization: B
 
 Direct clients must use HTTPS. HA Ingress is accepted as a trusted local TLS-terminating hop, but still requires the MCP bearer token. A reverse proxy must be explicitly trusted through `TRUST_PROXY` / `trusted_proxies`; forwarded headers from any other peer are ignored. When an `Origin` header is present, it must match the request host and effective HTTPS scheme. No CORS access is enabled.
 
-## Read tools
+## Tools
 
 - `get_family_agenda`: next 14 days; title and times only.
-- `get_todo_overview`: list counts only. No item text, due dates or UIDs.
+- `get_todo_overview` (`lists:read`): list counts only. No item text, due dates or UIDs.
+- `add_shopping_item` (`lists:write`): adds one validated item (1–120 characters) to the administrator-selected shopping list. It returns only `{ added: true, list: "shopping" }`; it cannot read, edit, delete, choose another list or perform bulk operations. The item text is not included in audit records.
 - `get_dashboard_structure`: layout summary, counts and broad categories only.
 - `get_device_states`: normalized state of administrator-approved bindings in the configured allowlist. Media players expose playback state only. Temperature/humidity sensors expose current value and unit without room labels.
 - `get_system_health`: coarse Family Hub and Home Assistant connection status.
 
-No tool exposes raw HA entity IDs, raw attributes, recorder/history, cameras, security devices, presence, arbitrary HA services, list text, calendar descriptions/locations/attendees, or media content. There are no write or device-control tools in this phase.
+No tool exposes raw HA entity IDs, raw attributes, recorder/history, cameras, security devices, presence, arbitrary HA services, existing To-do item text, calendar descriptions/locations/attendees, or media content. The only write operation in this phase is the single-item shopping-list addition above; calendar writes, edits, completion, deletion, bulk operations and device control remain unavailable.
 
 ## Configuration
 

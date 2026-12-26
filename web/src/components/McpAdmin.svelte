@@ -2,7 +2,7 @@
   import { api, ApiError } from '../lib/api';
   import { formatDateTimeShort, t } from '../lib/i18n.svelte';
 
-  type Scope = 'agenda:read' | 'lists:read' | 'dashboard:read' | 'home:read' | 'devices:read';
+  type Scope = 'agenda:read' | 'lists:read' | 'lists:write' | 'dashboard:read' | 'home:read' | 'devices:read';
   interface Credential {
     id: string;
     name: string;
@@ -19,6 +19,7 @@
   const scopeOptions: Array<{ value: Scope; label: string; detail: string }> = [
     { value: 'agenda:read', label: 'mcp.scopeAgenda', detail: 'mcp.scopeAgendaHint' },
     { value: 'lists:read', label: 'mcp.scopeLists', detail: 'mcp.scopeListsHint' },
+    { value: 'lists:write', label: 'mcp.scopeListsWrite', detail: 'mcp.scopeListsWriteHint' },
     { value: 'dashboard:read', label: 'mcp.scopeDashboard', detail: 'mcp.scopeDashboardHint' },
     { value: 'home:read', label: 'mcp.scopeHome', detail: 'mcp.scopeHomeHint' },
     { value: 'devices:read', label: 'mcp.scopeDevices', detail: 'mcp.scopeDevicesHint' },

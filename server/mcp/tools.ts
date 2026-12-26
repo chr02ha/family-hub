@@ -110,6 +110,31 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       return { available: true, calendarsAvailable: results.every((list) => list !== null), events };
     });
 
+  if (principal.scopes.includes('lists:write')) {
+    server.registerTool('add_shopping_item', {
+      description: 'Add one item to the administrator-selected Family Hub shopping list. The tool cannot read list contents, choose another list, edit or delete items, or perform bulk operations. Returns only whether the item was added.',
+      inputSchema: z.object({
+        item: z.string().trim().min(1).max(120).refine((value) => !/[\\u0000-\\u001f\\u007f]/.test(value), 'invalid_item'),
+      }).strict(),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    }, async ({ item }) => {
+      if (!principal.scopes.includes('lists:write')) throw new Error('not_authorized');
+      try {
+        if (!ha?.connected) throw new Error('todo_unavailable');
+        const entity = todoEntity(ha, readSettings(db), 'shopping');
+        if (!entity) throw new Error('todo_unavailable');
+        const state = ha.states.get(entity);
+        if (!state || !(Number(state.attributes.supported_features ?? 0) & 1)) throw new Error('todo_not_supported');
+        await ha.callService('todo', 'add_item', { item }, entity);
+        recordMcpAudit(db, principal.id, 'add_shopping_item', 'lists:write', 'success');
+        return { content: [{ type: 'text', text: JSON.stringify({ added: true, list: 'shopping' }) }] };
+      } catch {
+        try { recordMcpAudit(db, principal.id, 'add_shopping_item', 'lists:write', 'error'); } catch { /* do not leak household data */ }
+        throw new Error('temporarily_unavailable');
+      }
+    });
+  }
+
   addReadTool(server, db, principal, 'lists:read', 'get_todo_overview',
     'Read counts for the Family Hub shopping, notes and (when enabled) quote lists. Item text, due dates, UIDs and list entity IDs are never returned.',
     async () => {

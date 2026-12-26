@@ -150,6 +150,51 @@ test('MCP Streamable HTTP exposes only tools covered by the individual token sco
   } finally { await s.stop(); }
 });
 
+test('MCP shopping-list writes require lists:write and only add one validated item to the configured shopping list', async () => {
+  const s = await startStack();
+  try {
+    s.config.mcp.enabled = true;
+    const readOnly = createMcpCredential(s.db, 'read only', ['lists:read']);
+    const readProtocol = await initializeMcp(s.base, readOnly.token);
+    const readTools = await mcpRpc(s.base, readOnly.token, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }, readProtocol);
+    assert.deepEqual(readTools.data.result.tools.map((tool: { name: string }) => tool.name), ['get_todo_overview']);
+
+    const writer = createMcpCredential(s.db, 'shopping writer', ['lists:write']);
+    const protocol = await initializeMcp(s.base, writer.token);
+    const listed = await mcpRpc(s.base, writer.token, { jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} }, protocol);
+    assert.deepEqual(listed.data.result.tools.map((tool: { name: string }) => tool.name), ['add_shopping_item']);
+
+    const added = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 4, method: 'tools/call',
+      params: { name: 'add_shopping_item', arguments: { item: 'Lapte' } },
+    }, protocol);
+    assert.equal(added.response.status, 200);
+    assert.equal(added.data.result.isError, undefined);
+    assert.deepEqual(JSON.parse(added.data.result.content[0].text), { added: true, list: 'shopping' });
+    assert.deepEqual(s.fake.todos.get('todo.shopping_list')?.map((item) => item.summary), ['Lapte']);
+    assert.equal(JSON.stringify(added.data).includes('Lapte'), false);
+
+    const invalid = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 5, method: 'tools/call',
+      params: { name: 'add_shopping_item', arguments: { item: '   ' } },
+    }, protocol);
+    assert.equal(invalid.response.status, 200);
+    assert.equal(invalid.data.result.isError, true);
+    assert.equal(s.fake.todos.get('todo.shopping_list')?.length, 1);
+
+    const extra = await mcpRpc(s.base, writer.token, {
+      jsonrpc: '2.0', id: 6, method: 'tools/call',
+      params: { name: 'add_shopping_item', arguments: { item: 'Pâine', entity_id: 'todo.notite' } },
+    }, protocol);
+    assert.equal(extra.data.result.isError, true);
+    assert.equal(s.fake.todos.get('todo.notite'), undefined);
+
+    const audit = (s.db.prepare('SELECT tool_name, scope, outcome FROM mcp_audit').all() as Array<{ tool_name: string; scope: string; outcome: string }>).map((row) => ({ ...row }));
+    assert.ok(audit.some((row) => row.tool_name === 'add_shopping_item' && row.scope === 'lists:write' && row.outcome === 'success'));
+    assert.equal(JSON.stringify(audit).includes('Lapte'), false);
+  } finally { await s.stop(); }
+});
+
 test('MCP device projection uses only approved bindings and omits entity ids, room sensor labels and media content', async () => {
   const s = await startStack();
   try {
