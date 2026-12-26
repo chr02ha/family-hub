@@ -117,7 +117,7 @@ export default defineConfig({
     {
       command: `${node} server/main.ts`,
       cwd: app,
-      env: { ...common, PORT: String(PORTS.kiosk), DATA_DIR: join(process.env.FH_E2E_DATA, 'kiosk'), FRAME_CACHE_DIR: join(process.env.FH_E2E_DATA, 'frame-kiosk'), TRUST_INGRESS: 'false' },
+      env: { ...common, PORT: String(PORTS.kiosk), DATA_DIR: join(process.env.FH_E2E_DATA, 'kiosk'), FRAME_CACHE_DIR: join(process.env.FH_E2E_DATA, 'frame-kiosk'), TRUST_INGRESS: 'false', PIN_MAX_ATTEMPTS: '5', PIN_LOCK_MINUTES: '5' },
       url: `http://127.0.0.1:${PORTS.kiosk}/api/health`,
       reuseExistingServer: false,
     },

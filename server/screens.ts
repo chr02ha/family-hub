@@ -4,13 +4,14 @@
 // - The new screen asks for a pairing: it gets a short code (shown on screen, also in the QR) and a
 //   secret that never leaves it. The code only lets someone APPROVE the request; only the holder of
 //   the secret can collect the screen token.
-// - Approval needs the parent: HA ingress, a PIN session, or the PIN itself (same limiter as login).
+// - Approval needs the parent: HA ingress, a PIN session, or the PIN itself (same limiter as login, separate budget for unpaired devices).
 // - The token lives in an HttpOnly, SameSite=Strict cookie (so <img> / EventSource carry it); the
 //   database keeps only its SHA-256. Pending requests are in memory only and expire.
 // COMPLIANCE (data minimisation): per screen only a device label, its LAN address and two dates.
 // Screens are not part of backups: a restore keeps the screens this hub already has; a fresh install has none.
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { TLSSocket } from 'node:tls';
 import { cleanLabel } from './bindings.ts';
 import type { Db } from './db.ts';
 import { HttpError, readJson, sendJson, windowLimiter } from './http-util.ts';
@@ -56,8 +57,8 @@ function cookieToken(req: IncomingMessage): string | null {
   return null;
 }
 
-const screenCookie = (token: string): string =>
-  `${SCREEN_COOKIE}=${token}; Path=/; Max-Age=${COOKIE_MAX_AGE_S}; HttpOnly; SameSite=Strict`;
+const screenCookie = (req: IncomingMessage, token: string): string =>
+  `${SCREEN_COOKIE}=${token}; Path=/; Max-Age=${COOKIE_MAX_AGE_S}; HttpOnly; SameSite=Strict${(req.socket as TLSSocket).encrypted ? '; Secure' : ''}`;
 
 /** A short label from the User-Agent ("Android · Chrome"), so a parent can tell screens apart. */
 export function deviceLabel(userAgent: string | undefined): string {
@@ -138,7 +139,7 @@ export function createScreens(deps: ScreensDeps) {
   /** Pushes the cookie's expiry forward while the screen is in use. */
   function renew(req: IncomingMessage, res: ServerResponse): void {
     const token = cookieToken(req);
-    if (token && identify(req) !== null) res.setHeader('set-cookie', screenCookie(token));
+    if (token && identify(req) !== null) res.setHeader('set-cookie', screenCookie(req, token));
   }
 
   function byCode(value: unknown): Pending {
@@ -196,7 +197,7 @@ export function createScreens(deps: ScreensDeps) {
         .prepare('INSERT INTO screens (name, address, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)')
         .run(p.device, p.address, sha256(token), at, at);
       log.info('screen paired', { id: Number(r.lastInsertRowid) });
-      res.setHeader('set-cookie', screenCookie(token));
+      res.setHeader('set-cookie', screenCookie(req, token));
       sendJson(res, 200, { status: 'approved' });
       return true;
     }
