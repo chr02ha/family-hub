@@ -517,9 +517,11 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       // Treat persisted policy and HA-reported limits as untrusted input. Never let NaN
       // make the range comparisons fail open, and do not silently clamp corrupt policy.
       if (!Number.isFinite(offset) || offset < 0 || offset > 4) throw new Error('invalid_climate_policy');
-      const haMin = state.attributes.min_temp == null ? 5 : Number(state.attributes.min_temp);
-      const haMax = state.attributes.max_temp == null ? 35 : Number(state.attributes.max_temp);
-      if (!Number.isFinite(haMin) || !Number.isFinite(haMax)) throw new Error('invalid_climate_limits');
+      const haMin = state.attributes.min_temp ?? 5;
+      const haMax = state.attributes.max_temp ?? 35;
+      if (typeof haMin !== 'number' || !Number.isFinite(haMin) || typeof haMax !== 'number' || !Number.isFinite(haMax)) {
+        throw new Error('invalid_climate_limits');
+      }
       const min = Math.max(5, haMin, baseline - offset);
       const max = Math.min(35, haMax, baseline + offset);
       if (!Number.isFinite(min) || !Number.isFinite(max) || min > max) throw new Error('invalid_climate_limits');
