@@ -493,6 +493,15 @@ export const MIGRATIONS: Migration[] = [
     name: 'dashboard_binding_visibility',
     sql: `ALTER TABLE ha_bindings ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1));`,
   },
+  {
+    // Explicit, per-binding MCP safety classification. Existing control grants are revoked:
+    // every device must be classified and approved again after this security change.
+    id: 28,
+    name: 'mcp_device_safety_classification',
+    sql: `ALTER TABLE mcp_device_bindings ADD COLUMN safety_class TEXT NOT NULL DEFAULT 'unclassified'
+      CHECK (safety_class IN ('unclassified', 'lighting', 'verified_safe_switch', 'climate', 'vacuum', 'media_player', 'safety_critical'));
+      UPDATE mcp_device_bindings SET approved = 0, safety_class = 'unclassified';`,
+  },
 ];
 
 /** `upTo` exists for tests of a data-copying migration (start from an older schema). */
