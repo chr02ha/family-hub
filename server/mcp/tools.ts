@@ -525,7 +525,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
       const min = Math.max(5, haMin, baseline - offset);
       const max = Math.min(35, haMax, baseline + offset);
       if (!Number.isFinite(min) || !Number.isFinite(max) || min > max) throw new Error('invalid_climate_limits');
-      const requested = input.temperature;
+      const requested = typeof input.temperature === 'number' ? input.temperature : Number.NaN;
       if (!Number.isFinite(requested) || requested < min || requested > max) throw new Error('outside_comfort_band');
       await ha!.callService('climate', 'set_temperature', { temperature: requested }, entity);
       return { applied: true, category: 'climate', temperature: requested };
