@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { test } from 'node:test';
-import { parseAllowedHosts } from '../server/config.ts';
+import { parseAllowedHosts, parseTrustedProxies } from '../server/config.ts';
 import { LoginLimiter } from '../server/pin.ts';
 import { startStack } from './helpers.ts';
 
@@ -91,4 +91,137 @@ test('config: allowed hosts from env and add-on options are normalised and valid
     ['hub.example.net', 'pi.lan'],
   );
   assert.deepEqual(parseAllowedHosts(undefined, undefined), []);
+});
+
+test('config: trusted proxies from env and add-on options accept IP literals only', () => {
+  assert.deepEqual(
+    parseTrustedProxies(' 127.0.0.1 , ::ffff:192.168.1.2, *, nginx.local, 10.0.0.0/24', ['[2001:db8::1]', '127.0.0.1', 42, 'bad']),
+    ['127.0.0.1', '192.168.1.2', '2001:db8::1'],
+  );
+  assert.deepEqual(parseTrustedProxies(undefined, undefined), []);
+});
+
+test('http: forwarded headers are ignored when the peer is not in TRUST_PROXY', async () => {
+  const s = await startStack();
+  try {
+    await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) });
+    s.config.trustIngress = false;
+    s.config.trustedProxies = [];
+
+    const startRes = await fetch(`${s.base}/api/pair/start`, {
+      method: 'POST',
+      headers: { ...H, cookie: 'none=1', 'x-forwarded-for': '192.168.50.10', 'x-forwarded-proto': 'https' },
+      body: '{}',
+    });
+    const start = (await startRes.json()) as { code: string; secret: string };
+    const reqInfo = (await (await fetch(`${s.base}/api/pair/request?code=${start.code}`, {
+      headers: { cookie: 'none=1', 'x-forwarded-for': '192.168.50.10' },
+    })).json()) as { address: string };
+    assert.equal(reqInfo.address, '127.0.0.1');
+
+    assert.equal((await fetch(`${s.base}/api/pair/approve`, {
+      method: 'POST',
+      headers: { ...H, cookie: 'none=1' },
+      body: JSON.stringify({ code: start.code, pin: '482165' }),
+    })).status, 200);
+    const pollRes = await fetch(`${s.base}/api/pair/poll`, {
+      method: 'POST',
+      headers: { ...H, cookie: 'none=1', 'x-forwarded-proto': 'https' },
+      body: JSON.stringify({ secret: start.secret }),
+    });
+    assert.equal(pollRes.status, 200);
+    assert.doesNotMatch(pollRes.headers.get('set-cookie') ?? '', /; Secure/);
+  } finally {
+    await s.stop();
+  }
+});
+
+test('http: TRUST_PROXY uses right-to-left X-Forwarded-For and X-Forwarded-Proto, never affecting ingress actor', async () => {
+  const s = await startStack();
+  try {
+    await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) });
+    // Even with trustIngress=true, spoofing X-Forwarded-For to match ingressPeer must NEVER grant ingress access.
+    s.config.trustIngress = true;
+    s.config.ingressPeer = '10.99.99.99';
+    s.config.trustedProxies = ['127.0.0.1', '10.0.0.2'];
+
+    const spoofedIngress = await fetch(`${s.base}/api/bootstrap`, {
+      headers: { cookie: 'none=1', 'x-forwarded-for': '10.99.99.99' },
+    });
+    assert.equal(spoofedIngress.status, 401);
+
+    // Client behind trusted proxy chain: spoofed leftmost IP (1.2.3.4) is ignored; rightmost non-proxy IP wins.
+    const startRes = await fetch(`${s.base}/api/pair/start`, {
+      method: 'POST',
+      headers: { ...H, cookie: 'none=1', 'x-forwarded-for': '1.2.3.4, 192.168.50.25, 10.0.0.2' },
+      body: '{}',
+    });
+    const start = (await startRes.json()) as { code: string; secret: string };
+    const reqInfo = (await (await fetch(`${s.base}/api/pair/request?code=${start.code}`, {
+      headers: { cookie: 'none=1' },
+    })).json()) as { address: string };
+    assert.equal(reqInfo.address, '192.168.50.25');
+
+    // Separate forwarded clients get independent MAX_PENDING_PER_ADDRESS budgets.
+    const otherCodes: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const r = await fetch(`${s.base}/api/pair/start`, {
+        method: 'POST',
+        headers: { ...H, cookie: 'none=1', 'x-forwarded-for': '192.168.50.26' },
+        body: '{}',
+      });
+      otherCodes.push(((await r.json()) as { code: string }).code);
+    }
+    assert.equal((await fetch(`${s.base}/api/pair/request?code=${start.code}`, { headers: { cookie: 'none=1' } })).status, 200);
+    assert.equal(otherCodes.length, 3);
+
+    // X-Forwarded-Proto: https marks screen cookies Secure (and appended "https, http" does not).
+    assert.equal((await fetch(`${s.base}/api/pair/approve`, {
+      method: 'POST',
+      headers: { ...H, cookie: 'none=1', 'x-forwarded-for': '192.168.50.30' },
+      body: JSON.stringify({ code: start.code, pin: '482165' }),
+    })).status, 200);
+    const pollHttps = await fetch(`${s.base}/api/pair/poll`, {
+      method: 'POST',
+      headers: { ...H, cookie: 'none=1', 'x-forwarded-for': '192.168.50.25', 'x-forwarded-proto': 'https' },
+      body: JSON.stringify({ secret: start.secret }),
+    });
+    assert.equal(pollHttps.status, 200);
+    assert.match(pollHttps.headers.get('set-cookie') ?? '', /; Secure$/);
+
+    const staleHttps = await fetch(`${s.base}/api/bootstrap`, {
+      headers: { cookie: 'fh_screen=stale', 'x-forwarded-proto': 'https' },
+    });
+    assert.equal(staleHttps.status, 401);
+    assert.equal(staleHttps.headers.get('set-cookie'), 'fh_screen=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict; Secure');
+
+    const spoofedProto = await fetch(`${s.base}/api/bootstrap`, {
+      headers: { cookie: 'fh_screen=stale', 'x-forwarded-proto': 'https, http' },
+    });
+    assert.equal(spoofedProto.status, 401);
+    assert.equal(spoofedProto.headers.get('set-cookie'), 'fh_screen=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict');
+
+    // Per-device PIN lockouts are isolated per forwarded client IP behind the proxy.
+    for (let i = 0; i < 10; i++) {
+      await fetch(`${s.base}/api/admin/login`, {
+        method: 'POST',
+        headers: { ...H, 'x-forwarded-for': '192.168.50.40' },
+        body: JSON.stringify({ pin: '000000' }),
+      });
+    }
+    const lockedClient = await fetch(`${s.base}/api/admin/login`, {
+      method: 'POST',
+      headers: { ...H, 'x-forwarded-for': '192.168.50.40' },
+      body: JSON.stringify({ pin: '482165' }),
+    });
+    assert.equal(lockedClient.status, 429);
+    const otherClient = await fetch(`${s.base}/api/admin/login`, {
+      method: 'POST',
+      headers: { ...H, 'x-forwarded-for': '192.168.50.41' },
+      body: JSON.stringify({ pin: '482165' }),
+    });
+    assert.equal(otherClient.status, 200);
+  } finally {
+    await s.stop();
+  }
 });

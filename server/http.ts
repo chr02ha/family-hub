@@ -37,7 +37,7 @@ import { AdminSessions, DEFAULT_LOCK_POLICY, LoginLimiter, hashPin, isValidNewPi
 import { BackupError, MAX_RESTORE_BYTES, backupFileName, createBackup, restoreBackup } from './backup.ts';
 import { getInternal, getSecret, readSettings, setInternal, setSecret, validateSettingsPatch, writeSettings } from './settings.ts';
 import { WeatherService, weatherPublic } from './weather.ts';
-import { HttpError, SECURITY_HEADERS, readJson, sendJson } from './http-util.ts';
+import { HttpError, SECURITY_HEADERS, clientAddressOf, isSecureRequest, peerAddress, readJson, sendJson } from './http-util.ts';
 import { createFamilyRoutes } from './family-routes.ts';
 import { createAgendaRoutes } from './agenda-routes.ts';
 import { createInsightsRoutes } from './insights-routes.ts';
@@ -86,11 +86,6 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
 };
-
-function peerOf(req: IncomingMessage): string {
-  const a = req.socket.remoteAddress ?? '';
-  return a.startsWith('::ffff:') ? a.slice(7) : a;
-}
 
 /**
  * SECURITY (DNS rebinding): a hostile web page can point its own domain at this Pi's LAN IP and
@@ -200,8 +195,12 @@ export function createApp(deps: AppDeps): App {
   }, 25_000);
   heartbeat.unref();
 
+  const clientAddress = (req: IncomingMessage): string => clientAddressOf(req, config.trustedProxies ?? []);
+  const isSecure = (req: IncomingMessage): boolean => isSecureRequest(req, config.trustedProxies ?? []);
+
+  // SECURITY: ingress actor always uses the raw TCP socket peer, never X-Forwarded-For.
   const actorOf = (req: IncomingMessage): 'ingress' | 'direct' =>
-    config.trustIngress && peerOf(req) === config.ingressPeer ? 'ingress' : 'direct';
+    config.trustIngress && peerAddress(req) === config.ingressPeer ? 'ingress' : 'direct';
 
   const isAdmin = (req: IncomingMessage): boolean => {
     if (actorOf(req) === 'ingress') return true;
@@ -221,7 +220,7 @@ export function createApp(deps: AppDeps): App {
     const stored = getSecret(db, 'pin_hash');
     if (!stored) throw new HttpError(409, 'pin_not_set');
     const scope = screens.identify(req) === null ? 'open' : 'paired';
-    const address = peerOf(req);
+    const address = clientAddress(req);
     const locked = (): boolean => {
       const lock = limiter.remainingLockMs(scope, address);
       if (lock > 0) sendJson(res, 429, { error: 'locked', retry_after_s: Math.ceil(lock / 1000) });
@@ -258,6 +257,8 @@ export function createApp(deps: AppDeps): App {
     isAdmin,
     requireAdmin,
     checkPin,
+    clientAddress,
+    isSecure,
   });
 
   const familyRoute = createFamilyRoutes({

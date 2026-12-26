@@ -1,5 +1,7 @@
 // Shared HTTP helpers (no dependencies). Route modules import these instead of http.ts.
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isIP } from 'node:net';
+import type { TLSSocket } from 'node:tls';
 
 export const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
@@ -54,4 +56,47 @@ export function windowLimiter(max: number, windowMs: number, now: () => number =
     log.push(t);
     return true;
   };
+}
+
+/** Raw TCP peer address with IPv4-mapped IPv6 prefix stripped. */
+export function peerAddress(req: IncomingMessage): string {
+  const a = req.socket.remoteAddress ?? '';
+  return a.startsWith('::ffff:') ? a.slice(7) : a;
+}
+
+/**
+ * SECURITY: resolves the real client IP for per-device rate limits, PIN lockouts, and screen
+ * labels. Only trusts X-Forwarded-For when the direct TCP peer is in `trustedProxies`, and walks
+ * the chain right-to-left so a client behind the proxy cannot spoof an arbitrary leftmost entry.
+ * Never use this for ingress actor authentication (use `peerAddress` instead).
+ */
+export function clientAddressOf(req: IncomingMessage, trustedProxies: readonly string[] = []): string {
+  const peer = peerAddress(req);
+  if (!trustedProxies.length || !trustedProxies.includes(peer)) return peer;
+  const raw = req.headers['x-forwarded-for'];
+  const joined = Array.isArray(raw) ? raw.join(',') : (raw ?? '');
+  if (!joined || joined.length > 1000) return peer;
+  const parts = joined.split(',').slice(-16);
+  let lastValid = peer;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const trimmed = parts[i]!.trim().replace(/^\[|\]$/g, '');
+    const ip = trimmed.startsWith('::ffff:') ? trimmed.slice(7) : trimmed;
+    if (!isIP(ip)) return lastValid;
+    lastValid = ip;
+    if (!trustedProxies.includes(ip)) return ip;
+  }
+  return lastValid;
+}
+
+/**
+ * SECURITY: true when the direct socket uses TLS, or when a trusted reverse proxy reports
+ * `X-Forwarded-Proto: https` (last value wins if appended). Used for the `Secure` cookie flag.
+ */
+export function isSecureRequest(req: IncomingMessage, trustedProxies: readonly string[] = []): boolean {
+  if ((req.socket as TLSSocket).encrypted) return true;
+  if (!trustedProxies.length || !trustedProxies.includes(peerAddress(req))) return false;
+  const raw = req.headers['x-forwarded-proto'];
+  const joined = Array.isArray(raw) ? raw.join(',') : (raw ?? '');
+  const proto = joined.split(',').at(-1)?.trim().toLowerCase();
+  return proto === 'https';
 }
