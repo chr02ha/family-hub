@@ -633,6 +633,12 @@ test('MCP device approvals are per-binding, allowlisted and climate-bound', asyn
       method: 'PUT', headers, body: JSON.stringify({ approved: true, safety_class: 'verified_safe_switch' }),
     });
     assert.equal(relayApproved.status, 200, 'a relay requires an explicit verified-safe classification');
+    const reclassifiedCritical = await fetch(`${s.base}/api/admin/mcp/device-bindings/${genericRelay.id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ approved: false, safety_class: 'safety_critical' }),
+    });
+    assert.equal(reclassifiedCritical.status, 200);
+    const criticalRow = s.db.prepare('SELECT approved, safety_class FROM mcp_device_bindings WHERE binding_id = ?').get(genericRelay.id) as { approved: number; safety_class: string };
+    assert.deepEqual(criticalRow, { approved: 0, safety_class: 'safety_critical' }, 'changing classification revokes the previous control approval');
     const missingBaseline = await fetch(`${s.base}/api/admin/mcp/device-bindings/${climate.id}`, {
       method: 'PUT', headers, body: JSON.stringify({ approved: true, safety_class: 'climate' }),
     });
