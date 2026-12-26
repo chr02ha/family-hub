@@ -439,7 +439,7 @@ test('MCP device control requires scope, deployment allowlist and explicit per-b
 });
 
 test('MCP device approvals are per-binding, allowlisted and climate-bound', async () => {
-  const s = await startStack();
+  const s = await startStack({ climate: true });
   try {
     s.config.mcp.deviceControlAllowedDomains = ['light', 'climate', 'switch'];
     const light = addBinding(s.db, 'main', 'light.living');
