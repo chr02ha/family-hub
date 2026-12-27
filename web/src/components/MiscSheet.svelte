@@ -1,9 +1,10 @@
 <script lang="ts">
   // Air purifier / fan (power, speed, preset) and garden valve (open for a few minutes, close).
-  // SECURITY: a valve opens only for a fixed time; the backend closes it again (POST /api/valve).
+  // A valve opens for a fixed time and the backend closes it again (POST /api/valve), unless Family Hub restarts first.
   import { mdiPower, mdiWater, mdiWaterOff } from '@mdi/js';
   import { control, dash } from '../lib/dashboard.svelte';
   import { t } from '../lib/i18n.svelte';
+  import { valveRunning, valveText } from '../lib/entity-text';
   import { can, fanPercent, fanPreset, valve } from '../lib/media';
   import P from './P.svelte';
   import SheetFrame from './SheetFrame.svelte';
@@ -11,7 +12,8 @@
   let { entityId, onclose }: { entityId: string; onclose: () => void } = $props();
   const e = $derived(dash.entities[entityId]);
   const on = $derived(e?.state === 'on');
-  const open = $derived(e?.state === 'open' || e?.state === 'opening');
+  const open = $derived(valveRunning(e));
+  const na = $derived(!e || e.state === 'unavailable' || e.state === 'unknown');
   const MINUTES = [5, 10, 15, 30];
 </script>
 
@@ -40,11 +42,11 @@
       </div>
     {/if}
   {:else if e?.kind === 'valve'}
-    <p class="st"><b>{open ? t('valve.open') : t('valve.closed')}</b></p>
+    <p class="st"><b>{valveText(e)}</b></p>
     <p class="fh-label">{t('valve.water')}</p>
     <div class="fh-picks picks">
       {#each MINUTES as m (m)}
-        <button type="button" class="fh-btn big" onclick={() => valve(entityId, m)}><P d={mdiWater} size="1.8rem" /> {t('valve.minutes', { n: m })}</button>
+        <button type="button" class="fh-btn big" disabled={na} onclick={() => valve(entityId, m)}><P d={mdiWater} size="1.8rem" /> {t('valve.minutes', { n: m })}</button>
       {/each}
     </div>
     {#if open}

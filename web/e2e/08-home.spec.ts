@@ -104,8 +104,16 @@ test('device sheets: vacuum rooms, purifier preset, valve opened for a few minut
     await page.getByRole('dialog').getByRole('button', { name: '15 min' }).click();
     await expect.poll(async () => (await fakeHa.calls(request)).some((c) => c.domain === 'valve' && c.service === 'open_valve')).toBeTruthy();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Oprește apa' })).toBeVisible();
+    // Never "Închis" unless HA says so.
+    await fakeHa.setState(request, 'valve.zone_1', 'closing');
+    await expect(page.getByRole('dialog')).toContainText('Se închide');
+    await fakeHa.setState(request, 'valve.zone_1', 'unavailable');
+    await expect(page.getByRole('dialog')).toContainText('Indisponibil');
+    await expect(page.getByRole('dialog').getByRole('button', { name: '15 min' })).toBeDisabled();
     await page.getByRole('dialog').getByRole('button', { name: 'Închide', exact: true }).click();
   } finally {
+    // The fake HA is shared by both projects and reset() only clears calls.
+    await fakeHa.setState(request, 'valve.zone_1', 'closed');
     await call(request, 'DELETE', `/admin/groups/${g.id}`, undefined, tk);
     await call(request, 'PUT', '/settings', { page_info: [], layout: null }, tk);
   }

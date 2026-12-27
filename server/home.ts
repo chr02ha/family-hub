@@ -77,11 +77,8 @@ export class HomeService {
   }
 
   stop(): void {
-    // SECURITY: never leave water running because Family Hub stopped: close every valve it opened.
-    for (const [id, t] of this.#valves) {
-      clearTimeout(t);
-      void this.#d.ha?.callService('valve', 'close_valve', {}, id).catch(() => {});
-    }
+    // A valve stays as it is when Family Hub stops; only the pending close timers are dropped.
+    for (const t of this.#valves.values()) clearTimeout(t);
     this.#valves.clear();
   }
 
@@ -189,7 +186,7 @@ export class HomeService {
     for (const svc of this.#s.notify_approvals) void ha.callService('notify', svc, { title: 'Family Hub', message }).catch(warn);
   }
 
-  /** Opens a valve for `minutes` (1-60), then closes it. SECURITY: never open-ended; callers check it is bound. */
+  /** Opens a valve for `minutes` (1-60), then closes it while Family Hub keeps running. SECURITY: callers check it is bound. */
   async openValve(id: string, minutes: number): Promise<void> {
     const ha = this.#d.ha!;
     clearTimeout(this.#valves.get(id));
