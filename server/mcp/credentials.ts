@@ -148,7 +148,9 @@ export function recordMcpAudit(
     .run(credentialId, toolName, scope, now.toISOString(), outcome);
   // Keep the most recent 5,000 metadata-only records; do not log arguments or returned data.
   // Reads and changes are kept apart, so a flood of reads cannot push out the record of a change.
-  const read = scope.endsWith(':read') ? 1 : 0;
-  db.prepare(`DELETE FROM mcp_audit WHERE (scope LIKE '%:read') = ? AND id NOT IN
-    (SELECT id FROM mcp_audit WHERE (scope LIKE '%:read') = ? ORDER BY id DESC LIMIT 5000)`).run(read, read);
+  // get_* tools are reads whatever scope they need (get_dashboard_change needs dashboard:write).
+  const read = scope.endsWith(':read') || toolName.startsWith('get_') ? 1 : 0;
+  const isRead = "(scope LIKE '%:read' OR substr(tool_name, 1, 4) = 'get_')";
+  db.prepare(`DELETE FROM mcp_audit WHERE ${isRead} = ? AND id NOT IN
+    (SELECT id FROM mcp_audit WHERE ${isRead} = ? ORDER BY id DESC LIMIT 5000)`).run(read, read);
 }

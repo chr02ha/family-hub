@@ -6,7 +6,7 @@ import type { HaClient } from '../ha/client.ts';
 import type { McpPrincipal } from './credentials.ts';
 import { HttpError, readJson } from '../http-util.ts';
 import { createMcpServer } from './tools.ts';
-export interface McpRequestDeps { db: Db; config: Config; ha: HaClient | null; principal: McpPrincipal; now?: () => Date; onBindingsChanged?: () => void }
+export interface McpRequestDeps { db: Db; config: Config; ha: HaClient | null; principal: McpPrincipal; now?: () => Date; onBindingsChanged?: () => void; onAgendaChanged?: () => void }
 export async function handleMcpRequest(req: IncomingMessage, res: ServerResponse, deps: McpRequestDeps): Promise<void> {
   const server = createMcpServer(deps);
   const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined, maxRequestBodySize: 64 * 1024 });

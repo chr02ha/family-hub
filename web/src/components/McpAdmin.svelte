@@ -137,7 +137,7 @@
     try {
       await api(`/admin/mcp/device-bindings/${binding.id}`, {
         method: 'PUT',
-        body: { approved: patch.approved ?? binding.approved, safety_class: patch.safety_class ?? binding.safety_class, climate_baseline: patch.climate_baseline ?? binding.climate_baseline, max_offset: patch.max_offset ?? binding.max_offset },
+        body: { approved: patch.approved ?? binding.approved, safety_class: patch.safety_class ?? binding.safety_class, climate_baseline: 'climate_baseline' in patch ? patch.climate_baseline : binding.climate_baseline, max_offset: patch.max_offset ?? binding.max_offset },
       });
       await load();
     } catch {
@@ -167,15 +167,30 @@
     }
   }
 
+  // Only what would change, under a name the admin recognises.
   function proposalChangeText(change: Record<string, unknown>): string {
     const visibility = (value: unknown) => value === true ? t('mcp.hidden') : t('mcp.visible');
-    if (change.type === 'group') {
-      return `${t('mcp.group')}: ${String(change.current_name ?? '—')} → ${String(change.name ?? '—')} · ${t('mcp.style')}: ${String(change.current_style ?? '—')} → ${String(change.style ?? '—')} · ${t('mcp.visibility')}: ${visibility(change.current_hidden)} → ${visibility(change.hidden)} · ${t('mcp.order')}: ${String(change.current_order ?? '—')} → ${String(change.order ?? '—')}`;
+    if (change.type !== 'group' && change.type !== 'binding') return t('mcp.staleProposal');
+    const parts: string[] = [];
+    const diff = (key: string, before: unknown, after: unknown, show: (v: unknown) => string = (v) => String(v ?? '—')) => {
+      if (before !== after) parts.push(`${t(key)}: ${show(before)} → ${show(after)}`);
+    };
+    const group = change.type === 'group';
+    if (group) {
+      diff('mcp.name', change.current_name, change.name);
+      diff('mcp.style', change.current_style, change.style);
+    } else {
+      diff('mcp.label', change.current_label, change.label);
+      diff('mcp.size', change.current_size, change.size, (v) => String(v ?? 'auto'));
     }
-    if (change.type === 'binding') {
-      return `${t('mcp.widget')}: ${String(change.entity ?? '—')} · ${t('mcp.label')}: ${String(change.current_label ?? '—')} → ${String(change.label ?? '—')} · ${t('mcp.size')}: ${String(change.current_size ?? 'auto')} → ${String(change.size ?? 'auto')} · ${t('mcp.visibility')}: ${visibility(change.current_hidden)} → ${visibility(change.hidden)} · ${t('mcp.order')}: ${String(change.current_order ?? '—')} → ${String(change.order ?? '—')}`;
-    }
-    return t('mcp.staleProposal');
+    diff('mcp.visibility', change.current_hidden, change.hidden, visibility);
+    diff('mcp.order', change.current_order, change.order);
+    const title = group ? `${t('mcp.group')}: ${String(change.current_name ?? '—')}` : `${t('mcp.widget')}: ${String(change.title)} (${String(change.entity)})`;
+    return `${title} · ${parts.length ? parts.join(' · ') : t('mcp.unchanged')}`;
+  }
+
+  function clientName(id: string): string {
+    return credentials.find((c) => c.id === id)?.name ?? '—';
   }
 
   async function copyToken(): Promise<void> {
@@ -280,7 +295,7 @@
           <li class="device-binding">
             <div class="credential-main">
               <strong>{binding.label || binding.entity_id}</strong>
-              <small>{binding.domain}</small>
+              <small>{binding.entity_id}</small>
               <label class="fh-label">{t('mcp.safetyClass')}
                 <select class="fh-input compact" value={binding.safety_class} onchange={(event) => updateDevice(binding, { safety_class: event.currentTarget.value as DeviceBinding['safety_class'], approved: false })}>
                   <option value="unclassified">{t('mcp.safetyUnclassified')}</option>
@@ -326,6 +341,7 @@
           <li class="credential">
             <div class="credential-main">
               <strong>{t('mcp.proposalStatus', { status: proposal.status })}</strong>
+              <small>{t('mcp.proposalFrom', { client: clientName(proposal.credential_id) })}</small>
               <small>{t('mcp.proposalExpires', { date: formatDateTimeShort(proposal.expires_at) })}</small>
               {#each proposal.changes as change, i (i)}
                 <small>{proposalChangeText(change)}</small>

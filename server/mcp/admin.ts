@@ -6,6 +6,7 @@ import { listBindings } from '../bindings.ts';
 import { listGroups } from '../groups.ts';
 import { HttpError, readJson, sendJson } from '../http-util.ts';
 import { hardDeniedName, hardDeniedEntityMetadata, MCP_SAFETY_CLASSES, safetyClassAllowsControl } from './policy.ts';
+import { targetStamp } from './tools.ts';
 import { createMcpCredential, listMcpCredentials, revokeMcpCredential } from './credentials.ts';
 
 const COLLECTION = '/api/admin/mcp/credentials';
@@ -128,12 +129,14 @@ export function createMcpAdminRoute(db: Db, config: Config, ha: HaClient | null,
         try {
           const parsed = JSON.parse(row.proposal_json) as { changes?: Array<Record<string, unknown>> };
           changes = (parsed.changes ?? []).map((change) => {
+            if (targetStamp(db, change.kind, change.id) !== change.created) return { type: 'stale' };
             if (change.kind === 'group') {
               const current = groups.find((g) => g.id === Number(change.id));
               return current ? { type: 'group', current_name: current.name, current_style: current.style, current_hidden: current.hidden, current_order: current.sort_order, name: change.name ?? current.name, style: change.style ?? current.style, hidden: change.hidden ?? current.hidden, order: change.order ?? current.sort_order } : { type: 'stale' };
             }
             const current = bindings.find((b) => b.id === Number(change.id));
-            return current ? { type: 'binding', entity: current.entity_id, current_label: current.label, label: change.label ?? current.label, current_size: current.size, size: change.size !== undefined ? change.size : current.size, current_hidden: current.hidden, hidden: change.hidden ?? current.hidden, current_order: current.sort_order, order: change.order ?? current.sort_order } : { type: 'stale' };
+            const friendly = current && ha?.states.get(current.entity_id)?.attributes.friendly_name;
+            return current ? { type: 'binding', title: current.label ?? (typeof friendly === 'string' ? friendly.slice(0, 80) : current.entity_id), entity: current.entity_id, current_label: current.label, label: change.label ?? current.label, current_size: current.size, size: change.size !== undefined ? change.size : current.size, current_hidden: current.hidden, hidden: change.hidden ?? current.hidden, current_order: current.sort_order, order: change.order ?? current.sort_order } : { type: 'stale' };
           });
         } catch { changes = [{ type: 'invalid' }]; }
         return { id: row.id, credential_id: row.credential_id, status: Date.parse(row.expires_at) <= Date.now() && ['pending', 'approved'].includes(row.status) ? 'expired' : row.status, created_at: row.created_at, expires_at: row.expires_at, changes };
