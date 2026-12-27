@@ -10,7 +10,7 @@
   import { VAC_STATE, artUrl, can, next, playPause, playing, vacuum, valve } from '../lib/media';
   import { control } from '../lib/dashboard.svelte';
   import { app } from '../lib/store.svelte';
-  import { sinceText } from '../lib/entity-text';
+  import { sinceText, valveRunning, valveText } from '../lib/entity-text';
   import MdiIcon from './MdiIcon.svelte';
   import P from './P.svelte';
 
@@ -37,7 +37,7 @@
   let camErr = $state(false);
   const vacText = $derived(e ? (e.state_text ?? (VAC_STATE[e.state] ? t(VAC_STATE[e.state]!) : e.state)) : '');
   const fanOn = $derived(e?.state === 'on');
-  const open = $derived(e?.state === 'open' || e?.state === 'opening');
+  const open = $derived(valveRunning(e));
   const art = $derived(artUrl(e));
 </script>
 
@@ -49,7 +49,7 @@
       <span class="art icon"><MdiIcon icon={binding.icon} entity={e} entityId={id} size="2.6rem" /></span>
       <span class="txt">
         {#if showName || app.editing}<span class="name" class:name-off={!showName}>{name}</span>{/if}
-        <span class="sub">{na ? (sinceText(e) ?? t('device.unavailable')) : kind === 'fan' ? (fanOn ? (e?.preset ?? (e?.percentage != null ? `${e.percentage}%` : t('device.on'))) : t('device.off')) : open ? t('valve.open') : t('valve.closed')}</span>
+        <span class="sub">{na ? (sinceText(e) ?? t('device.unavailable')) : kind === 'fan' ? (fanOn ? (e?.preset ?? (e?.percentage != null ? `${e.percentage}%` : t('device.on'))) : t('device.off')) : valveText(e)}</span>
       </span>
       <span class="sr-only">{t('rich.opens')}</span>
     </button>

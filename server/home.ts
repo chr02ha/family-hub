@@ -6,6 +6,7 @@ import { FamilyError, completeChore, localDay } from './family.ts';
 import type { HaClient, HaState } from './ha/client.ts';
 import type { HaMeta } from './ha/meta.ts';
 import type { Logger } from './logger.ts';
+import { listBindings } from './bindings.ts';
 import { wallBindings } from './groups.ts';
 import { readSettings, type PublicSettings } from './settings.ts';
 import { condHolds, inWindow, type ButtonAction, type Trigger } from './home-config.ts';
@@ -61,7 +62,8 @@ export class HomeService {
     const s = this.#s;
     this.#cameraTriggers = new Map();
     for (const b of wallBindings(this.#d.db)) if (b.entity_id.startsWith('camera.') && b.links?.trigger) this.#cameraTriggers.set(b.links.trigger, b.entity_id);
-    const vacuums = wallBindings(this.#d.db).filter((b) => b.entity_id.startsWith('vacuum.')).map((b) => b.entity_id);
+    // Hidden vacuums too: hiding is about the screen, and an alert already up must be able to clear.
+    const vacuums = listBindings(this.#d.db).filter((b) => b.entity_id.startsWith('vacuum.')).map((b) => b.entity_id);
     this.#watch = new Set([
       ...s.auto_ticks.map((t) => t.entity_id),
       ...s.buttons.map((b) => b.entity_id),
@@ -77,11 +79,8 @@ export class HomeService {
   }
 
   stop(): void {
-    // SECURITY: never leave water running because Family Hub stopped: close every valve it opened.
-    for (const [id, t] of this.#valves) {
-      clearTimeout(t);
-      void this.#d.ha?.callService('valve', 'close_valve', {}, id).catch(() => {});
-    }
+    // A valve stays as it is when Family Hub stops; only the pending close timers are dropped.
+    for (const t of this.#valves.values()) clearTimeout(t);
     this.#valves.clear();
   }
 
@@ -189,7 +188,7 @@ export class HomeService {
     for (const svc of this.#s.notify_approvals) void ha.callService('notify', svc, { title: 'Family Hub', message }).catch(warn);
   }
 
-  /** Opens a valve for `minutes` (1-60), then closes it. SECURITY: never open-ended; callers check it is bound. */
+  /** Opens a valve for `minutes` (1-60), then closes it while Family Hub keeps running. SECURITY: callers check it is bound. */
   async openValve(id: string, minutes: number): Promise<void> {
     const ha = this.#d.ha!;
     clearTimeout(this.#valves.get(id));

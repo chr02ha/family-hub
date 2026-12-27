@@ -33,6 +33,16 @@ export function aqiBand(v: number): number {
   return v <= 50 ? 0 : v <= 100 ? 1 : v <= 150 ? 2 : v <= 200 ? 3 : v <= 300 ? 4 : 5;
 }
 
+/** A closing valve may still let water through, so it does not count as closed. */
+export const valveRunning = (e: EntityView | undefined): boolean => e?.state === 'open' || e?.state === 'opening' || e?.state === 'closing';
+
+/** What a valve is doing; never "Closed" unless Home Assistant says it is. */
+export function valveText(e: EntityView | undefined): string {
+  if (!e || e.state === 'unavailable' || e.state === 'unknown') return t('device.unavailable');
+  if (e.state === 'closing') return t('valve.closing');
+  return valveRunning(e) ? t('valve.open') : t('valve.closed');
+}
+
 export function entityText(e: EntityView | undefined, attribute: string | null = null): string {
   if (!e) return '–';
   if (e.state === 'unavailable' || e.state === 'unknown') return '–';
@@ -55,7 +65,7 @@ export function entityText(e: EntityView | undefined, attribute: string | null =
     return Number.isFinite(n) && e.state.trim() !== '' ? `${formatNumber(n)}${unit}` : e.state;
   }
   if (e.kind === 'scene' || e.kind === 'script') return e.name;
-  if (e.kind === 'valve') return e.state === 'open' || e.state === 'opening' ? t('valve.open') : t('valve.closed');
+  if (e.kind === 'valve') return valveText(e);
   if (e.kind === 'vacuum') {
     const key = `vacuum.${e.state}`;
     const w = t(key);

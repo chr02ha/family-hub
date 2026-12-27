@@ -112,39 +112,59 @@ export function createMediaRoutes(ctx: MediaContext) {
       // Live MJPEG, passed through while the full-screen view is open.
       if (streams >= MAX_STREAMS) throw new HttpError(429, 'too_many_streams');
       if (!ctx.restUrl || !ctx.ha?.connected) throw new HttpError(503, 'ha_unavailable');
+      // SECURITY: the slot is taken before HA is asked (parallel requests cannot pass the cap) and every way out
+      // gives it back, including a viewer that leaves early or stops reading.
+      streams++;
       const abort = new AbortController();
       const stop = setTimeout(() => abort.abort(), STREAM_MAX_MS);
-      let r: Response;
-      try {
-        r = await fetch(`${ctx.restUrl}/api/camera_proxy_stream/${id}`, { headers: { authorization: `Bearer ${ctx.token}` }, redirect: 'error', signal: abort.signal });
-      } catch (e) {
-        clearTimeout(stop);
-        ctx.log.warn('camera stream failed', { error: errorMessage(e) });
-        throw new HttpError(502, 'ha_error');
-      }
-      const type = r.headers.get('content-type') ?? '';
-      if (!r.ok || !r.body || !/^multipart\/x-mixed-replace;\s*boundary=[\w'()+,\-./:=? ]{1,70}$/i.test(type)) {
-        clearTimeout(stop);
-        abort.abort();
-        throw new HttpError(502, 'not_a_stream');
-      }
-      streams++;
+      let held = true;
       const done = (): void => {
+        if (!held) return;
+        held = false;
+        streams--;
         clearTimeout(stop);
         abort.abort();
       };
       res.on('close', done);
-      res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': type, 'cache-control': 'no-store' });
+      /** Resolves when the viewer can take more, or is gone, or the time cap hit. */
+      const drained = (): Promise<void> =>
+        new Promise((ok) => {
+          const go = (): void => {
+            res.off('drain', go);
+            res.off('close', go);
+            abort.signal.removeEventListener('abort', go);
+            ok();
+          };
+          res.on('drain', go);
+          res.on('close', go);
+          abort.signal.addEventListener('abort', go);
+          if (abort.signal.aborted || res.destroyed) go();
+        });
       try {
-        for await (const c of r.body as unknown as AsyncIterable<Uint8Array>) {
-          if (!res.write(c)) await new Promise((ok) => res.once('drain', ok));
+        let r: Response;
+        try {
+          r = await fetch(`${ctx.restUrl}/api/camera_proxy_stream/${id}`, { headers: { authorization: `Bearer ${ctx.token}` }, redirect: 'error', signal: abort.signal });
+        } catch (e) {
+          if (res.destroyed) return true;
+          ctx.log.warn('camera stream failed', { error: errorMessage(e) });
+          throw new HttpError(502, 'ha_error');
         }
-      } catch {
-        /* client left, HA ended or the time cap hit */
+        const type = r.headers.get('content-type') ?? '';
+        if (!r.ok || !r.body || !/^multipart\/x-mixed-replace;\s*boundary=[\w'()+,\-./:=? ]{1,70}$/i.test(type)) throw new HttpError(502, 'not_a_stream');
+        res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': type, 'cache-control': 'no-store' });
+        try {
+          for await (const c of r.body as unknown as AsyncIterable<Uint8Array>) {
+            if (res.destroyed) break;
+            if (!res.write(c)) await drained();
+          }
+        } catch {
+          /* client left, HA ended or the time cap hit */
+        }
+        // A viewer that is not reading would keep the connection open forever.
+        if (res.writableNeedDrain) res.destroy();
+        else res.end();
       } finally {
-        streams--;
         done();
-        res.end();
       }
       return true;
     }

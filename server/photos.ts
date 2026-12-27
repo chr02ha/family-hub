@@ -11,6 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, realpath, rm, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import sharp from 'sharp';
+import { defaultPhotos } from './default-photos.ts';
 import type { Logger } from './logger.ts';
 import { errorMessage } from './logger.ts';
 
@@ -167,6 +168,7 @@ export class PhotoFrame {
   #cacheDir: string;
   #log: Logger;
   #all: Entry[] = [];
+  #builtIn: string[] | null = null;
   #queue: Entry[] = [];
   #slides = new Map<string, { file: string; layout: Slide['layout'] }>();
   #order: string[] = [];
@@ -230,12 +232,16 @@ export class PhotoFrame {
   reindex(): Promise<void> {
     this.#indexing ??= (async () => {
       try {
-        const files = await indexFolder(this.#root);
+        let files = await indexFolder(this.#root);
+        if (!files.length) {
+          this.#builtIn ??= await defaultPhotos(join(this.#cacheDir, 'defaults'));
+          files = this.#builtIn;
+        }
         this.#base = await realpath(this.#root).catch(() => this.#root);
         const known = new Map(this.#all.map((e) => [e.path, e]));
         const albumOf = (p: string): string => {
           const parts = relative(this.#base, p).split(sep);
-          return parts.length > 1 ? parts[0]! : '';
+          return parts.length > 1 && parts[0] !== '..' ? parts[0]! : '';
         };
         this.#all = files.map((p) => known.get(p) ?? { path: p, portrait: null, album: albumOf(p) });
         this.#queue = this.#queue.filter((e) => files.includes(e.path));

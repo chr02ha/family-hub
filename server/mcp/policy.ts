@@ -15,6 +15,8 @@ const HARD_DENY_WORDS = [
   'location', 'locati(?:e|a|ei|i)', 'access.?control', 'acces(?:ului)?', 'entry',
   // Surveillance. "camera" alone means "room" in Romanian, so only the device phrases are listed.
   '(?:front|back|rear|ip|security).?camera', 'camera.?(?:video|privacy|record(?:ing|er)?|motion|detection|siren)',
+  'cameras', 'camera.?(?:power|poe|ip|cam|supraveghere)', '(?:porch|garden|yard|outdoor|driveway|baby).?cam(?:era)?',
+  'baby.?monitor', 'carbon.?monoxide', 'monoxid', 'fire.?(?:alarm|detector|sensor)', 'incendiu', '(?:water.?)?leak(?:age)?', 'inundatie',
   'webcam', 'cctv', '[nd]vr', 'recording', 'privacy', 'motion.?detect(?:ion|or)?', 'doorbell', 'soneri[ae]',
   '(?:video)?interfon(?:ul)?', 'intercom', '(?:front|back)door', 'strike', 'keypad', '(?:dis)?arm(?:ed)?',
   // Hazards.

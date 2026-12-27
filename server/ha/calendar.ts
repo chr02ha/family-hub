@@ -99,14 +99,30 @@ export class HaCalendar {
     return Number.isFinite(f) ? f : 0;
   }
 
-  async list(entity: string, start: Date, end: Date): Promise<CalEvent[]> {
+  async #events(entity: string, start: Date, end: Date): Promise<unknown[]> {
     if (!CALENDAR_RE.test(entity)) throw new Error('invalid_calendar');
     const url = `${this.#restUrl}/api/calendars/${entity}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
     const r = await this.#fetch(url, { headers: { authorization: `Bearer ${this.#token}` }, signal: AbortSignal.timeout(10_000) });
     if (!r.ok) throw new Error(`ha_rest_${r.status}`);
     const body = (await r.json()) as unknown;
-    if (!Array.isArray(body)) return [];
-    return body.slice(0, 500).map((x) => normalize(entity, x)).filter((x): x is CalEvent => x !== null);
+    return Array.isArray(body) ? body.slice(0, 500) : [];
+  }
+
+  async list(entity: string, start: Date, end: Date): Promise<CalEvent[]> {
+    return (await this.#events(entity, start, end)).map((x) => normalize(entity, x)).filter((x): x is CalEvent => x !== null);
+  }
+
+  /** PRIVACY: only for writing an event back unchanged; never send this to a browser, a client or a log. */
+  async freeText(entity: string, uid: string, recurrenceId: string | null, start: Date, end: Date): Promise<{ description?: string; location?: string }> {
+    const found = (await this.#events(entity, start, end)).find((x) => {
+      const r = x as Record<string, unknown> | null;
+      return r?.uid === uid && (typeof r.recurrence_id === 'string' ? r.recurrence_id : null) === recurrenceId;
+    }) as Record<string, unknown> | undefined;
+    if (!found) throw new Error('event_not_found');
+    return {
+      ...(typeof found.description === 'string' && found.description ? { description: found.description } : {}),
+      ...(typeof found.location === 'string' && found.location ? { location: found.location } : {}),
+    };
   }
 
   async create(entity: string, ev: EventInput): Promise<void> {
@@ -118,14 +134,14 @@ export class HaCalendar {
     await this.#ha.callService('calendar', 'create_event', data, entity);
   }
 
-  async update(entity: string, uid: string, recurrenceId: string | null, ev: EventInput): Promise<void> {
+  async update(entity: string, uid: string, recurrenceId: string | null, ev: EventInput, location?: string): Promise<void> {
     if (!CALENDAR_RE.test(entity)) throw new Error('invalid_calendar');
     await this.#ha.calendarCommand('calendar/event/update', {
       entity_id: entity,
       uid,
       ...(recurrenceId ? { recurrence_id: recurrenceId } : {}),
       // HA replaces the whole event: without a tag the description is cleared (we never keep free text).
-      event: { summary: ev.summary, dtstart: ev.start, dtend: ev.end, ...(ev.description ? { description: ev.description } : {}) },
+      event: { summary: ev.summary, dtstart: ev.start, dtend: ev.end, ...(ev.description ? { description: ev.description } : {}), ...(location ? { location } : {}) },
     });
   }
 

@@ -76,6 +76,8 @@ export interface PublicSettings extends HomeSettings {
   frame_albums: string[] | null;
   /** Photos taken on this day in earlier years (EXIF date only) come first, with "N years ago". */
   frame_on_this_day: boolean;
+  /** What the frame shows beside the clock: built-in items, or `b:<binding id>` for a value already on the dashboard. */
+  frame_items: string[];
   /** On the wall, the first touch after the night window shows a short "good morning" screen. */
   good_morning: boolean;
   /** Radio stations a media player can play: the only media URLs Family Hub ever sends to HA. */
@@ -107,6 +109,8 @@ export interface PhotoWidget {
   fit: 'cover' | 'contain';
 }
 const PHOTO_KEYS = ['border', 'interval_s', 'fit'];
+const FRAME_ITEM = /^(weather|event|shopping|pinned|advent|charts|b:[1-9]\d{0,8})$/;
+
 /** A whole or partial `photo_widget` over the current one; null = invalid. */
 function validatePhotoWidget(v: unknown, cur: PhotoWidget): PhotoWidget | null {
   if (typeof v !== 'object' || v === null || Array.isArray(v) || Object.keys(v).some((k) => !PHOTO_KEYS.includes(k))) return null;
@@ -171,6 +175,7 @@ export const DEFAULT_SETTINGS: PublicSettings = {
   clock_zone2: null,
   frame_albums: null,
   frame_on_this_day: true,
+  frame_items: ['weather', 'pinned', 'advent', 'charts'],
   good_morning: true,
   nvr_cameras: [],
   nvr_layout: 'all',
@@ -368,6 +373,10 @@ export function validateSettingsPatch(input: unknown, current: PublicSettings = 
         return { ok: false, error: 'invalid_frame_albums' };
       }
       patch.frame_albums = value as string[] | null;
+    } else if (key === 'frame_items') {
+      const values = Array.isArray(value) && value.length <= 12 && value.every((v) => typeof v === 'string' && FRAME_ITEM.test(v)) ? (value as string[]) : null;
+      if (!values || new Set(values).size !== values.length || values.filter((v) => v.startsWith('b:')).length > 6) return { ok: false, error: 'invalid_frame_items' };
+      patch.frame_items = [...values];
     } else if (key === 'home_return_minutes') {
       if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 60) return { ok: false, error: 'invalid_home_return_minutes' };
       patch.home_return_minutes = value as number;

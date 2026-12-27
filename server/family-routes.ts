@@ -55,9 +55,24 @@ export function createFamilyRoutes(ctx: FamilyContext) {
 
   const memberName = (id: number): string => getMember(db, id)?.name ?? String(id);
 
+  // SECURITY: a child can tick and undo at will; side effects outside the board happen once per thing and day.
+  let firedDay = '';
+  const fired = new Set<string>();
+  function firstToday(key: string): boolean {
+    const { day } = today();
+    if (day !== firedDay) {
+      firedDay = day;
+      fired.clear();
+    }
+    if (fired.has(key)) return false;
+    fired.add(key);
+    return true;
+  }
+
   function afterPoints(reached: ReachedReward[]): void {
     for (const r of reached) {
       ctx.broadcast('celebrate', { member_id: r.member_id, reward_id: r.id, title: r.title, icon: r.icon });
+      if (!firstToday(`reward:${r.id}:${r.member_id}`)) continue;
       fire('family_hub_reward_reached', { member_id: r.member_id, member: memberName(r.member_id), reward: r.title });
       if (r.action === 'scene' && r.scene_entity && ha?.connected) {
         const check = checkServiceCall({ service: `${r.scene_entity.split('.')[0]}.turn_on`, entity_id: r.scene_entity });
@@ -130,13 +145,13 @@ export function createFamilyRoutes(ctx: FamilyContext) {
       const { day } = today();
       if (m[2] === 'complete') {
         const r = run(() => completeChore(db, idOf(m!), memberId, day));
-        if (r.earned) {
+        if (r.earned && firstToday(`chore:${r.completion.chore_id}:${memberId}`)) {
           const chore = getChore(db, r.completion.chore_id);
           fire('family_hub_chore_completed', { member_id: memberId, member: memberName(memberId), chore: chore?.title ?? '', points: r.earned + r.bonus });
         }
         afterPoints(r.reached);
         notify();
-        if (r.completion.status === 'pending_approval') ctx.onPending?.(getChore(db, r.completion.chore_id)?.title ?? '');
+        if (r.completion.status === 'pending_approval' && firstToday(`pending:${r.completion.chore_id}:${memberId}`)) ctx.onPending?.(getChore(db, r.completion.chore_id)?.title ?? '');
         sendJson(res, 200, { status: r.completion.status, earned: r.earned, bonus: r.bonus });
       } else {
         run(() => undoChore(db, idOf(m!), memberId, day));

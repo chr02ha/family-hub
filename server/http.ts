@@ -17,7 +17,7 @@ import { createTlsServer } from './tls.ts';
 import type { TLSSocket } from 'node:tls';
 import type { Server as TlsServer } from 'node:https';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { Config } from './config.ts';
@@ -76,6 +76,9 @@ export interface App {
   tlsServer: TlsServer | null;
   close(): Promise<void>;
 }
+
+const MCP_MAX_CONCURRENT = 4;
+const MCP_TIMEOUT_MS = 30_000;
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -179,6 +182,7 @@ export function createApp(deps: AppDeps): App {
   const clients = new Set<ServerResponse>();
   let restoring = false;
   const staticRoot = resolve(config.staticDir);
+  const mcpRunning = new Map<string, number>();
   const mcpRate = new Map<string, { started: number; count: number }>();
   const mcpRateAllowed = (id: string): boolean => {
     const now = Date.now();
@@ -222,7 +226,24 @@ export function createApp(deps: AppDeps): App {
     }
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     res.setHeader('cache-control', 'no-store');
-    await handleMcpRequest(req, res, { db, config, ha, principal, now: deps.now, onBindingsChanged: () => bindingsChanged(true) });
+    // SECURITY: one client cannot pile up slow requests, and none of them is held forever.
+    const running = mcpRunning.get(principal.id) ?? 0;
+    if (running >= MCP_MAX_CONCURRENT) {
+      res.writeHead(429, { 'retry-after': '1' });
+      res.end(); return true;
+    }
+    mcpRunning.set(principal.id, running + 1);
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        handleMcpRequest(req, res, { db, config, ha, principal, now: deps.now, onBindingsChanged: () => bindingsChanged(true), onAgendaChanged: () => { agendaRoute.reload(); broadcast('agenda', {}); } }),
+        new Promise<void>((resolve) => { timer = setTimeout(() => { res.destroy(); resolve(); }, MCP_TIMEOUT_MS); }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      const left = (mcpRunning.get(principal.id) ?? 1) - 1;
+      if (left > 0) mcpRunning.set(principal.id, left); else mcpRunning.delete(principal.id);
+    }
     return true;
   };
 
@@ -701,12 +722,13 @@ export function createApp(deps: AppDeps): App {
       if (countBindings(db) >= MAX_BINDINGS) throw new HttpError(409, 'too_many');
       try {
         // No widget named: the first one (created when there is none, e.g. the first device ever).
-        const group = body.group === undefined ? defaultGroup(db).id : (body.group as number);
+        // Without a named widget a hidden one is never picked: showing it would bring back everything on it.
+        const group = body.group === undefined ? (listGroups(db).find((g) => !g.hidden)?.id ?? (listGroups(db).length < MAX_GROUPS ? createGroup(db, {}).id : defaultGroup(db).id)) : (body.group as number);
         const b = addBinding(db, groupPage(group), id, display);
         // Adding to a widget an AI proposal had hidden shows it again: the new item must appear.
-        db.prepare('UPDATE device_groups SET hidden = 0 WHERE id = ?').run(group);
+        const shown = db.prepare('UPDATE device_groups SET hidden = 0 WHERE id = ? AND hidden = 1').run(group);
         refreshBound();
-        bindingsChanged(!!display);
+        bindingsChanged(!!display || Number(shown.changes) > 0);
         sendJson(res, 201, { ...b, group_id: group, kind: kindOf(id) });
       } catch (e) {
         if ((e as Error).message === 'duplicate') throw new HttpError(409, 'duplicate');
@@ -844,6 +866,10 @@ export function createApp(deps: AppDeps): App {
     throw new HttpError(404, 'not_found');
   }
 
+  // SECURITY: files are sent from memory, never streamed from disk. A pipelined response whose client went away
+  // never closes, so an open read stream would leak its descriptor; the cached buffer is shared and costs nothing.
+  const staticCache = new Map<string, { mtimeMs: number; body: Buffer }>();
+
   function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string): void {
     let rel: string;
     try {
@@ -860,14 +886,19 @@ export function createApp(deps: AppDeps): App {
       throw new HttpError(404, 'not_found');
     }
     if (!stat.isFile()) throw new HttpError(404, 'not_found');
+    let file = staticCache.get(abs);
+    if (!file || file.mtimeMs !== stat.mtimeMs || file.body.length !== stat.size) {
+      file = { mtimeMs: stat.mtimeMs, body: readFileSync(abs) };
+      staticCache.set(abs, file);
+    }
     res.writeHead(200, {
       ...SECURITY_HEADERS,
       'content-type': MIME[extname(abs)] ?? 'application/octet-stream',
-      'content-length': stat.size,
+      'content-length': file.body.length,
       'cache-control': rel.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
     });
     if (req.method === 'HEAD') res.end();
-    else createReadStream(abs).pipe(res);
+    else res.end(file.body);
   }
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
