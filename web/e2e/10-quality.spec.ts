@@ -47,12 +47,16 @@ test('quality: screenshot baselines of the four pages (kiosk)', async ({ page },
   // The server's clock cannot be held: once today's dinner has ended it is no longer sent, so it is put back.
   await page.route('**/api/agenda', async (route) => {
     const response = await route.fetch();
-    const body = (await response.json()) as { events: Array<{ summary: string; start: string }> };
+    type Ev = { summary: string; start: string };
+    const body = (await response.json()) as { events: Ev[]; next: { kind: string; event?: Ev } | null };
     if (!body.events.some((e) => e.summary === 'Cină la bunici')) {
-      body.events.push({
+      const dinner = {
         calendar: 'calendar.family', uid: 'fake-dinner', recurrence_id: null, summary: 'Cină la bunici',
         start: `${day}T19:00:00.000Z`, end: `${day}T21:00:00.000Z`, all_day: false, tag: null, countdown: null, member_id: null, editable: true,
-      } as (typeof body.events)[number]);
+      };
+      body.events.push(dinner);
+      // The server picks "next up" from what has not ended: the dinner was that event.
+      if (!body.next?.event || Date.parse(body.next.event.start) > Date.parse(dinner.start)) body.next = { kind: 'event', event: dinner };
       body.events.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
     }
     await route.fulfill({ response, json: body });
