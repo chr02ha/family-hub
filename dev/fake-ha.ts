@@ -196,17 +196,19 @@ export async function startFakeHa(opts: FakeHaOptions): Promise<FakeHa> {
   let uidSeq = 0;
   const nextUid = (): string => `fake-${++uidSeq}`;
   {
+    // "Today" is the family's day (Europe/Bucharest), so the events do not slip to yesterday late in the evening UTC.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest' }).format(new Date());
+    const from = (days: number): Date => {
+      const d = new Date(`${today}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + days);
+      return d;
+    };
     const at = (days: number, h: number, m = 0): string => {
-      const d = new Date();
-      d.setDate(d.getDate() + days);
+      const d = from(days);
       d.setHours(h, m, 0, 0);
       return d.toISOString();
     };
-    const day = (days: number): string => {
-      const d = new Date();
-      d.setDate(d.getDate() + days);
-      return d.toISOString().slice(0, 10);
-    };
+    const day = (days: number): string => from(days).toISOString().slice(0, 10);
     calendars.get('calendar.family')!.push(
       { uid: nextUid(), summary: 'Cină la bunici', start: { dateTime: at(0, 19) }, end: { dateTime: at(0, 21) }, location: 'not forwarded' },
       { uid: nextUid(), summary: 'Excursie', start: { date: day(3) }, end: { date: day(5) } },
