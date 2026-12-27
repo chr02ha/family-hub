@@ -30,7 +30,8 @@ export const BACKUP_TABLES = [
   'countdowns', 'calendar_links', 'stat_tiles', 'alert_rules', 'floorplans', 'floorplan_items', 'todo_pins',
   'todo_note_looks', 'device_groups', 'floorplan_rooms', 'advent_doors', 'advent_opened',
 ] as const;
-const MAX_ROWS = 50_000;
+/** Generous: the history tables only grow, and a downloaded backup must restore. The upload cap bounds the size. */
+const MAX_ROWS = 1_000_000;
 const KEEP_SAFETY = 3;
 /** Request cap for a restore: 6 plans x 10 MB as base64 plus the tables. */
 export const MAX_RESTORE_BYTES = 96 * 1024 * 1024;
