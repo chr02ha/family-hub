@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dash, displayName } from '../lib/dashboard.svelte';
   import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
@@ -71,6 +72,17 @@
       api<{ albums: typeof albums }>('/admin/frame/albums').then((r) => (albums = r.albums)).catch(() => (albums = []));
     }
   });
+  // What the frame shows: built-in items, then values already on the dashboard (never a new entity).
+  const FRAME_BUILTIN = ['weather', 'event', 'shopping', 'pinned', 'advent', 'charts'];
+  const FRAME_KINDS = ['sensor', 'binary_sensor', 'climate', 'light', 'switch', 'vacuum', 'media_player', 'fan', 'valve'];
+  const frameValues = $derived(
+    [...new Map(dash.bindings.filter((b) => FRAME_KINDS.includes(b.entity_id.split('.')[0] ?? '')).map((b) => [b.entity_id, b])).values()],
+  );
+  function toggleFrameItem(item: string): void {
+    const cur = app.settings.frame_items.filter((x) => !x.startsWith('b:') || dash.bindings.some((b) => `b:${b.id}` === x));
+    void save({ frame_items: cur.includes(item) ? cur.filter((x) => x !== item) : [...cur, item] });
+  }
+  const frameFull = $derived(app.settings.frame_items.filter((x) => x.startsWith('b:')).length >= 6);
   function toggleAlbum(name: string): void {
     const cur = app.settings.frame_albums ?? [];
     const next = cur.includes(name) ? cur.filter((x) => x !== name) : [...cur, name];
@@ -308,6 +320,19 @@
         <div class="srow sub">
           <span class="lbl">{t('frame.onThisDay')}<small>{t('frame.onThisDayHint')}</small></span>
           {@render sw(app.settings.frame_on_this_day, t('frame.onThisDay'), (v) => save({ frame_on_this_day: v }))}
+        </div>
+        <div class="srow sub col">
+          <span class="lbl">{t('frame.items')}<small>{t('frame.itemsHint')}</small></span>
+          <div class="fh-picks" role="group" aria-label={t('frame.items')}>
+            {#each FRAME_BUILTIN as item (item)}
+              {@const on = app.settings.frame_items.includes(item)}
+              <button type="button" class="fh-btn" class:on aria-pressed={on} onclick={() => toggleFrameItem(item)}>{t(`frame.item.${item}`)}</button>
+            {/each}
+            {#each frameValues as b (b.id)}
+              {@const on = app.settings.frame_items.includes(`b:${b.id}`)}
+              <button type="button" class="fh-btn" class:on aria-pressed={on} disabled={!on && frameFull} onclick={() => toggleFrameItem(`b:${b.id}`)}>{displayName(b)}</button>
+            {/each}
+          </div>
         </div>
         <div class="srow sub col">
           <span class="lbl">{t('frame.albums')}<small>{t('frame.albumsHint')}</small></span>

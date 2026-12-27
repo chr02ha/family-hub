@@ -131,3 +131,23 @@ test('albums: first-level folders, chosen ones only; "on this day" from the EXIF
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('an empty photos folder shows the built-in pictures, the family photos replace them', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'fh-empty-'));
+  const cache = mkdtempSync(join(tmpdir(), 'fh-cache-'));
+  const frame = new PhotoFrame(root, cache, silentLog);
+  try {
+    await frame.start();
+    assert.equal(frame.count, 5);
+    assert.deepEqual(frame.albums(), []);
+    const slide = await frame.next();
+    assert.equal(slide?.layout, 'full');
+    await sharp({ create: { width: 64, height: 40, channels: 3, background: '#336699' } }).jpeg().toFile(join(root, 'one.jpg'));
+    await frame.reindex();
+    assert.equal(frame.count, 1);
+  } finally {
+    await frame.stop();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(cache, { recursive: true, force: true });
+  }
+});

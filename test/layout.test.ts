@@ -252,3 +252,11 @@ test('photo widget: belongs to no page, can be added to any page and sized; its 
   assert.ok(!p({ photo_widget: { fit: 'fill' } }) && !p({ photo_widget: { colour: 'red' } }) && !p({ photo_widget: null }));
   assert.ok(p({ block_titles: [{ id: 'photo', name: 'Vacanțe', show: true }] }));
 });
+
+test('photo frame items: built-ins and dashboard values only, bounded', () => {
+  assert.equal(validateSettingsPatch({ frame_items: ['weather', 'event', 'shopping', 'b:12'] }).ok, true);
+  assert.equal(validateSettingsPatch({ frame_items: [] }).ok, true);
+  for (const bad of [['sensor.secret'], ['b:0'], ['weather', 'weather'], ['b:1', 'b:2', 'b:3', 'b:4', 'b:5', 'b:6', 'b:7'], 'weather']) {
+    assert.equal(validateSettingsPatch({ frame_items: bad }).ok, false, JSON.stringify(bad));
+  }
+});
