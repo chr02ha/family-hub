@@ -1,11 +1,13 @@
 <script lang="ts">
-  // Ambient mode: photos (rendered by the server), clock, date, weather, a few sensor values,
-  // alerts marked "show on frame" and pinned notes. A touch shows a band for 3 s (back to the dashboard / next photo);
+  // Ambient mode: photos (rendered by the server), clock, date, alerts marked "show on frame" and what the
+  // family chose to see beside the clock (`frame_items`). A touch shows a band for 3 s (back to the dashboard / next photo);
   // a second touch outside it closes the frame.
   // Burn-in: the overlay shifts a few pixels every minute. Night window: dimmed.
   // COMPLIANCE: photos arrive as opaque ids (no file names); nothing is stored in the browser.
   import { onDestroy, onMount } from 'svelte';
   import { api } from '../lib/api';
+  import { dash, displayName } from '../lib/dashboard.svelte';
+  import { entityText } from '../lib/entity-text';
   import { ag } from '../lib/agenda.svelte';
   import { kitchen, left } from '../lib/timer.svelte';
   import { todayDoor } from '../lib/advent.svelte';
@@ -74,11 +76,28 @@
   const shift = $derived(SHIFTS[app.now.getMinutes() % SHIFTS.length]!);
   const clock = $derived(clockParts(app.now));
   const night = $derived(app.settings.night_dim && inNight(app.now));
-  // Modules turned off leave nothing on the frame either: charts = Home, pinned notes = Notes.
-  const tiles = $derived(moduleOn('home') ? ins.tiles.slice(0, 4) : []);
+  // Modules turned off leave nothing on the frame either: charts = Home, notes and shopping = Notes, events = Agenda.
+  const show = (item: string): boolean => app.settings.frame_items.includes(item);
+  const tiles = $derived(show('charts') && moduleOn('home') ? ins.tiles.slice(0, 4) : []);
   const alerts = $derived(ins.alerts.filter((a) => a.show_on_frame).slice(0, 2));
-  const pinned = $derived(moduleOn('notes') ? (ag.agenda?.pinned ?? []).slice(0, 3) : []);
-  const w = $derived(app.weather?.available ? app.weather : null);
+  const pinned = $derived(show('pinned') && moduleOn('notes') ? (ag.agenda?.pinned ?? []).slice(0, 3) : []);
+  const next = $derived.by(() => {
+    const n = show('event') && moduleOn('agenda') ? ag.agenda?.next : null;
+    if (!n) return null;
+    if (n.kind === 'countdown') return n.countdown.title;
+    const e = n.event;
+    const when = new Date(e.all_day ? `${e.start}T12:00:00` : e.start);
+    const time = e.all_day ? '' : ` ${clockParts(when).time}`;
+    return `${weekdayLabel(when)}${time} · ${e.summary}`;
+  });
+  const shopping = $derived(show('shopping') && moduleOn('notes') ? ag.notes.filter((n) => n.kind === 'shopping' && !n.done).length : 0);
+  const values = $derived(
+    app.settings.frame_items.flatMap((item) => {
+      const b = item.startsWith('b:') ? dash.bindings.find((x) => x.id === Number(item.slice(2))) : undefined;
+      return b ? [{ id: b.id, name: displayName(b), value: entityText(dash.entities[b.entity_id]) }] : [];
+    }),
+  );
+  const w = $derived(show('weather') && app.weather?.available ? app.weather : null);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -96,8 +115,15 @@
       {#if kitchen.endsAt}<p class="chip timer" role="timer" aria-label={t('clock.timerLeft', { t: left() })}>⏲ {left()}</p>{/if}
       {#each alerts as a (a.id)}<p class="chip alert">{a.severity === 'critical' ? '🛑' : a.severity === 'warning' ? '⚠️' : 'ℹ️'} {a.message}</p>{/each}
       {#each pinned as n, i (i)}<p class="chip">📌 {n.text}</p>{/each}
+      {#if next}<p class="chip">📅 {next}</p>{/if}
+      {#if shopping}<p class="chip">🛒 {t('frame.shopping', { n: shopping })}</p>{/if}
+      {#if values.length}
+        <p class="chip tiles">
+          {#each values as v (v.id)}<span>{v.name} <b>{v.value}</b></span>{/each}
+        </p>
+      {/if}
       <!-- Advent: today's door is still closed somewhere. -->
-      {#if todayDoor() !== null}<p class="chip">🎁 {t('advent.todayDoor', { n: todayDoor() ?? 0 })}</p>{/if}
+      {#if show('advent') && todayDoor() !== null}<p class="chip">🎁 {t('advent.todayDoor', { n: todayDoor() ?? 0 })}</p>{/if}
       {#if tiles.length}
         <p class="chip tiles">
           {#each tiles as tl (tl.id)}<span>{tl.name} <b>{tl.value === null ? '–' : formatNumber(tl.value)}{tl.unit ? `\u00a0${tl.unit}` : ''}</b></span>{/each}
@@ -132,6 +158,13 @@
     min-height: var(--tap-lg);
     padding: 0 2.4rem;
     font-size: var(--fs-md);
+    background: transparent;
+    border: 0.14rem solid var(--on-hero);
+    color: var(--on-hero);
+  }
+  .band .fh-btn.primary {
+    background: var(--on-hero);
+    color: var(--hero);
   }
   .ago {
     position: absolute;
@@ -203,9 +236,12 @@
     align-items: flex-end;
     gap: 0.6rem;
     max-width: 44rem;
+    min-width: 0;
   }
   .chip {
     margin: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     padding: 0.6rem 1.1rem;
     border-radius: var(--r-md);
     background: var(--frame-chip);
@@ -232,6 +268,35 @@
   /* Spacing instead of a " · " separator: the italic serif pulls the dot into the last letter. */
   .temp {
     margin-left: 1.2rem;
+  }
+  /* Phone held upright: the clock and the chips stack, so a note has the whole width. */
+  @media (max-aspect-ratio: 1/1) {
+    .overlay {
+      inset: auto 1.2rem calc(1.6rem + env(safe-area-inset-bottom)) 1.2rem;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 1.2rem;
+      max-height: 70%;
+      overflow: hidden;
+    }
+    .side {
+      align-items: flex-start;
+      max-width: 100%;
+    }
+    .tiles {
+      justify-content: flex-start;
+    }
+    .time strong {
+      font-size: 7rem;
+    }
+    .band {
+      padding: calc(1.2rem + env(safe-area-inset-top)) 1.2rem 1.2rem;
+      gap: 1rem;
+    }
+    .band .fh-btn {
+      flex: 1;
+      padding: 0 1rem;
+    }
   }
   .dim {
     position: absolute;
