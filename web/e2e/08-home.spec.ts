@@ -112,6 +112,8 @@ test('device sheets: vacuum rooms, purifier preset, valve opened for a few minut
     await expect(page.getByRole('dialog').getByRole('button', { name: '15 min' })).toBeDisabled();
     await page.getByRole('dialog').getByRole('button', { name: 'Închide', exact: true }).click();
   } finally {
+    // The fake HA is shared by both projects and reset() only clears calls.
+    await fakeHa.setState(request, 'valve.zone_1', 'closed');
     await call(request, 'DELETE', `/admin/groups/${g.id}`, undefined, tk);
     await call(request, 'PUT', '/settings', { page_info: [], layout: null }, tk);
   }
