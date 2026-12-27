@@ -21,6 +21,8 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
 # Stage 3: runtime. Everything else in the backend is Node built-ins (node:sqlite, node:http, WebSocket).
 FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
+# SECURITY: nothing installs packages at run time, so the bundled npm (and its own dependencies) is removed.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production \
     PORT=8099 \
     DATA_DIR=/data \
