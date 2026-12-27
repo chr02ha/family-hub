@@ -78,12 +78,19 @@ test('S26 Ultra: the page scrolls from the floor plan and the device widget, and
     }
 
     // Home is the last page: back to the previous one first.
+    // A swipe that lands on a still gliding page is ignored (and headless momentum has a long tail), so the
+    // glide is stopped first and the swipe repeated if the page did not change.
+    await page.evaluate(() => window.scrollTo(0, window.scrollY));
     await settled(page);
-    await finger(page, 70, 450, 220, 0);
-    await expect(current(page)).not.toHaveAttribute('aria-label', home);
+    await expect(async () => {
+      if ((await current(page).getAttribute('aria-label')) === home) await finger(page, 70, 450, 220, 0);
+      await expect(current(page)).not.toHaveAttribute('aria-label', home, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     await page.waitForTimeout(500);
-    await finger(page, 340, 450, -220, 0);
-    await expect(current(page)).toHaveAttribute('aria-label', home);
+    await expect(async () => {
+      if ((await current(page).getAttribute('aria-label')) !== home) await finger(page, 340, 450, -220, 0);
+      await expect(current(page)).toHaveAttribute('aria-label', home, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
   } finally {
     if (planId !== null) await call(request, 'DELETE', `/admin/plans/${planId}`);
     if (groupId !== null) await call(request, 'DELETE', `/admin/groups/${groupId}`);

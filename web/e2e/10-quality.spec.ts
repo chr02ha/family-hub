@@ -44,6 +44,23 @@ test('quality: screenshot baselines of the four pages (kiosk)', async ({ page },
   // The agenda hides events that have ended, so the browser clock is held at midday: the look must not depend on the run hour.
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest' }).format(new Date());
   await page.clock.setFixedTime(new Date(`${day}T12:15:00+02:00`));
+  // The server's clock cannot be held: once today's dinner has ended it is no longer sent, so it is put back.
+  await page.route('**/api/agenda', async (route) => {
+    const response = await route.fetch();
+    type Ev = { summary: string; start: string };
+    const body = (await response.json()) as { events: Ev[]; next: { kind: string; event?: Ev } | null };
+    if (!body.events.some((e) => e.summary === 'Cină la bunici')) {
+      const dinner = {
+        calendar: 'calendar.family', uid: 'fake-dinner', recurrence_id: null, summary: 'Cină la bunici',
+        start: `${day}T19:00:00.000Z`, end: `${day}T21:00:00.000Z`, all_day: false, tag: null, countdown: null, member_id: null, editable: true,
+      };
+      body.events.push(dinner);
+      // The server picks "next up" from what has not ended: the dinner was that event.
+      if (!body.next?.event || Date.parse(body.next.event.start) > Date.parse(dinner.start)) body.next = { kind: 'event', event: dinner };
+      body.events.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    }
+    await route.fulfill({ response, json: body });
+  });
   await page.goto('./');
   await expect(page.locator('nav.pages')).toBeVisible();
   for (const name of await shownPages(page)) {
