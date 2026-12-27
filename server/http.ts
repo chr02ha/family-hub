@@ -17,7 +17,7 @@ import { createTlsServer } from './tls.ts';
 import type { TLSSocket } from 'node:tls';
 import type { Server as TlsServer } from 'node:https';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { Config } from './config.ts';
@@ -844,6 +844,10 @@ export function createApp(deps: AppDeps): App {
     throw new HttpError(404, 'not_found');
   }
 
+  // SECURITY: files are sent from memory, never streamed from disk. A pipelined response whose client went away
+  // never closes, so an open read stream would leak its descriptor; the cached buffer is shared and costs nothing.
+  const staticCache = new Map<string, { mtimeMs: number; body: Buffer }>();
+
   function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string): void {
     let rel: string;
     try {
@@ -860,14 +864,19 @@ export function createApp(deps: AppDeps): App {
       throw new HttpError(404, 'not_found');
     }
     if (!stat.isFile()) throw new HttpError(404, 'not_found');
+    let file = staticCache.get(abs);
+    if (!file || file.mtimeMs !== stat.mtimeMs || file.body.length !== stat.size) {
+      file = { mtimeMs: stat.mtimeMs, body: readFileSync(abs) };
+      staticCache.set(abs, file);
+    }
     res.writeHead(200, {
       ...SECURITY_HEADERS,
       'content-type': MIME[extname(abs)] ?? 'application/octet-stream',
-      'content-length': stat.size,
+      'content-length': file.body.length,
       'cache-control': rel.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
     });
     if (req.method === 'HEAD') res.end();
-    else createReadStream(abs).pipe(res);
+    else res.end(file.body);
   }
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {

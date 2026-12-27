@@ -2,7 +2,7 @@
 // SECURITY: images are served only by the random id of an already rendered slide (never a path from
 // the request); rendering is rate limited globally so a LAN client cannot keep the Pi busy.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createReadStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { HttpError, SECURITY_HEADERS, sendJson, windowLimiter } from './http-util.ts';
 import type { PhotoFrame } from './photos.ts';
 
@@ -28,8 +28,11 @@ export function createFrameRoutes(frame: PhotoFrame | null, requireAdmin: (req: 
     if (m && method === 'GET') {
       const file = frame?.file(m[1]!);
       if (!file) throw new HttpError(404, 'not_found');
-      res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' });
-      createReadStream(file).on('error', () => res.destroy()).pipe(res);
+      // Read whole (slides are small, resized): no descriptor can leak with a dropped connection.
+      const image = await readFile(file).catch(() => null);
+      if (!image) throw new HttpError(404, 'not_found');
+      res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'image/jpeg', 'content-length': image.length, 'cache-control': 'private, max-age=3600' });
+      res.end(image);
       return true;
     }
     return false;

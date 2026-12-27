@@ -6,6 +6,7 @@ import { FamilyError, completeChore, localDay } from './family.ts';
 import type { HaClient, HaState } from './ha/client.ts';
 import type { HaMeta } from './ha/meta.ts';
 import type { Logger } from './logger.ts';
+import { listBindings } from './bindings.ts';
 import { wallBindings } from './groups.ts';
 import { readSettings, type PublicSettings } from './settings.ts';
 import { condHolds, inWindow, type ButtonAction, type Trigger } from './home-config.ts';
@@ -61,7 +62,8 @@ export class HomeService {
     const s = this.#s;
     this.#cameraTriggers = new Map();
     for (const b of wallBindings(this.#d.db)) if (b.entity_id.startsWith('camera.') && b.links?.trigger) this.#cameraTriggers.set(b.links.trigger, b.entity_id);
-    const vacuums = wallBindings(this.#d.db).filter((b) => b.entity_id.startsWith('vacuum.')).map((b) => b.entity_id);
+    // Hidden vacuums too: hiding is about the screen, and an alert already up must be able to clear.
+    const vacuums = listBindings(this.#d.db).filter((b) => b.entity_id.startsWith('vacuum.')).map((b) => b.entity_id);
     this.#watch = new Set([
       ...s.auto_ticks.map((t) => t.entity_id),
       ...s.buttons.map((b) => b.entity_id),
