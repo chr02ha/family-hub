@@ -14,7 +14,7 @@ import { hardDeniedName, hardDeniedEntityMetadata, safetyClassAllowsControl } fr
 import { recordMcpAudit, type McpPrincipal, type McpScope } from './credentials.ts';
 
 export interface McpToolDeps {
-  db: Db; config: Config; ha: HaClient | null; principal: McpPrincipal; now?: () => Date; onBindingsChanged?: () => void;
+  db: Db; config: Config; ha: HaClient | null; principal: McpPrincipal; now?: () => Date; onBindingsChanged?: () => void; onAgendaChanged?: () => void;
 }
 const TEMP_UNITS = new Set(['°C', '°F', 'K', 'C', 'F']);
 const HVAC_MODES = new Set(['off', 'heat', 'cool', 'auto', 'heat_cool', 'dry', 'fan_only']);
@@ -75,7 +75,7 @@ function hardDenied(binding: ReturnType<typeof listBindings>[number], state: HaS
 }
 function projectDevice(binding: ReturnType<typeof listBindings>[number], state: HaState, principalId: string, allowed: readonly string[]): Record<string, unknown> | null {
   const domain = binding.entity_id.split('.')[0] ?? '';
-  if (hardDenied(binding, state)) return null;
+  if (!allowed.length || hardDenied(binding, state)) return null;
   const ref = opaqueRef(principalId, 'binding', binding.id);
   if (domain === 'sensor') {
     const sensor = sensorProjection(state);
@@ -93,6 +93,18 @@ function projectDevice(binding: ReturnType<typeof listBindings>[number], state: 
   if (domain === 'vacuum') return { ref, category: domain, ...label, status: VACUUM_STATES.has(state.state) ? state.state : 'unknown' };
   if (domain === 'media_player') return { ref, category: domain, ...label, playbackState: PLAYBACK_STATES.has(state.state) ? state.state : 'unknown' };
   return null;
+}
+/** Whether a widget item is offered to dashboard tools. Removing every read category removes sensors too. */
+function dashboardEligible(binding: ReturnType<typeof listBindings>[number], state: HaState | undefined, allowed: readonly string[]): boolean {
+  if (!allowed.length || !state || hardDenied(binding, state)) return false;
+  const domain = binding.entity_id.split('.')[0] ?? '';
+  return domain === 'sensor' ? !!sensorProjection(state) : allowed.includes(domain);
+}
+/** Widget ids can be reused after a deletion, so a proposal also remembers when its target was created. */
+export function targetStamp(db: Db, kind: unknown, id: unknown): string | null {
+  const table = kind === 'group' ? 'device_groups' : 'ha_bindings';
+  const row = db.prepare(`SELECT created_at FROM ${table} WHERE id = ?`).get(Number(id)) as { created_at: string } | undefined;
+  return row?.created_at ?? null;
 }
 function addReadTool(server: McpServer, db: Db, principal: McpPrincipal, scope: McpScope, name: string, description: string, run: () => Promise<unknown> | unknown): void {
   if (!principal.scopes.includes(scope)) return;
@@ -229,13 +241,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
     'Read a privacy-preserving summary of the existing Family Hub dashboard. Returns opaque refs, group/widget order and visibility, sizes and broad eligible categories; no entity IDs, room names, internal IDs or raw states.',
     () => {
       const bindings = listBindings(db);
-      const eligible = (b: typeof bindings[number]): boolean => {
-        const state = ha?.states.get(b.entity_id);
-        if (!state || hardDenied(b, state)) return false;
-        const domain = b.entity_id.split('.')[0] ?? '';
-        if (domain === 'sensor') { const state = ha?.states.get(b.entity_id); return !!state && !!sensorProjection(state); }
-        return config.mcp.dashboardAllowedDomains.includes(domain);
-      };
+      const eligible = (b: typeof bindings[number]): boolean => dashboardEligible(b, ha?.states.get(b.entity_id), config.mcp.dashboardAllowedDomains);
       const categories = (items: typeof bindings): string[] => [...new Set(items.filter(eligible).map((b) => {
         const domain = b.entity_id.split('.')[0] ?? '';
         return domain === 'sensor' ? sensorProjection(ha!.states.get(b.entity_id)!)!.category : domain;
@@ -289,6 +295,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         const target = targetCalendar(listCalendarLinks(db), null, (id) => (calendar.features(id) & CAL_CREATE) !== 0);
         if (!target) throw new Error('no_shared_calendar');
         await calendar.create(target.entity_id, validated.value);
+        deps.onAgendaChanged?.();
         recordMcpAudit(db, principal.id, 'create_calendar_event', 'agenda:write', 'success', deps.now?.() ?? new Date());
         return { content: [{ type: 'text', text: JSON.stringify({ created: true, calendar: 'family' }) }] };
       } catch {
@@ -323,10 +330,13 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         const lists = await Promise.all(links.map((link) => calendar.list(link.entity_id, from, to).catch(() => [])));
         const event = lists.flat().find((item) => item.uid && calendarEventRef(principal.id, item.calendar, item.uid, item.recurrence_id) === input.ref);
         if (!event?.uid || !(calendar.features(event.calendar) & CAL_UPDATE)) throw new Error('event_not_editable');
+        // PRIVACY: notes and address go straight back to HA; they are never returned, logged or stored.
+        const keep = await calendar.freeText(event.calendar, event.uid, event.recurrence_id, from, to);
         await calendar.update(event.calendar, event.uid, event.recurrence_id, {
           ...validated.value,
-          description: familyHubTags(event.tag ?? null, event.countdown) ?? undefined,
-        });
+          description: keep.description ?? familyHubTags(event.tag ?? null, event.countdown),
+        }, keep.location);
+        deps.onAgendaChanged?.();
         recordMcpAudit(db, principal.id, 'update_calendar_event', 'agenda:write', 'success', now);
         return { content: [{ type: 'text', text: JSON.stringify({ updated: true }) }] };
       } catch {
@@ -371,9 +381,7 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
           }
           const binding = bindings.find((b) => opaqueRef(principal.id, 'binding', b.id) === change.ref);
           if (!binding || change.name !== undefined || change.style !== undefined || (change.label === undefined && change.size === undefined && change.hidden === undefined && change.order === undefined)) throw new Error('invalid_change');
-          const state = ha?.states.get(binding.entity_id);
-          const domain = binding.entity_id.split('.')[0] ?? '';
-          if (!state || hardDenied(binding, state) || (domain !== 'sensor' && !config.mcp.dashboardAllowedDomains.includes(domain)) || (domain === 'sensor' && !sensorProjection(state))) throw new Error('not_eligible');
+          if (!dashboardEligible(binding, ha?.states.get(binding.entity_id), config.mcp.dashboardAllowedDomains)) throw new Error('not_eligible');
           const safeLabel = change.label === undefined ? undefined : cleanLabel(change.label);
           if (change.label !== undefined && (safeLabel === undefined || safeLabel === null)) throw new Error('invalid_label');
           normalized.push({ kind: 'binding', id: binding.id, page: binding.page, ...(safeLabel !== undefined ? { label: safeLabel } : {}), ...(change.size !== undefined ? { size: change.size } : {}), ...(change.hidden !== undefined ? { hidden: change.hidden } : {}), ...(change.order !== undefined ? { order: change.order } : {}) });
@@ -387,12 +395,13 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         }
         const orderedPages = new Set(normalized.filter((c) => c.kind === 'binding' && c.order !== undefined).map((c) => String(c.page)));
         for (const page of orderedPages) {
-          const current = bindings.filter((b) => b.page === page);
+          const current = bindings.filter((b) => b.page === page && dashboardEligible(b, ha?.states.get(b.entity_id), config.mcp.dashboardAllowedDomains));
           const changesForPage = normalized.filter((c) => c.kind === 'binding' && c.page === page && c.order !== undefined);
           const ids = new Set(changesForPage.map((c) => Number(c.id)));
           const orders = changesForPage.map((c) => Number(c.order)).sort((a, b) => a - b);
           if (changesForPage.length !== current.length || ids.size !== current.length || current.some((b) => !ids.has(b.id)) || orders.some((n, i) => n !== i)) throw new Error('incomplete_binding_order');
         }
+        for (const change of normalized) change.created = targetStamp(db, change.kind, change.id);
         const id = randomUUID(), now = deps.now?.() ?? new Date(), expires = new Date(now.getTime() + 15 * 60_000);
         db.prepare('DELETE FROM mcp_dashboard_proposals WHERE expires_at < ?').run(new Date(now.getTime() - 24 * 3_600_000).toISOString());
         const waiting = db.prepare(`SELECT COUNT(*) AS n FROM mcp_dashboard_proposals
@@ -436,7 +445,9 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
         const parsed = JSON.parse(row.proposal_json) as { changes?: Array<Record<string, unknown>> };
         if (!Array.isArray(parsed.changes) || parsed.changes.length < 1 || parsed.changes.length > MAX_PROPOSAL_CHANGES) throw new Error('invalid_proposal');
         db.exec('BEGIN');
+        const orders = new Map<string, Array<{ id: number; order: number }>>();
         for (const change of parsed.changes) {
+          if (targetStamp(db, change.kind, change.id) !== change.created) throw new Error('stale_proposal');
           if (change.kind === 'group') {
             const id = Number(change.id);
             if (!listGroups(db).some((g) => g.id === id)) throw new Error('stale_proposal');
@@ -448,8 +459,17 @@ export function createMcpServer(deps: McpToolDeps): McpServer {
             const cur = bindingsForProposal(db, id);
             if (!cur) throw new Error('stale_proposal');
             db.prepare('UPDATE ha_bindings SET label = ?, size = ?, hidden = ?, sort_order = ? WHERE id = ?')
-              .run(change.label ?? cur.label, change.size !== undefined ? change.size : cur.size, change.hidden === undefined ? (cur.hidden ? 1 : 0) : (change.hidden ? 1 : 0), change.order ?? cur.sort_order, id);
+              .run(change.label ?? cur.label, change.size !== undefined ? change.size : cur.size, change.hidden === undefined ? (cur.hidden ? 1 : 0) : (change.hidden ? 1 : 0), cur.sort_order, id);
+            if (change.order !== undefined) orders.set(cur.page, [...(orders.get(cur.page) ?? []), { id, order: Number(change.order) }]);
           } else throw new Error('invalid_proposal');
+        }
+        // The reordered items swap places among themselves; items the client cannot see stay put.
+        for (const [page, moved] of orders) {
+          const ids = listBindings(db).filter((b) => b.page === page).map((b) => b.id);
+          const set = new Set(moved.map((m) => m.id));
+          const slots = ids.flatMap((itemId, index) => set.has(itemId) ? [index] : []);
+          moved.sort((a, b) => a.order - b.order).forEach((m, i) => { ids[slots[i]!] = m.id; });
+          ids.forEach((itemId, index) => db.prepare('UPDATE ha_bindings SET sort_order = ? WHERE id = ?').run(index, itemId));
         }
         db.prepare("UPDATE mcp_dashboard_proposals SET status = 'applied', applied_at = ? WHERE id = ? AND status = 'approved'")
           .run(now.toISOString(), row.id);

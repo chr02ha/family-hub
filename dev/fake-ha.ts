@@ -661,7 +661,7 @@ export async function startFakeHa(opts: FakeHaOptions): Promise<FakeHa> {
             if (typeof ev.summary !== 'string' || !ev.dtstart || !ev.dtend) return fail('invalid event');
             const when = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? { date: v } : { dateTime: v });
             // Like HA's Local Calendar: the event is replaced, fields not sent (description, location) are cleared.
-            list[idx] = { uid: list[idx]!.uid, summary: ev.summary, start: when(ev.dtstart), end: when(ev.dtend), ...(typeof ev.description === 'string' ? { description: ev.description } : {}) };
+            list[idx] = { uid: list[idx]!.uid, summary: ev.summary, start: when(ev.dtstart), end: when(ev.dtend), ...(typeof ev.description === 'string' ? { description: ev.description } : {}), ...(typeof ev.location === 'string' ? { location: ev.location } : {}) };
           }
           ok(null);
           break;
