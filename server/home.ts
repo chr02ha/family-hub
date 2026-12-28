@@ -1,6 +1,6 @@
 // Home features that run in the backend: automatic chore ticks (e.g. the toothbrush),
 // physical buttons, robot vacuum problems, camera triggers, approval notifications and timed valves. Everything reacts to
-// HA state changes; nothing is stored.
+// HA state changes; valve close deadlines are persisted in SQLite.
 import type { Db } from './db.ts';
 import { FamilyError, completeChore, localDay } from './family.ts';
 import type { HaClient, HaState } from './ha/client.ts';
