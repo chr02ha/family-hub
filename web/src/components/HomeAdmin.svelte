@@ -148,7 +148,7 @@
   {#if err}<p class="fh-err" role="alert">{err}</p>{/if}
   {#if failed}<LoadError onretry={loadOffered} />{/if}
 
-  <details class="sec" name="adm" open={!app.full}>
+  <details class="sec" name="adm-home" open={!app.full}>
     <summary>{t('home.silent')} <span class="sum">{silent.length}</span></summary>
     <p class="hint help">{t('home.silentHint')}</p>
     <ul class="rows">
@@ -162,7 +162,7 @@
 
   {#if app.full}
   <HaHead />
-  <details class="sec ha" name="adm" open>
+  <details class="sec ha" name="adm-home" open>
     <summary>{t('home.buttons')}</summary>
     <p class="hint help">{t('home.buttonsHint')}</p>
     <ul class="rows">
@@ -212,7 +212,7 @@
   {/snippet}
 
   <!-- Virtual buttons: like the physical ones, but a sensor / device state starts them. -->
-  <details class="sec ha" name="adm">
+  <details class="sec ha" name="adm-home">
     <summary>{t('trig.title')} ({app.settings.triggers.length})</summary>
     <p class="hint help">{t('trig.hint')}</p>
     <ul class="rows">
@@ -249,7 +249,7 @@
   </details>
 
   {#if moduleOn('nvr')}
-  <details class="sec ha" name="adm">
+  <details class="sec ha" name="adm-home">
     <summary>{t('home.nvr')} ({app.settings.nvr_cameras.length})</summary>
     <p class="hint help">{t('home.nvrHint')}</p>
     <div class="fh-srow">
@@ -270,7 +270,7 @@
   </details>
   {/if}
 
-  <details class="sec ha" name="adm">
+  <details class="sec ha" name="adm-home">
     <summary>{t('home.phones')}</summary>
     <p class="hint help">{t('home.phonesHint')}</p>
     {#each src.phones as p (p)}
@@ -283,7 +283,7 @@
     {/each}
   </details>
 
-  <details class="sec ha" name="adm">
+  <details class="sec ha" name="adm-home">
     <summary>{t('home.announce')}</summary>
     <div class="fh-srow">
       <span class="fh-lbl">{t('home.announce')}<small class="help">{t('home.announceHint')}</small></span>

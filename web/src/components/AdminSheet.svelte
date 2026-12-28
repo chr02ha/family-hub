@@ -207,23 +207,24 @@
     {#snippet sw(on: boolean, label: string, set: (v: boolean) => void)}
       <button type="button" class="sw" class:on role="switch" aria-checked={on} aria-label={label} onclick={() => set(!on)}><span></span></button>
     {/snippet}
-    <!-- One section open at a time (details name); the Home Assistant only ones come last, marked. -->
+    <!-- One section open at a time (details name, one per tab: a shared name would let the outgoing tab's open section
+         close the incoming one while both are in the document); the Home Assistant only ones come last, marked. -->
     {#if tab === 'family'}
       {#if moduleOn('family')}
-        <details class="sec" name="adm" open>
+        <details class="sec" name="adm-family" open>
           <summary>{t('admin.secFamily')}</summary>
           <FamilyAdmin />
         </details>
       {/if}
       {#if moduleOn('advent')}
-        <details class="sec" name="adm" open={!moduleOn('family')}>
+        <details class="sec" name="adm-family" open={!moduleOn('family')}>
           <summary>{t('admin.tabAdvent')}</summary>
           <AdventAdmin />
         </details>
       {/if}
       {#if full && moduleOn('agenda')}
         <HaHead />
-        <details class="sec ha" name="adm" open={!moduleOn('family') && !moduleOn('advent')}>
+        <details class="sec ha" name="adm-family" open={!moduleOn('family') && !moduleOn('advent')}>
           <summary>{t('agendaAdmin.calendars')}</summary>
           <AgendaAdmin />
         </details>
@@ -231,19 +232,19 @@
     {:else if tab === 'home'}
       <HomeAdmin />
       {#if full}
-        <details class="sec ha" name="adm">
+        <details class="sec ha" name="adm-home">
           <summary>{t('admin.tabDevices')}</summary>
           <!-- Device widgets and their items are made on the screen (edit mode); here only the floor plan import. -->
           <PlansAdmin />
         </details>
-        <details class="sec ha" name="adm">
+        <details class="sec ha" name="adm-home">
           <summary>{t('admin.tabInsights')}</summary>
           <InsightsAdmin />
         </details>
       {/if}
     {:else if tab === 'system'}
       <HaHead />
-      <details class="sec ha" name="adm" open>
+      <details class="sec ha" name="adm-system" open>
         <summary>{t('modules.title')} <span class="sum">{MODULES.filter((m) => moduleOn(m)).length}/{MODULES.length}</span></summary>
         <p class="fh-note help">{t('modules.hint')}</p>
         <div class="cols">
@@ -257,7 +258,7 @@
       {/each}
         </div>
       </details>
-      <details class="sec ha" name="adm">
+      <details class="sec ha" name="adm-system">
         <summary>{t('admin.secHa')}</summary>
         <div class="cols">
       <div class="srow">
@@ -277,22 +278,22 @@
         </div>
         <RadioAdmin />
       </details>
-      <details class="sec ha" name="adm">
+      <details class="sec ha" name="adm-system">
         <summary>{t('screens.title')}</summary>
         <ScreensAdmin />
       </details>
-      <details class="sec ha" name="adm">
+      <details class="sec ha" name="adm-system">
         <summary>{t('backup.title')}</summary>
         <BackupAdmin heading={false} />
       </details>
-      <details class="sec ha" name="adm">
+      <details class="sec ha" name="adm-system">
         <summary>{t('admin.tabMcp')}</summary>
         <McpAdmin />
       </details>
     {:else}
       <!-- Screen: one row per setting, label left, control right; dropdowns for long lists, switches for on/off.
            Widgets are chosen on the screen (pencil -> arrange -> "+"), not here. -->
-      <details class="sec" name="adm" open>
+      <details class="sec" name="adm-screen" open>
         <summary>{t('admin.secLook')} <span class="sum">{app.settings.language === 'ro' ? 'Română' : 'English'}</span></summary>
         <div class="cols">
       <div class="srow">
@@ -339,7 +340,7 @@
       </div>
         </div>
       </details>
-      <details class="sec" name="adm">
+      <details class="sec" name="adm-screen">
         <summary>{t('admin.secScreen')}</summary>
         <div class="cols">
       <div class="srow">
@@ -358,7 +359,7 @@
         </div>
         <p class="hint help">{t('widgets.whereHint')}</p>
       </details>
-      <details class="sec" name="adm">
+      <details class="sec" name="adm-screen">
         <summary>{t('frame.title')} <span class="sum">{app.settings.frame_enabled ? t('admin.sumFrame', { m: app.settings.frame_idle_minutes }) : t('admin.mqttOff')}</span></summary>
         <div class="cols">
           <div class="srow wide">
