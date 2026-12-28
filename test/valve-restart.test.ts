@@ -25,3 +25,25 @@ test('restart recovery honours a persisted valve deadline even when HA reports s
     await s.stop();
   }
 });
+
+test('a failed opening still closes the valve: HA may have acted before the error', async () => {
+  const s = await startStack();
+  const send = s.ha.callService.bind(s.ha);
+  s.ha.callService = (async (...args: Parameters<typeof send>) => {
+    if (args[1] === 'open_valve') throw new Error('timeout');
+    return send(...args);
+  }) as typeof send;
+  const home = new HomeService({
+    db: s.db, ha: s.ha, meta: null, log: silentLog, now: () => new Date(),
+    broadcast: () => {}, alerts: null, familyChanged: () => {},
+  });
+  try {
+    const closes = () => s.fake.calls.filter((c) => c.domain === 'valve' && c.service === 'close_valve').length;
+    const before = closes();
+    await assert.rejects(home.openValve('valve.zone_1', 5));
+    await waitFor(() => closes() > before);
+  } finally {
+    home.stop();
+    await s.stop();
+  }
+});

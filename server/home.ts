@@ -126,9 +126,9 @@ export class HomeService {
         this.#scheduleValveClose(id, this.#d.now().getTime() + 5_000);
         return;
       }
+      const owed = this.#valveDeadlines.get(id);
       void ha.callService('valve', 'close_valve', {}, id).then(() => {
-        this.#valveDeadlines.delete(id);
-        this.#saveValveDeadlines();
+        this.#forgetValve(id, owed);
         this.#d.log.info('valve auto-closed', { entity: id });
       }).catch(() => {
         this.#d.log.warn('valve close failed; retrying', { entity: id });
@@ -253,8 +253,11 @@ export class HomeService {
     try {
       await ha.callService('valve', 'open_valve', {}, id);
     } catch (error) {
-      this.#valveDeadlines.delete(id);
+      // HA may have opened it anyway (e.g. a timeout), or an earlier opening is still running: close it now.
+      const now = this.#d.now().getTime();
+      this.#valveDeadlines.set(id, now);
       this.#saveValveDeadlines();
+      this.#scheduleValveClose(id, now);
       throw error;
     }
     this.#scheduleValveClose(id, deadline);
@@ -263,7 +266,14 @@ export class HomeService {
 
   /** Closing is intentionally low-friction; the durable deadline is removed only after HA confirms close. */
   async closeValve(id: string): Promise<void> {
+    const owed = this.#valveDeadlines.get(id);
     await this.#d.ha!.callService('valve', 'close_valve', {}, id);
+    this.#forgetValve(id, owed);
+  }
+
+  /** Drops the close obligation that was just met; a newer opening made while HA was answering keeps its own. */
+  #forgetValve(id: string, owed: number | undefined): void {
+    if (this.#valveDeadlines.get(id) !== owed) return;
     clearTimeout(this.#valves.get(id));
     this.#valves.delete(id);
     this.#valveDeadlines.delete(id);

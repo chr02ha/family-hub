@@ -801,7 +801,7 @@
   "valve.closed": "Closed",
   "valve.closing": "Closing",
   "valve.open": "Open",
-  "valve.hint": "The water stops by itself after the chosen time. If Family Hub restarts meanwhile, stop it here.",
+  "valve.hint": "Opening needs the parent PIN. The water stops by itself after the chosen time, also after Family Hub restarts.",
   "valve.minutes": "{n} min",
   "valve.water": "Water",
   "air.band.0": "Good",

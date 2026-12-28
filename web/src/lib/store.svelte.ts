@@ -146,6 +146,8 @@ export const app = $state({
   pinSet: false,
   /** i18n key shown once on the PIN pad (e.g. why the admin session ended); '' = none. */
   adminNotice: '',
+  /** An action waiting for the parent PIN on the wall (App shows the PIN pad); null = none. */
+  pinAction: null as (() => void) | null,
   /** Dashboard edit mode (notes, shopping, events). Needs an admin: PIN session on the wall, Ingress as is. */
   editing: false,
   /** Arrange mode (inside edit mode): move, resize, hide and add widgets. Content editing stays without it. */

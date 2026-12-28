@@ -21,7 +21,7 @@ The remaining work is concentrated at the deployment boundary. The add-on curren
 | FH-SEC-05 | Medium | MQTT service access is requested and credentials are obtained from Supervisor. | Verify optional/unavailable broker behavior and ensure credentials never enter logs. |
 | FH-SEC-06 | Medium | Media and SSL mounts are read-only. | Preserve read-only access in AppArmor and verify photo/TLS paths. |
 | FH-SEC-07 | Low | App and add-on have separate release pipelines. | Keep their checks independent and link each add-on release to an immutable app source tag/commit. |
-| FH-SEC-08 | High | `POST /api/valve` can open any parent-bound valve from the direct kiosk path without an Admin/PIN check. The timer is process-local; `HomeService.stop()` clears pending close timers and explicitly leaves the valve in its current state. A restart while open can therefore cancel the automatic close. | Treat valve opening as a safety-sensitive operation: require an Admin session or explicit parent approval, and make the close deadline durable or close valves safely on shutdown/restart. Preserve an unauthenticated/low-friction close action if appropriate. |
+| FH-SEC-08 | High (fixed with this baseline) | `POST /api/valve` can open any parent-bound valve from the direct kiosk path without an Admin/PIN check. The timer is process-local; `HomeService.stop()` clears pending close timers and explicitly leaves the valve in its current state. A restart while open can therefore cancel the automatic close. | Done: opening requires an Admin session (PIN) or HA Ingress; the close deadline is stored in SQLite and honoured after a restart. Closing stays available without Admin. |
 | FH-SEC-09 | Medium | The direct wall control model intentionally allows control of parent-bound devices without a PIN. Generic `switch` entities may represent relays for safety-sensitive equipment. | Define which device classes are safe for wall control; add explicit deny rules or a parent-approved safety classification for sensitive bindings. MCP's safety policy does not automatically protect the separate wall-control API. |
 
 ## Existing controls observed
@@ -41,7 +41,7 @@ These are source-level observations, not proof every route is correctly guarded.
 - [ ] Inventory every HA WebSocket command, REST request and service call; record caller, authorization boundary and validation.
 - [ ] Inventory reads/writes to `/data`, `/media`, `/ssl`, `/tmp` and other filesystem paths.
 - [ ] Test admin routes as direct unpaired screen, paired screen, PIN admin and HA Ingress admin.
-- [ ] Add explicit authorization and restart-safety tests for valve opening/closing.
+- [x] Add explicit authorization and restart-safety tests for valve opening/closing.
 - [ ] Define wall-control allow/deny policy for generic switches and other safety-sensitive entities.
 - [ ] Test MCP disabled-by-default, invalid/expired/revoked credentials, scope denial, Origin, HTTPS and rate limits.
 - [ ] Test MQTT absent, unavailable, invalid credentials and reconnect behavior.

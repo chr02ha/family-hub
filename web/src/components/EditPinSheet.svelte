@@ -1,11 +1,13 @@
 <script lang="ts">
-  // Turns dashboard edit mode on at the wall: parent PIN -> admin session (same limiter as Admin).
+  // Parent PIN -> admin session (same limiter as Admin), then `onok`: dashboard edit mode by default.
   import { dialog } from '../lib/dialog';
+  import { portal } from '../lib/portal';
   import { t } from '../lib/i18n.svelte';
   import { app, loginWithPin } from '../lib/store.svelte';
   import PinPad from './PinPad.svelte';
 
-  let { onclose }: { onclose: () => void } = $props();
+  let { onclose, onok = () => (app.editing = true), title = t('edit.pinTitle'), label = t('edit.start') }:
+    { onclose: () => void; onok?: () => void; title?: string; label?: string } = $props();
   let error = $state('');
   let busy = $state(false);
 
@@ -17,19 +19,22 @@
       error = (err.key ? t(err.key, err.params) : '');
       return;
     }
-    app.editing = true;
+    onok();
     onclose();
   }
 </script>
 
-<div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="sheet" role="dialog" aria-modal="true" use:dialog={onclose} aria-label={t('edit.start')}>
-  <button type="button" class="fh-btn close" onclick={onclose} aria-label={t('admin.close')}>✕</button>
-  {#if app.pinSet}
-    <PinPad title={t('edit.pinTitle')} {error} {busy} onsubmit={login} />
-  {:else}
-    <p class="fh-note">{t('admin.needHaAdmin')}</p>
-  {/if}
+<!-- Moved to <body> so that it lands above a device sheet, which is there too. -->
+<div use:portal>
+  <div class="scrim" role="presentation" onclick={onclose}></div>
+  <div class="sheet" role="dialog" aria-modal="true" use:dialog={onclose} aria-label={label}>
+    <button type="button" class="fh-btn close" onclick={onclose} aria-label={t('admin.close')}>✕</button>
+    {#if app.pinSet}
+      <PinPad {title} {error} {busy} onsubmit={login} />
+    {:else}
+      <p class="fh-note">{t('admin.needHaAdmin')}</p>
+    {/if}
+  </div>
 </div>
 
 <style>
