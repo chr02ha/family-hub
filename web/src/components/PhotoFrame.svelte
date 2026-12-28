@@ -175,7 +175,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="frame" class:night onclick={tap} onkeydown={(e) => e.key === 'Escape' && onclose()} use:swipe={{ enabled: true, onswipe: onSwipe }} role="presentation">
+<div class="frame" class:night onpointerdown={(e) => e.stopPropagation()} onclick={tap} onkeydown={(e) => e.key === 'Escape' && onclose()} use:swipe={{ enabled: true, onswipe: onSwipe }} role="presentation">
   {#each layers as src, i}
     {#if src}<img {src} alt="" class:show={i === front} />{/if}
   {/each}
