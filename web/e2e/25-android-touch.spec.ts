@@ -27,15 +27,14 @@ async function finger(page: Page, x: number, y: number, dx: number, dy: number):
   await cdp.detach();
 }
 
-/** Waits until momentum scrolling is over: a swipe made while the page still glides is ignored, on purpose. */
-async function settled(page: Page): Promise<void> {
-  let last = NaN;
+/** Stops any momentum scrolling and goes to the top, where the added padding is all there is under the finger. */
+async function bareTop(page: Page): Promise<void> {
   await expect.poll(async () => {
-    const y = await scrollY(page);
-    const still = Math.abs(y - last) < 1;
-    last = y;
-    return still;
-  }, { intervals: [150] }).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(150); // a glide still going would move the page again
+    return scrollY(page);
+  }).toBe(0);
+  expect(await page.evaluate(() => [70, 340].every((x) => document.elementFromPoint(x, 450)?.matches('main.stage')))).toBe(true);
 }
 
 /** Scroll the element to the middle of the screen and return a point on it. */
@@ -77,20 +76,16 @@ test('S26 Ultra: the page scrolls from the floor plan and the device widget, and
       await expect(current(page)).toHaveAttribute('aria-label', home);
     }
 
-    // Home is the last page: back to the previous one first.
-    // A swipe that lands on a still gliding page is ignored (and headless momentum has a long tail), so the
-    // glide is stopped first and the swipe repeated if the page did not change.
-    await page.evaluate(() => window.scrollTo(0, window.scrollY));
-    await settled(page);
-    await expect(async () => {
-      if ((await current(page).getAttribute('aria-label')) === home) await finger(page, 70, 450, 220, 0);
-      await expect(current(page)).not.toHaveAttribute('aria-label', home, { timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
+    // Home is the last page: back to the previous one first. The swipes start on the bare padding at the top of the
+    // page: where the glide above stops differs from run to run, and a widget under the finger (a slider) keeps the
+    // gesture for itself.
+    await bareTop(page);
+    await finger(page, 70, 450, 220, 0);
+    await expect(current(page)).not.toHaveAttribute('aria-label', home);
     await page.waitForTimeout(500);
-    await expect(async () => {
-      if ((await current(page).getAttribute('aria-label')) !== home) await finger(page, 340, 450, -220, 0);
-      await expect(current(page)).toHaveAttribute('aria-label', home, { timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
+    await bareTop(page);
+    await finger(page, 340, 450, -220, 0);
+    await expect(current(page)).toHaveAttribute('aria-label', home);
   } finally {
     if (planId !== null) await call(request, 'DELETE', `/admin/plans/${planId}`);
     if (groupId !== null) await call(request, 'DELETE', `/admin/groups/${groupId}`);
