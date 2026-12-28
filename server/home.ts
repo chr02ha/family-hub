@@ -109,13 +109,10 @@ export class HomeService {
   #restoreValveDeadlines(): void {
     if (!this.#d.ha?.connected) return;
     for (const [id, deadline] of this.#valveDeadlines) {
-      const state = this.#d.ha.states.get(id)?.state;
-      if (state === 'closed') {
-        this.#valveDeadlines.delete(id);
-        this.#saveValveDeadlines();
-      } else {
-        this.#scheduleValveClose(id, deadline);
-      }
+      // Do not discard a durable close obligation based only on the current HA state.
+      // On reconnect that state may be stale relative to a service call issued just before a crash.
+      // A close is idempotent, so always honour the persisted deadline and confirm it through HA.
+      this.#scheduleValveClose(id, deadline);
     }
   }
 
