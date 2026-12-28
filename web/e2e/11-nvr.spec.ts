@@ -14,6 +14,17 @@ async function setCams(request: APIRequestContext, info: TestInfo, ids: string[]
   if (tk) await call(request, 'POST', '/admin/logout', {}, tk);
 }
 const tiles = (page: Page) => page.locator('.nvr .cam');
+/** Drags over the camera grid: -1 = finger to the left (next), 1 = to the right (previous). */
+async function swipeAcross(page: Page, toward: -1 | 1): Promise<void> {
+  const box = (await page.locator('.nvr .grid').boundingBox())!;
+  const x = box.x + box.width / 4;
+  const y = box.y + box.height / 4;
+  const from = toward < 0 ? x + 300 : x;
+  await page.mouse.move(from, y);
+  await page.mouse.down();
+  await page.mouse.move(from + toward * 300, y, { steps: 5 });
+  await page.mouse.up();
+}
 
 test('NVR: cameras chosen in Admin → Home; the camera button opens the grid; 1-8 per screen, next / previous, one alone', async ({ page, request }, info) => {
   test.setTimeout(120_000);
@@ -105,6 +116,13 @@ test('NVR: cameras chosen in Admin → Home; the camera button opens the grid; 1
   await expect(bar).toContainText('9 din 9');
   await page.keyboard.press('ArrowRight');
   await expect(bar).toContainText('1–4 din 9');
+  // a swipe (here a mouse drag) pages too, without opening the camera it ends on
+  await swipeAcross(page, -1);
+  await expect(bar).toContainText('5–8 din 9');
+  await expect(tiles(page)).toHaveCount(4);
+  await swipeAcross(page, 1);
+  await expect(bar).toContainText('1–4 din 9');
+  await expect(tiles(page)).toHaveCount(4);
 
   // tap one: it alone, live; "Grid" goes back to the same four
   await tiles(page).nth(2).getByRole('button').click();
@@ -114,6 +132,11 @@ test('NVR: cameras chosen in Admin → Home; the camera button opens the grid; 1
   await expect(tiles(page).first().locator('img')).toHaveAttribute('src', /^blob:/); // the old picture until the big one came
   await expect.poll(() => asked.some((u) => /camera\.driveway\/snapshot\?w=1280$/.test(u))).toBe(true); // alone: 1280 px
   await shot(page, info, '13-nvr-alone');
+  // one camera alone: a swipe goes to the next one and back
+  await swipeAcross(page, -1);
+  await expect(bar).toContainText('4 din 9');
+  await swipeAcross(page, 1);
+  await expect(bar).toContainText('3 din 9');
   await page.locator('.nvr').getByRole('button', { name: 'Grilă' }).click();
   await expect(tiles(page)).toHaveCount(4);
   await expect(bar).toContainText('1–4 din 9');

@@ -18,6 +18,7 @@
   import TitleButton from './components/TitleButton.svelte';
   import { titleEditable } from './lib/titles.svelte';
   import PhotoFrame from './components/PhotoFrame.svelte';
+  import { applyAccent } from './lib/accent';
   import NvrView from './components/NvrView.svelte';
   import ParentSheet from './components/ParentSheet.svelte';
   import WeatherCard from './components/WeatherCard.svelte';
@@ -262,7 +263,7 @@
   $effect(() => {
     // Automatic night palette between night_start and night_end (the chosen one the rest of the day).
     document.documentElement.dataset.palette = app.settings.auto_night && inNight(app.now) ? 'night' : app.settings.palette;
-    document.documentElement.dataset.accent = app.settings.accent ?? 'amber';
+    applyAccent(document.documentElement, app.settings.accent ?? 'amber');
     document.documentElement.dataset.embedded = String(window.self !== window.top);
     document.documentElement.lang = app.settings.language;
   });

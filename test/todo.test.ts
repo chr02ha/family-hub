@@ -346,3 +346,21 @@ test('todo: a post-it "until" day is the HA due date; refusals first; shopping i
     await s.stop();
   }
 });
+
+test('todo: a post-it keeps its line breaks; a shopping item stays on one line', async () => {
+  const s = await startStack({ notesList: true });
+  try {
+    const call = (method: string, p: string, b?: unknown) => fetch(`${s.base}${p}`, { method, headers: H, body: b === undefined ? undefined : JSON.stringify(b) });
+    const note = await j(await call('POST', '/api/admin/notes', { kind: 'note', text: ' Luni: gunoi \r\n\n\n\nMarți: \u202esport\n', pinned: true }));
+    assert.equal(note.text, 'Luni: gunoi\n\nMarți: sport');
+    assert.equal(s.fake.todos.get('todo.notite')![0]!.summary, note.text);
+    assert.deepEqual((await j(await fetch(`${s.base}/api/agenda`))).pinned.map((n: any) => n.text), [note.text]);
+    const shop = await j(await call('POST', '/api/admin/notes', { kind: 'shopping', text: 'Lapte\nouă' }));
+    assert.equal(shop.text, 'Lapte ouă');
+    for (const text of ['\n \n', 'a\nb\nc\nd\ne\nf\ng\nh\ni', 'x'.repeat(100) + '\n' + 'y'.repeat(40)]) {
+      assert.equal((await call('POST', '/api/admin/notes', { kind: 'note', text })).status, 400, JSON.stringify(text));
+    }
+  } finally {
+    await s.stop();
+  }
+});

@@ -27,7 +27,8 @@ export interface PublicSettings extends HomeSettings {
   hour_cycle: 'h12' | 'h23';
   palette: 'light' | 'night' | 'warm' | 'contrast';
   /** Highlight colour ("on" devices, focus, alerts), on top of the palette. */
-  accent: (typeof ACCENTS)[number];
+  /** A preset name, or any colour as `#rrggbb`. */
+  accent: (typeof ACCENTS)[number] | `#${string}`;
   weather_entity: string | null;
   /** IANA zone that defines "today" for chores and streaks (the container itself runs in UTC). */
   time_zone: string;
@@ -191,6 +192,8 @@ export const DEFAULT_SETTINGS: PublicSettings = {
   ...HOME_DEFAULTS,
 };
 
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
 const ENUMS = {
   language: ['ro', 'en'],
   hour_cycle: ['h12', 'h23'],
@@ -307,6 +310,9 @@ export function validateSettingsPatch(input: unknown, current: PublicSettings = 
       patch.block_titles = bt;
     } else if (key === 'hour_cycle' && value === 'auto') {
       patch.hour_cycle = 'h23'; // an older backup or client: "automatic" meant 24 h
+    } else if (key === 'accent' && typeof value === 'string' && HEX_COLOR.test(value)) {
+      // SECURITY: six hex digits only, so the value is safe to use as a CSS colour.
+      patch.accent = value.toLowerCase() as `#${string}`;
     } else if (key === 'language' || key === 'hour_cycle' || key === 'palette' || key === 'plans_layout' || key === 'accent' || key === 'agenda_view') {
       if (typeof value !== 'string' || !(ENUMS[key] as readonly string[]).includes(value)) {
         return { ok: false, error: `invalid_${key}` };

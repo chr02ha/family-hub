@@ -35,6 +35,7 @@
   });
   const ZONES = ['Europe/Bucharest', 'Europe/Sofia', 'Europe/Budapest', 'Europe/London', 'UTC'];
   const PALETTES = ['light', 'night', 'warm', 'contrast'] as const;
+  import { isCustomAccent } from '../lib/accent';
   // Keys must match server ACCENTS and tokens.css [data-accent].
   const ACCENTS = ['amber', 'orange', 'coral', 'pink', 'violet', 'blue', 'teal', 'green'] as const;
   /** Night windows offered (plus the stored one when it is another). */
@@ -247,6 +248,10 @@
             <button type="button" class="swatch" class:on={app.settings.accent === a} role="radio" aria-checked={app.settings.accent === a}
               aria-label={t(`admin.accent.${a}`)} title={t(`admin.accent.${a}`)} data-accent={a} onclick={() => save({ accent: a })}></button>
           {/each}
+          <!-- Any other colour: the device's own colour picker. -->
+          <input type="color" class="swatch custom" class:on={isCustomAccent(app.settings.accent)}
+            value={isCustomAccent(app.settings.accent) ? app.settings.accent : '#8844cc'}
+            aria-label={t('admin.accentCustom')} title={t('admin.accentCustom')} onchange={(e) => save({ accent: e.currentTarget.value })} />
         </div>
       </div>
       <div class="srow">
@@ -617,6 +622,29 @@
     border: 0.12rem solid var(--rule);
     border-radius: 50%;
     background: var(--lit);
+  }
+  /* Not chosen yet: a colour wheel; chosen: the colour itself. */
+  .swatch.custom {
+    overflow: hidden;
+    cursor: pointer;
+    background: conic-gradient(#ef5b4c, #f2b400, #4cbf55, #19b3a6, #3d8bfd, #7b5cf0, #ec5f9e, #ef5b4c);
+  }
+  .swatch.custom::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  .swatch.custom::-webkit-color-swatch {
+    border: 0;
+    opacity: 0;
+  }
+  .swatch.custom::-moz-color-swatch {
+    border: 0;
+    opacity: 0;
+  }
+  .swatch.custom.on::-webkit-color-swatch {
+    opacity: 1;
+  }
+  .swatch.custom.on::-moz-color-swatch {
+    opacity: 1;
   }
   .swatch.on {
     box-shadow: 0 0 0 0.2rem var(--paper), 0 0 0 0.38rem var(--ink);

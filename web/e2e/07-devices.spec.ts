@@ -83,6 +83,12 @@ test('custom outdoor page: media player, vacuum and cameras in device widgets', 
     await expect.poll(() => full.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
     await expect(full.locator('img')).toHaveAttribute('src', /\/stream$/);
     await shot(page, info, '43-camera-full');
+    // From one camera to the next without closing: the buttons and the arrow keys.
+    const first = (await full.getAttribute('aria-label'))!;
+    await full.getByRole('button', { name: 'Camerele următoare' }).click();
+    await expect(full).not.toHaveAttribute('aria-label', first);
+    await page.keyboard.press('ArrowLeft');
+    await expect(full).toHaveAttribute('aria-label', first);
     await page.keyboard.press('Escape');
     await expect(full).toHaveCount(0);
   } finally {

@@ -114,7 +114,7 @@
       <!-- Kitchen timer: small, so the time left can be read from across the room without waking the wall. -->
       {#if kitchen.endsAt}<p class="chip timer" role="timer" aria-label={t('clock.timerLeft', { t: left() })}>⏲ {left()}</p>{/if}
       {#each alerts as a (a.id)}<p class="chip alert">{a.severity === 'critical' ? '🛑' : a.severity === 'warning' ? '⚠️' : 'ℹ️'} {a.message}</p>{/each}
-      {#each pinned as n, i (i)}<p class="chip">📌 {n.text}</p>{/each}
+      {#each pinned as n, i (i)}<p class="chip pin">📌 {n.text}</p>{/each}
       {#if next}<p class="chip">📅 {next}</p>{/if}
       {#if shopping}<p class="chip">🛒 {t('frame.shopping', { n: shopping })}</p>{/if}
       {#if values.length}
@@ -248,6 +248,9 @@
     font-size: var(--fs-md);
     font-weight: 600;
     text-shadow: none;
+  }
+  .chip.pin {
+    white-space: pre-line;
   }
   .chip.timer {
     font-variant-numeric: tabular-nums;

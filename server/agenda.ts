@@ -109,13 +109,29 @@ export function validatePlaces(input: unknown): Result<Array<{ id: string; x: nu
   return { ok: true, value: out };
 }
 
+export const NOTE_MAX_LINES = 8;
+/** A post-it keeps its line breaks: each line is cleaned like any family text, at most one empty line in a row,
+ *  at most NOTE_MAX_LINES lines and `max` characters in all. */
+export function cleanNoteText(v: unknown, max: number): string | undefined {
+  if (typeof v !== 'string' || v.length > 4 * max) return undefined;
+  const text = v
+    .split(/\r\n|\r|\n|\u2028|\u2029/)
+    .map((line) => cleanText(line, max) ?? '')
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  const len = [...text].length;
+  return len >= 1 && len <= max && text.split('\n').length <= NOTE_MAX_LINES ? text : undefined;
+}
+
 export function validateNote(input: unknown, base?: Pick<Note, 'kind' | 'text' | 'pinned'>): Result<Omit<Note, 'id' | 'done'>> {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return fail('invalid_body');
   const i = input as Record<string, unknown>;
   for (const k of Object.keys(i)) if (!['kind', 'text', 'pinned'].includes(k)) return fail(`unknown_key_${k}`);
   const kind = 'kind' in i ? i.kind : (base?.kind ?? 'note');
   if (kind !== 'note' && kind !== 'shopping') return fail('invalid_kind');
-  const text = cleanText('text' in i ? i.text : base?.text, 140);
+  const raw = 'text' in i ? i.text : base?.text;
+  const text = kind === 'note' ? cleanNoteText(raw, 140) : cleanText(typeof raw === 'string' ? raw.replace(/[\r\n\u2028\u2029]+/g, ' ') : raw, 140);
   if (!text) return fail('invalid_text');
   const pinned = 'pinned' in i ? i.pinned : (base?.pinned ?? false);
   if (typeof pinned !== 'boolean') return fail('invalid_pinned');

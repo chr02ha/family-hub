@@ -431,7 +431,7 @@
   {#if draft}
     <svelte:element this={draft.kind === 'note' ? 'div' : 'li'} class="editor" class:stack={draft.kind === 'note'}>
       {#if draft.kind === 'note'}
-        <textarea class="fh-input" maxlength="140" rows="3" bind:value={draft.text} use:focus aria-label={t('agendaAdmin.noteText')}></textarea>
+        <textarea class="fh-input" data-multiline maxlength="140" rows="3" bind:value={draft.text} use:focus aria-label={t('agendaAdmin.noteText')}></textarea>
       {:else}
         <input class="fh-input" maxlength="140" bind:value={draft.text} use:focus onkeydown={onKey} autocomplete="off" aria-label={t('agendaAdmin.noteText')} />
         {#if suggestions.length}
@@ -817,6 +817,7 @@
     font-weight: 500;
     font-size: var(--hand, 2.5rem);
     line-height: 1.05;
+    white-space: pre-line;
     overflow-wrap: anywhere;
     min-height: 0;
     overflow: hidden;

@@ -23,7 +23,7 @@ export interface AdventSettings {
   /** Show the page / widgets only from a week before the first door to a week after the last one. */
   auto: boolean;
   /** Colour of the doors per calendar (one per person): key = member id
-   *  ("0" = the shared calendar), value = the accent or a member colour key; missing = the accent. */
+   *  ("0" = the shared calendar), value = the accent or a member colour key; missing = the member's own colour (shared calendar: the accent). */
   colors: Record<string, AdventColor>;
 }
 export const ADVENT_COLORS = ['accent', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'] as const;

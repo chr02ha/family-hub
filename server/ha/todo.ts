@@ -60,6 +60,9 @@ const NAMES: Record<ListKind, string[]> = {
 };
 const DEFAULT_IDS: Record<ListKind, string> = { shopping: 'todo.shopping_list', note: 'todo.notite', quote: 'todo.gandul_zilei' };
 
+/** Some To-do integrations turn line breaks into spaces: a new item is found again either way. */
+const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim();
+
 export class TodoError extends Error {
   status: number;
   constructor(status: number, code: string) {
@@ -342,7 +345,7 @@ export class TodoService {
     const before = new Set((await this.#reload(e)).map((i) => i.uid));
     if (before.size >= MAX_ITEMS) throw new TodoError(409, 'too_many');
     await this.#call('add_item', e, due ? { item: text, due_date: due } : { item: text });
-    const added = (await this.#reload(e)).filter((i) => !before.has(i.uid) && i.summary === text).pop();
+    const added = (await this.#reload(e)).filter((i) => !before.has(i.uid) && oneLine(i.summary) === oneLine(text)).pop();
     if (!added) throw new TodoError(502, 'ha_error');
     if (pinned && kind === 'note') this.setPinned(added.uid, true);
     this.#d.onChange();

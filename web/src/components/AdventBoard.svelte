@@ -69,9 +69,9 @@
   }
 
   // Door colour per calendar (Admin → Advent): the accent (solid), or a member colour as a tint with a strong edge
-  // (readable in every palette).
+  // (readable in every palette). Nothing chosen: the member's own colour; the shared calendar: the accent.
   function colorOf(cal: number): string | null {
-    const c = app.settings.advent.colors[String(cal)] ?? 'accent';
+    const c = app.settings.advent.colors[String(cal)] ?? memberOf(cal)?.color ?? 'accent';
     return c === 'accent' ? null : `var(--m-${c})`;
   }
   const tint = $derived(colorOf(adv.cal));

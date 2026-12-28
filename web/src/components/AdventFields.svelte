@@ -43,10 +43,13 @@
   // One calendar shared by the family: the family module is off, nobody has one of their own, or nobody is chosen.
   const shared = $derived(!moduleOn('family') || members.length === 0 || (a.members !== null && !members.some((m) => a.members?.includes(m.id))));
   let picking = $state<string | null>(null);
+  // Nothing stored for a calendar: the member's own colour, the accent for the shared one.
+  const byDefault = (key: string): string => members.find((m) => String(m.id) === key)?.color ?? 'accent';
+  const colorFor = (key: string): string => a.colors[key] ?? byDefault(key);
   function setColor(key: string, c: string): void {
     picking = null;
     const colors = { ...a.colors };
-    if (c === 'accent') delete colors[key];
+    if (c === byDefault(key)) delete colors[key];
     else colors[key] = c as Settings['advent']['colors'][string];
     void set({ colors });
   }
@@ -71,14 +74,14 @@
   <Select label={t('advent.to')} value={String(a.to)} options={days.filter((d) => Number(d.value) >= a.from)} onchange={(v) => set({ to: Number(v) })} />
 </div>
 {#snippet colorRow(key: string, name: string)}
-  {@const cur = a.colors[key] ?? 'accent'}
+  {@const cur = colorFor(key)}
   <button type="button" class="dot" class:accent={cur === 'accent'} style:background={cur === 'accent' ? null : `var(--m-${cur})`}
     aria-expanded={picking === key} aria-label={t('advent.colorFor', { name })} title={t('advent.colorFor', { name })}
     onclick={() => (picking = picking === key ? null : key)}></button>
 {/snippet}
 {#snippet swatches(key: string, name: string)}
   {#if picking === key}
-    {@const cur = a.colors[key] ?? 'accent'}
+    {@const cur = colorFor(key)}
     <div class="swatches" role="radiogroup" aria-label={t('advent.colorFor', { name })}>
       {#each ['accent', ...COLORS] as c (c)}
         <button type="button" class="sw" class:accent={c === 'accent'} class:on={cur === c} role="radio" aria-checked={cur === c}
