@@ -45,12 +45,16 @@ export class HomeService {
   #watch = new Set<string>();
   #last = new Map<string, HaState>();
   #valves = new Map<string, ReturnType<typeof setTimeout>>();
+  #valveDeadlines = new Map<string, number>();
   #cameraTriggers = new Map<string, string>();
 
   constructor(d: HomeDeps) {
     this.#d = d;
     this.#s = readSettings(d.db);
     this.reload();
+    this.#loadValveDeadlines();
+    d.ha?.on('status', (connected: boolean) => { if (connected) this.#restoreValveDeadlines(); });
+    if (d.ha?.connected) this.#restoreValveDeadlines();
     d.ha?.on('state', (id: string, st: HaState | null) => {
       if (st && this.#watch.has(id)) this.#onState(id, st);
     });
@@ -79,9 +83,63 @@ export class HomeService {
   }
 
   stop(): void {
-    // A valve stays as it is when Family Hub stops; only the pending close timers are dropped.
+    // Deadlines are durable in SQLite. Clearing timers is safe: startup restores them and closes overdue valves.
     for (const t of this.#valves.values()) clearTimeout(t);
     this.#valves.clear();
+  }
+
+  #loadValveDeadlines(): void {
+    try {
+      const row = this.#d.db.prepare("SELECT value FROM settings WHERE key = 'internal:valve_deadlines'").get() as { value?: string } | undefined;
+      if (!row?.value) return;
+      const parsed: unknown = JSON.parse(row.value);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        for (const [id, deadline] of Object.entries(parsed)) {
+          if (/^valve\\.[a-z0-9_]+$/.test(id) && typeof deadline === 'number' && Number.isFinite(deadline)) this.#valveDeadlines.set(id, deadline);
+        }
+      }
+    } catch { this.#d.log.warn('valve deadlines could not be restored'); }
+  }
+
+  #saveValveDeadlines(): void {
+    const value = JSON.stringify(Object.fromEntries(this.#valveDeadlines));
+    this.#d.db.prepare("INSERT INTO settings (key, value) VALUES ('internal:valve_deadlines', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(value);
+  }
+
+  #restoreValveDeadlines(): void {
+    if (!this.#d.ha?.connected) return;
+    for (const [id, deadline] of this.#valveDeadlines) {
+      const state = this.#d.ha.states.get(id)?.state;
+      if (state === 'closed') {
+        this.#valveDeadlines.delete(id);
+        this.#saveValveDeadlines();
+      } else {
+        this.#scheduleValveClose(id, deadline);
+      }
+    }
+  }
+
+  #scheduleValveClose(id: string, deadline: number): void {
+    clearTimeout(this.#valves.get(id));
+    const delay = Math.max(0, Math.min(2_147_000_000, deadline - this.#d.now().getTime()));
+    const timer = setTimeout(() => {
+      this.#valves.delete(id);
+      const ha = this.#d.ha;
+      if (!ha?.connected) {
+        this.#scheduleValveClose(id, this.#d.now().getTime() + 5_000);
+        return;
+      }
+      void ha.callService('valve', 'close_valve', {}, id).then(() => {
+        this.#valveDeadlines.delete(id);
+        this.#saveValveDeadlines();
+        this.#d.log.info('valve auto-closed', { entity: id });
+      }).catch(() => {
+        this.#d.log.warn('valve close failed; retrying', { entity: id });
+        this.#scheduleValveClose(id, this.#d.now().getTime() + 5_000);
+      });
+    }, delay);
+    timer.unref?.();
+    this.#valves.set(id, timer);
   }
 
   #lang(): 'ro' | 'en' {
@@ -188,22 +246,31 @@ export class HomeService {
     for (const svc of this.#s.notify_approvals) void ha.callService('notify', svc, { title: 'Family Hub', message }).catch(warn);
   }
 
-  /** Opens a valve for `minutes` (1-60), then closes it while Family Hub keeps running. SECURITY: callers check it is bound. */
+  /** Opens a valve for 1-60 minutes. The deadline is persisted before the HA command, so a crash cannot lose the close obligation. */
   async openValve(id: string, minutes: number): Promise<void> {
     const ha = this.#d.ha!;
     clearTimeout(this.#valves.get(id));
-    await ha.callService('valve', 'open_valve', {}, id);
-    this.#valves.set(id, setTimeout(() => {
-      this.#valves.delete(id);
-      void ha.callService('valve', 'close_valve', {}, id).catch(() => this.#d.log.warn('valve close failed', { entity: id }));
-    }, minutes * 60_000));
+    const deadline = this.#d.now().getTime() + minutes * 60_000;
+    this.#valveDeadlines.set(id, deadline);
+    this.#saveValveDeadlines();
+    try {
+      await ha.callService('valve', 'open_valve', {}, id);
+    } catch (error) {
+      this.#valveDeadlines.delete(id);
+      this.#saveValveDeadlines();
+      throw error;
+    }
+    this.#scheduleValveClose(id, deadline);
     this.#d.log.info('valve opened', { entity: id, minutes });
   }
 
+  /** Closing is intentionally low-friction; the durable deadline is removed only after HA confirms close. */
   async closeValve(id: string): Promise<void> {
+    await this.#d.ha!.callService('valve', 'close_valve', {}, id);
     clearTimeout(this.#valves.get(id));
     this.#valves.delete(id);
-    await this.#d.ha!.callService('valve', 'close_valve', {}, id);
+    this.#valveDeadlines.delete(id);
+    this.#saveValveDeadlines();
   }
 
 }
