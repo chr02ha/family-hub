@@ -109,9 +109,16 @@ test('device sheets: vacuum rooms, purifier preset, valve opened for a few minut
     await page.getByRole('dialog').getByRole('button', { name: 'Închide' }).click();
 
     await page.getByRole('button', { name: /^Zona 1 gazon .*deschide comenzile$/ }).click();
-    await page.getByRole('dialog').getByRole('button', { name: '15 min' }).click();
-    await expect.poll(async () => (await fakeHa.calls(request)).some((c) => c.domain === 'valve' && c.service === 'open_valve')).toBeTruthy();
+    if (isKiosk(info)) {
+      // Closing is deliberately available without Admin; the positive PIN/Ingress opening paths are covered server-side.
+      await fakeHa.setState(request, 'valve.zone_1', 'open');
+    } else {
+      await page.getByRole('dialog').getByRole('button', { name: '15 min' }).click();
+      await expect.poll(async () => (await fakeHa.calls(request)).some((c) => c.domain === 'valve' && c.service === 'open_valve')).toBeTruthy();
+    }
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Oprește apa' })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Oprește apa' }).click();
+    await expect.poll(async () => (await fakeHa.calls(request)).some((c) => c.domain === 'valve' && c.service === 'close_valve')).toBeTruthy();
     // Never "Închis" unless HA says so.
     await fakeHa.setState(request, 'valve.zone_1', 'closing');
     await expect(page.getByRole('dialog')).toContainText('Se închide');
