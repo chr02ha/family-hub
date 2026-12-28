@@ -81,10 +81,13 @@
       const mine = ++seq;
       return preload(slide.url).then((ok) => {
         if (!alive || mine !== seq) return;
-        if (ok) {
-          historyIndex = targetIndex;
-          display(slide);
+        if (!ok) {
+          // Gone from the server's cache: forget the slides ahead, or the same one would be retried forever.
+          history.length = targetIndex;
+          return advance();
         }
+        historyIndex = targetIndex;
+        display(slide);
         schedule();
       });
     }
@@ -102,6 +105,9 @@
     if (ok) {
       historyIndex = targetIndex;
       display(slide);
+    } else {
+      history.splice(0, historyIndex); // gone from the server's cache, and so is everything older
+      historyIndex = 0;
     }
     schedule();
   }
