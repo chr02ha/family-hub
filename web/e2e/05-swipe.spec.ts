@@ -80,6 +80,8 @@ test('mobile swipe: thumb arc, touchcancel recovery, edge-back guard, pinch-zoom
   await page.goto('./');
   const names = (await page.locator('nav.pages .tabbtn').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')?.trim() ?? '')));
   expect(names.length).toBeGreaterThan(1);
+  const firstName = names[0]!;
+  const secondName = names[1]!;
 
   await page.locator('nav.pages .tabbtn').first().click();
   await expect(active(page)).toHaveText(firstName);
