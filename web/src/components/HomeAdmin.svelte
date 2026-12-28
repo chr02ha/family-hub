@@ -13,6 +13,7 @@
   import type { CatEntity } from './EntityPicker.svelte';
   import LoadError from './LoadError.svelte';
   import P from './P.svelte';
+  import HaHead from './HaHead.svelte';
   import Select, { type Option } from './Select.svelte';
 
   interface Sources { events: Array<{ entity_id: string; name: string; types: string[] }>; tts: Array<{ entity_id: string; name: string }>; phones: string[] }
@@ -147,9 +148,23 @@
   {#if err}<p class="fh-err" role="alert">{err}</p>{/if}
   {#if failed}<LoadError onretry={loadOffered} />{/if}
 
-  <details class="sec" open>
+  <details class="sec" name="adm-home" open={!app.full}>
+    <summary>{t('home.silent')} <span class="sum">{silent.length}</span></summary>
+    <p class="hint help">{t('home.silentHint')}</p>
+    <ul class="rows">
+      {#each silent as s (s.entity_id)}
+        <li class="fh-srow"><span class="fh-lbl">{s.name}<small>{sinceText({ state: 'unavailable', since: s.since } as never) ?? ''}</small></span></li>
+      {:else}
+        <li class="fh-srow"><span class="fh-lbl">{t('home.silentNone')}</span></li>
+      {/each}
+    </ul>
+  </details>
+
+  {#if app.full}
+  <HaHead />
+  <details class="sec ha" name="adm-home" open>
     <summary>{t('home.buttons')}</summary>
-    <p class="hint">{t('home.buttonsHint')}</p>
+    <p class="hint help">{t('home.buttonsHint')}</p>
     <ul class="rows">
       {#each app.settings.buttons as b, i (i)}
         <li class="fh-srow">
@@ -197,9 +212,9 @@
   {/snippet}
 
   <!-- Virtual buttons: like the physical ones, but a sensor / device state starts them. -->
-  <details class="sec">
+  <details class="sec ha" name="adm-home">
     <summary>{t('trig.title')} ({app.settings.triggers.length})</summary>
-    <p class="hint">{t('trig.hint')}</p>
+    <p class="hint help">{t('trig.hint')}</p>
     <ul class="rows">
       {#each app.settings.triggers as x, i (i)}
         <li class="fh-srow">
@@ -213,7 +228,7 @@
       <div class="add">
         {@render condRow(t('trig.when'), tg.entity, tg.op, tg.value, (k, x) => (k === 'e' ? ((tg.entity = x), (tg.value = '')) : k === 'op' ? ((tg.op = x as Op), (tg.value = '')) : (tg.value = x)), false)}
         {@render condRow(t('trig.andIf'), tg.andEntity, tg.andOp, tg.andValue, (k, x) => (k === 'e' ? ((tg.andEntity = x), (tg.andValue = '')) : k === 'op' ? ((tg.andOp = x as Op), (tg.andValue = '')) : (tg.andValue = x)), true)}
-        <div class="fh-srow"><span class="fh-lbl">{t('trig.from')}<small>{t('trig.fromHint')}</small></span>
+        <div class="fh-srow"><span class="fh-lbl">{t('trig.from')}<small class="help">{t('trig.fromHint')}</small></span>
           <Select label={t('trig.from')} value={tg.from} options={[{ value: '', label: t('trig.always') }, ...HOURS.map((h) => ({ value: h, label: h }))]} onchange={(x) => ((tg.from = x), x ? (tg.to ||= HOURS[(HOURS.indexOf(x) + 2) % 48]!) : (tg.to = ''))} /></div>
         {#if tg.from}
           <div class="fh-srow"><span class="fh-lbl">{t('trig.to')}</span>
@@ -234,9 +249,9 @@
   </details>
 
   {#if moduleOn('nvr')}
-  <details class="sec">
+  <details class="sec ha" name="adm-home">
     <summary>{t('home.nvr')} ({app.settings.nvr_cameras.length})</summary>
-    <p class="hint">{t('home.nvrHint')}</p>
+    <p class="hint help">{t('home.nvrHint')}</p>
     <div class="fh-srow">
       <span class="fh-lbl">{t('home.nvrFirst')}</span>
       <Select label={t('home.nvrFirst')} value={String(app.settings.nvr_layout)}
@@ -255,9 +270,9 @@
   </details>
   {/if}
 
-  <details class="sec">
+  <details class="sec ha" name="adm-home">
     <summary>{t('home.phones')}</summary>
-    <p class="hint">{t('home.phonesHint')}</p>
+    <p class="hint help">{t('home.phonesHint')}</p>
     {#each src.phones as p (p)}
       <div class="fh-srow">
         <span class="fh-lbl">{phoneLabel(p)}</span>
@@ -268,64 +283,19 @@
     {/each}
   </details>
 
-  <details class="sec">
+  <details class="sec ha" name="adm-home">
     <summary>{t('home.announce')}</summary>
     <div class="fh-srow">
-      <span class="fh-lbl">{t('home.announce')}<small>{t('home.announceHint')}</small></span>
+      <span class="fh-lbl">{t('home.announce')}<small class="help">{t('home.announceHint')}</small></span>
       <Select search label={t('home.announce')} value={app.settings.announce_tts ?? ''} onchange={(v) => save({ announce_tts: v || null })}
         options={[{ value: '', label: t('admin.mqttOff') }, ...src.tts.map((x) => ({ value: x.entity_id, label: x.name, sub: x.entity_id }))]} />
     </div>
   </details>
+  {/if}
 
-  <details class="sec">
-    <summary>{t('home.silent')} ({silent.length})</summary>
-    <p class="hint">{t('home.silentHint')}</p>
-    <ul class="rows">
-      {#each silent as s (s.entity_id)}
-        <li class="fh-srow"><span class="fh-lbl">{s.name}<small>{sinceText({ state: 'unavailable', since: s.since } as never) ?? ''}</small></span></li>
-      {:else}
-        <li class="fh-srow"><span class="fh-lbl">{t('home.silentNone')}</span></li>
-      {/each}
-    </ul>
-  </details>
 </div>
 
 <style>
-  /* Same as Admin → General (AdminSheet.svelte): collapsible sections, one tappable summary row each. */
-  .home-admin {
-    padding-bottom: 1.2rem;
-  }
-  .sec {
-    border-top: 0.12rem solid var(--rule);
-  }
-  .sec:last-of-type {
-    border-bottom: 0.12rem solid var(--rule);
-  }
-  .sec > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: var(--tap-lg);
-    cursor: pointer;
-    list-style: none;
-    font-size: var(--fs-md);
-    font-weight: 700;
-  }
-  .sec > summary::-webkit-details-marker {
-    display: none;
-  }
-  .sec > summary::after {
-    content: '+';
-    font-size: var(--fs-lg);
-    font-weight: 400;
-    color: var(--ink-soft);
-  }
-  .sec[open] > summary::after {
-    content: '–';
-  }
-  .sec[open] {
-    padding-bottom: 0.6rem;
-  }
   .hint {
     margin: 0 0 0.4rem;
     color: var(--ink-soft);

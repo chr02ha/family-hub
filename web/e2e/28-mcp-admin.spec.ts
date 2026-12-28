@@ -50,7 +50,8 @@ test('MCP credentials can be created, shown once, listed and revoked from Admin'
   await page.locator('nav.pages button.nav-admin.first').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Secțiune de administrare').selectOption('mcp');
+  await dialog.getByLabel('Secțiune de administrare').selectOption('system');
+  await dialog.locator('summary', { hasText: 'AI / MCP' }).click();
 
   await expect(dialog.getByRole('heading', { name: 'Clienți AI (MCP)' })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: 'Elemente ascunse' })).toBeVisible();

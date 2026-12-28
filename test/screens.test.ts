@@ -56,6 +56,7 @@ test('screens: an unpaired browser gets no data at all, only health and pairing'
 test('screens: code + parent PIN pairs that screen only; revoking cuts its live connection', async () => {
   const s = await lanStack();
   try {
+    s.config.screenAdmin = true; // the screen list is for Home Assistant unless opted in (full-admin.test.ts)
     const tv = browser(s.base);
     const phone = browser(s.base);
     const start = (await tv.call('POST', '/pair/start', {})).data;
@@ -185,6 +186,7 @@ test('screens: device label', () => {
 test('screens: clears stale, forged, or revoked fh_screen cookie on 401 pairing_required', async () => {
   const s = await lanStack();
   try {
+    s.config.screenAdmin = true; // the screen list is for Home Assistant unless opted in (full-admin.test.ts)
     const clearHeader = 'fh_screen=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict';
     const noCookie = await browser(s.base).call('GET', '/bootstrap');
     assert.equal(noCookie.status, 401);

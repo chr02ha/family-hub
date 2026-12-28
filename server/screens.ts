@@ -94,6 +94,8 @@ export interface ScreensDeps {
   isIngress: (req: IncomingMessage) => boolean;
   isAdmin: (req: IncomingMessage) => boolean;
   requireAdmin: (req: IncomingMessage) => void;
+  /** Settings changed from Home Assistant only (the screen list). */
+  requireFullAdmin: (req: IncomingMessage) => void;
   /** Checks the parent PIN under the login limiter; answers the request itself and returns false when refused. */
   checkPin: (req: IncomingMessage, res: ServerResponse, pin: unknown) => Promise<boolean>;
   /** Resolves the client IP (supports trusted reverse proxies). */
@@ -267,7 +269,7 @@ export function createScreens(deps: ScreensDeps) {
     }
 
     if (method === 'GET' && path === '/api/admin/screens') {
-      deps.requireAdmin(req);
+      deps.requireFullAdmin(req);
       const current = identify(req);
       const rows = db.prepare('SELECT id, name, address, created_at, last_seen_at FROM screens ORDER BY id').all() as unknown as ScreenInfo[];
       sendJson(res, 200, { screens: rows.map((r) => ({ ...r, current: r.id === current })) });
@@ -276,7 +278,7 @@ export function createScreens(deps: ScreensDeps) {
 
     const one = /^\/api\/admin\/screens\/(\d+)$/.exec(path);
     if (one && method === 'PATCH') {
-      deps.requireAdmin(req);
+      deps.requireFullAdmin(req);
       const body = (await readJson(req)) as { name?: unknown } | null;
       const name = cleanLabel(body?.name);
       if (!name) throw new HttpError(400, 'invalid_name');
@@ -286,7 +288,7 @@ export function createScreens(deps: ScreensDeps) {
       return true;
     }
     if (one && method === 'DELETE') {
-      deps.requireAdmin(req);
+      deps.requireFullAdmin(req);
       const id = Number(one[1]);
       if (!db.prepare('DELETE FROM screens WHERE id = ?').run(id).changes) throw new HttpError(404, 'not_found');
       const cut = [...(open.get(id) ?? [])].filter((r) => r !== res);

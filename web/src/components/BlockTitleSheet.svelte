@@ -95,7 +95,7 @@
       <Select search label={t('admin.zone2')} value={app.settings.clock_zone2 ?? ''} onchange={(v) => save({ clock_zone2: v || null })}
         options={[{ value: '', label: t('admin.zone2None') }, ...zones.map((z) => ({ value: z, label: zoneCity(z), sub: z }))]} />
     </div>
-  {:else if id === 'weather'}
+  {:else if id === 'weather' && app.full}
     <div class="fh-srow">
       <span class="fh-lbl">{t('admin.weatherEntity')}</span>
       <Select search label={t('admin.weatherEntity')} value={app.settings.weather_entity ?? ''} onchange={(v) => save({ weather_entity: v || null })}

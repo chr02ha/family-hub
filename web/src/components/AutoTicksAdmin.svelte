@@ -60,7 +60,7 @@
 </script>
 
 <h3 class="fh-label">{t('home.ticks')}</h3>
-<p class="fh-note">{t('home.ticksHint')}</p>
+<p class="fh-note help">{t('home.ticksHint')}</p>
 {#if failed}<LoadError onretry={loadCat} />{/if}
 {#if err}<p class="fh-err" role="alert">{err}</p>{/if}
 <ul class="fh-list">

@@ -534,7 +534,7 @@
       {#if noteTitle.show || titleEditable()}<h2 class="block-title" class:name-off={!noteTitle.show}>{noteTitle.text}</h2>{/if}
       {#if titleEditable()}<TitleButton id="notes.postits" />{/if}
       {#if !ag.lists.notes}<p class="fh-note missing">{t('notes.noList')}</p>{/if}
-      {#if titleEditable()}<NotesSource />{/if}
+      {#if titleEditable() && app.full}<NotesSource />{/if}
       {#if app.editing}<button type="button" class="fh-btn primary" onclick={() => (draft = { kind: 'note', id: null, text: '', pinned: false, color: null, fold: null })}>+ {t('edit.add')}</button>{/if}
     </header>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrolling list must take focus: WCAG 2.1.1, axe scrollable-region-focusable) -->

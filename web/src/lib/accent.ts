@@ -1,5 +1,12 @@
 // The accent: a preset (tokens.css `[data-accent]`) or any `#rrggbb` chosen in Settings.
 
+/** The presets offered in Settings; the free colour picker covers the rest. */
+export const OFFERED_ACCENTS = ['amber', 'orange', 'coral'] as const;
+/** Presets no longer offered but still valid in stored settings and backups: the picker shows them as chosen. */
+const OLD_PRESETS: Record<string, string> = { pink: '#ec5f9e', violet: '#7b5cf0', blue: '#3d8bfd', teal: '#19b3a6', green: '#4cbf55' };
+/** The colour the picker shows as chosen, or null when one of the offered presets is. */
+export const pickedColor = (v: string): string | null => (isCustomAccent(v) ? v : (OLD_PRESETS[v] ?? null));
+
 export const isCustomAccent = (v: string): boolean => /^#[0-9a-f]{6}$/i.test(v);
 
 /** Black or white, whichever reads better on the colour (always at least 4.5:1). */

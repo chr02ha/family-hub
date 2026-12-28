@@ -10,7 +10,7 @@ async function goHome(page: Page): Promise<void> {
 }
 
 async function pickWeather(page: Page, name: string): Promise<void> {
-  await adminTab(page, /General/);
+  await adminTab(page, /Sistem/);
   await adminSection(page, 'Home Assistant');
   // A dropdown: open it, then choose the row.
   await page.getByRole('dialog').getByRole('button', { name: /^Entitate de vreme:/ }).click();

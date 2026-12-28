@@ -2,7 +2,7 @@
 // icon row above the plans, taps on plan items, edit mode (add / move / remove an item).
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 import { fakeHa } from './fake';
-import { adminTab, call, clipped, closeSheet, ensureKioskPin, isKiosk, openAdmin, shot, smallTargets, typePin } from './helpers';
+import { adminSection, adminTab, call, clipped, closeSheet, ensureKioskPin, isKiosk, openAdmin, shot, smallTargets, typePin } from './helpers';
 
 async function token(request: APIRequestContext, info: TestInfo): Promise<string | undefined> {
   if (!isKiosk(info)) return undefined;
@@ -42,7 +42,8 @@ test('plans: import from HA, icon row above two plans, plan items control device
   } else {
     await page.goto('./');
     await openAdmin(page, info);
-    await adminTab(page, /Planuri/);
+    await adminTab(page, /Casă/);
+    await adminSection(page, /Planuri/);
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Importă din Home Assistant' }).click();
     await expect(dialog.getByText('GoogleHub')).toBeVisible();

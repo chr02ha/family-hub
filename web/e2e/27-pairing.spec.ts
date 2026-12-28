@@ -1,7 +1,7 @@
 // A screen that was never paired sees only the pairing screen; a parent's phone approves it with the PIN;
 // removing it in Admin sends it back.
 import { expect, test } from '@playwright/test';
-import { adminSection, ensureKioskPin, isKiosk, openAdmin, shot, typePin } from './helpers';
+import { adminSection, adminTab, ensureKioskPin, isKiosk, openAdmin, shot, typePin } from './helpers';
 
 const nobody = { cookies: [], origins: [] };
 
@@ -41,6 +41,7 @@ test('pairing: unpaired screen -> phone approves with the PIN -> dashboard -> re
 
     await page.goto('./');
     await openAdmin(page, info);
+    await adminTab(page, /Sistem|System/);
     await adminSection(page, /Ecrane|Screens/);
     // The newest screen is the one just paired, under the name given at approval.
     const row = page.getByRole('dialog').locator('li').filter({ hasText: /activ |last active/ }).last(); // still matches once armed
@@ -64,6 +65,7 @@ test('pairing: from Home Assistant the code is typed in Admin, no PIN', async ({
   const start = await (await request.post('./api/pair/start', { headers: { 'x-fh': '1' }, data: {} })).json();
   await page.goto('./');
   await openAdmin(page, info);
+  await adminTab(page, /Sistem|System/);
   await adminSection(page, /Ecrane|Screens/);
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: /Codul de pe ecran|Code on the screen/ }).fill(start.code);
@@ -93,6 +95,7 @@ test('screens admin: load error shows retry button and recovers', async ({ page 
   });
   await page.goto('./');
   await openAdmin(page, info);
+  await adminTab(page, /Sistem|System/);
   await adminSection(page, /Ecrane|Screens/);
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('alert')).toContainText(/Nu am putut încărca datele|The data could not be loaded/);

@@ -2,7 +2,7 @@
 // COMPLIANCE: test data is invented first names / nicknames only.
 import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { fakeHa } from './fake';
-import { adminSection, call, closeSheet, clipped, ensureKioskPin, isKiosk, shot, smallTargets, typePin } from './helpers';
+import { adminSection, adminTab, call, closeSheet, clipped, ensureKioskPin, isKiosk, shot, smallTargets, typePin } from './helpers';
 
 const seeded = new Set<string>();
 
@@ -555,12 +555,13 @@ test('post-its move freely (drag + arrow keys): the others step aside, never ove
   await pencil.click();
 });
 
-test('Admin → General: download a backup, change something, restore it (page reloads with the old data)', async ({ page }, info) => {
+test('Admin → System: download a backup, change something, restore it (page reloads with the old data)', async ({ page }, info) => {
   await page.goto('./');
   await page.locator('.tools button').first().click();
   if (isKiosk(info)) {
     await typePin(page, ensureKioskPin());
     // the wall only explains where backups are made (no personal-data file left on the kiosk)
+    await adminTab(page, /Sistem/);
     await adminSection(page, 'Backup și restaurare');
     await expect(page.getByText('Backup-ul se face din Home Assistant')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Descarcă backup' })).toHaveCount(0);
@@ -568,6 +569,7 @@ test('Admin → General: download a backup, change something, restore it (page r
     return;
   }
   const palette = ((await (await page.request.get('./api/bootstrap')).json()) as { settings: { palette: string } }).settings.palette;
+  await adminTab(page, /Sistem/);
   await adminSection(page, 'Backup și restaurare');
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Descarcă backup' }).click();
@@ -578,9 +580,12 @@ test('Admin → General: download a backup, change something, restore it (page r
   await shot(page, info, '15-backup');
   // change the palette, then restore the file
   const other = palette === 'contrast' ? 'Noapte' : 'Contrast mare';
+  await adminTab(page, /^Ecran$/);
   await page.getByRole('button', { name: /^Temă:/ }).click(); // a dropdown
   await page.getByRole('option', { name: other, exact: true }).getByRole('button').click();
   await expect.poll(async () => ((await (await page.request.get('./api/bootstrap')).json()) as { settings: { palette: string } }).settings.palette).not.toBe(palette);
+  await adminTab(page, /Sistem/);
+  await adminSection(page, 'Backup și restaurare');
   await page.locator('input[type=file]').setInputFiles(path);
   await expect(page.getByText(/^Backup din /)).toBeVisible();
   const go = page.getByRole('button', { name: 'Înlocuiește tot cu acest backup' });

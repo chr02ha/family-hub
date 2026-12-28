@@ -29,6 +29,8 @@ export interface FamilyContext {
   log: Logger;
   now: () => Date;
   requireAdmin: (req: IncomingMessage) => void;
+  /** Settings changed from Home Assistant only. */
+  requireFullAdmin: (req: IncomingMessage) => void;
   broadcast: (event: string, data: unknown) => void;
   /** Called after any change that affects points, chores left, streaks or approvals (MQTT state). */
   changed: () => void;
@@ -218,6 +220,8 @@ export function createFamilyRoutes(ctx: FamilyContext) {
     const kind = m[1] as 'members' | 'chores' | 'rewards';
     const id = m[2] === undefined ? null : Number(m[2]);
     ctx.requireAdmin(req);
+    // SECURITY: who is in the family is changed from Home Assistant only; a screen may edit a member.
+    if (kind === 'members' && !m[3] && ((id === null && method === 'POST') || method === 'DELETE')) ctx.requireFullAdmin(req);
 
     if (m[3]) {
       if (kind !== 'rewards' || id === null || method !== 'POST') throw new HttpError(404, 'not_found');

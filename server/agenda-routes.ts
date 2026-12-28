@@ -26,6 +26,8 @@ export interface AgendaContext {
   log: Logger;
   now: () => Date;
   requireAdmin: (req: IncomingMessage) => void;
+  /** Settings changed from Home Assistant only. */
+  requireFullAdmin: (req: IncomingMessage) => void;
   /** HA REST base + token (To-do: one Local To-do config flow, see ha/todo.ts). */
   restUrl?: string;
   token?: string;
@@ -296,7 +298,7 @@ export function createAgendaRoutes(ctx: AgendaContext) {
 
     // ---- calendars: which HA calendars are shown, and for whom
     if (path === '/api/admin/calendars') {
-      ctx.requireAdmin(req);
+      ctx.requireFullAdmin(req);
       if (method === 'GET') {
         const available = [...(ctx.ha?.states.values() ?? [])]
           .filter((s) => CALENDAR_RE.test(s.entity_id))

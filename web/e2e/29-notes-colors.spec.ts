@@ -1,7 +1,7 @@
 // Line breaks in post-its, a free accent colour, and Advent doors in the child's own colour by default.
 // COMPLIANCE: invented names only.
 import { expect, test, type APIRequestContext, type TestInfo } from '@playwright/test';
-import { call, ensureKioskPin, isKiosk, shot, typePin } from './helpers';
+import { adminTab, call, closeSheet, ensureKioskPin, isKiosk, openAdmin, shot, typePin } from './helpers';
 
 async function admin<T>(request: APIRequestContext, info: TestInfo, f: (tk: string | undefined) => Promise<T>): Promise<T> {
   let tk: string | undefined;
@@ -56,6 +56,15 @@ test('any accent colour can be chosen, with a readable ink on it', async ({ page
     expect(await ink()).toBe('#ffffff');
     await settings(request, info, { accent: '#ffee88' });
     await expect.poll(ink).toBe('#000000');
+    // Three presets are offered; an older stored one shows in the free picker.
+    await settings(request, info, { accent: 'teal' });
+    await expect(root).toHaveAttribute('data-accent', 'teal');
+    await openAdmin(page, info);
+    const group = page.getByRole('dialog').getByRole('radiogroup', { name: 'Culoare de accent' });
+    await expect(group.getByRole('radio')).toHaveCount(3);
+    await expect(group.locator('input[type="color"]')).toHaveValue('#19b3a6');
+    await expect(group.locator('input[type="color"]')).toHaveClass(/\bon\b/);
+    await closeSheet(page);
   } finally {
     await settings(request, info, { accent: 'amber' });
   }
@@ -84,4 +93,29 @@ test('advent: with no colour chosen, a child\'s doors have the child\'s colour',
     await settings(request, info, { modules: { advent: false }, advent: { members: null, colors: {} } });
     await admin(request, info, async (tk) => { await call(request, 'DELETE', `/admin/members/${id}`, undefined, tk); });
   }
+});
+
+test('settings on a screen without full admin: no System tab, no Home Assistant sections, a note where they are', async ({ page }, info) => {
+  test.skip(!isKiosk(info), 'the wall (the server rules are covered by test/full-admin.test.ts)');
+  ensureKioskPin();
+  // The e2e wall runs with the opt-in; here the browser is told it does not have it.
+  await page.route('**/api/bootstrap', async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), full_admin: false } });
+  });
+  await page.goto('./');
+  await openAdmin(page, info);
+  const dlg = page.getByRole('dialog');
+  await expect(dlg.getByText('Setări ecran')).toBeVisible();
+  await expect(dlg.getByRole('tab', { name: 'Sistem' })).toHaveCount(0);
+  await expect(dlg.getByText('Mai multe setări în Home Assistant.')).toBeVisible();
+  // explanations only on demand
+  const hint = dlg.locator('.help').first();
+  await expect(hint).toBeHidden();
+  await dlg.getByRole('button', { name: 'Arată explicațiile' }).click();
+  await expect(hint).toBeVisible();
+  await adminTab(page, /Casă/);
+  await expect(dlg.locator('details.sec.ha')).toHaveCount(0);
+  await shot(page, info, '96-screen-settings');
+  await closeSheet(page);
 });

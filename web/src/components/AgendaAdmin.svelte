@@ -61,7 +61,7 @@
 
 {#if error}<p class="fh-err" role="alert">{error}</p>{/if}
 <h3 class="fh-label">{t('agendaAdmin.calendars')}</h3>
-<p class="fh-note">{t('agendaAdmin.calendarsHint')}</p>
+<p class="fh-note help">{t('agendaAdmin.calendarsHint')}</p>
 <ul class="rows">
   {#each avail as c (c.entity_id)}
     <li class:off={!linkOf(c.entity_id)}>

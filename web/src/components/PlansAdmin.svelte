@@ -76,7 +76,7 @@
 </script>
 
 <h3>{t('plans.title')}</h3>
-<p class="fh-note">{t('plans.hint')}</p>
+<p class="fh-note help">{t('plans.hint')}</p>
 <div class="fh-list">
   {#each dash.plans as p, i (p.id)}
     <div class="fh-item">

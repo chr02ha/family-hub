@@ -93,6 +93,12 @@ const MIME: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 };
 
+/** Settings keys a screen may not change (see requireFullAdmin). */
+const HA_ONLY_SETTINGS: ReadonlySet<string> = new Set([
+  'weather_entity', 'time_zone', 'mqtt_enabled', 'todo_shopping', 'todo_notes', 'todo_quotes', 'modules', 'radio_presets',
+  'nvr_cameras', 'nvr_layout', 'buttons', 'triggers', 'auto_ticks', 'notify_approvals', 'announce_tts',
+]);
+
 /**
  * SECURITY (DNS rebinding): a hostile web page can point its own domain at this Pi's LAN IP and
  * become "same origin" with the kiosk port, which defeats the X-FH CSRF guard. Browsers always
@@ -283,7 +289,15 @@ export function createApp(deps: AppDeps): App {
     if (!isAdmin(req)) throw new HttpError(401, 'admin_required');
   };
 
-  const mcpAdminRoute = createMcpAdminRoute(db, config, ha, requireAdmin, () => bindingsChanged(true));
+  // SECURITY: settings with a large impact are changed from Home Assistant only; a PIN on a screen is not enough
+  // (unless the install opts in with SCREEN_ADMIN, e.g. plain Docker without Ingress).
+  const fullAdmin = (req: IncomingMessage): boolean => actorOf(req) === 'ingress' || !!config.screenAdmin;
+  const requireFullAdmin = (req: IncomingMessage): void => {
+    requireAdmin(req);
+    if (!fullAdmin(req)) throw new HttpError(403, 'ha_admin_required');
+  };
+
+  const mcpAdminRoute = createMcpAdminRoute(db, config, ha, requireFullAdmin, () => bindingsChanged(true));
 
   const pinSet = (): boolean => getSecret(db, 'pin_hash') !== null;
 
@@ -329,6 +343,7 @@ export function createApp(deps: AppDeps): App {
     isIngress: (req) => actorOf(req) === 'ingress',
     isAdmin,
     requireAdmin,
+    requireFullAdmin,
     checkPin,
     clientAddress,
     isSecure,
@@ -341,6 +356,7 @@ export function createApp(deps: AppDeps): App {
     log,
     now: deps.now ?? (() => new Date()),
     requireAdmin,
+    requireFullAdmin,
     broadcast,
     changed: () => deps.onFamilyChange?.(),
     onPending: (title) => home?.notifyPending(title),
@@ -355,6 +371,7 @@ export function createApp(deps: AppDeps): App {
     log,
     now: deps.now ?? (() => new Date()),
     requireAdmin,
+    requireFullAdmin,
     broadcast,
   });
 
@@ -369,6 +386,7 @@ export function createApp(deps: AppDeps): App {
     log,
     now: deps.now ?? (() => new Date()),
     requireAdmin,
+    requireFullAdmin,
     broadcast,
     offered,
     isVisible: (id) => visible.has(id),
@@ -419,6 +437,7 @@ export function createApp(deps: AppDeps): App {
     restUrl: config.ha.restUrl,
     token: config.ha.token,
     requireAdmin,
+    requireFullAdmin,
     offered,
     changed: () => {
       refreshBound();
@@ -448,7 +467,7 @@ export function createApp(deps: AppDeps): App {
 
     // ---- backup / restore (backup.ts). SECURITY: admin only; CSRF header checked above for the restore.
     if (path === '/api/admin/backup' && method === 'GET') {
-      requireAdmin(req);
+      requireFullAdmin(req);
       const now = new Date();
       const body = JSON.stringify(createBackup(db, config.dataDir, now));
       res.writeHead(200, {
@@ -462,7 +481,7 @@ export function createApp(deps: AppDeps): App {
       return true;
     }
     if (path === '/api/admin/restore' && method === 'POST') {
-      requireAdmin(req);
+      requireFullAdmin(req);
       if (restoring) throw new HttpError(409, 'busy');
       restoring = true;
       try {
@@ -498,6 +517,7 @@ export function createApp(deps: AppDeps): App {
         ha: { configured: ha !== null, connected: ha?.connected ?? false },
         actor: actorOf(req),
         admin: isAdmin(req),
+        full_admin: fullAdmin(req),
         pinSet: pinSet(),
       });
       return true;
@@ -599,6 +619,7 @@ export function createApp(deps: AppDeps): App {
       requireAdmin(req);
       const checked = validateSettingsPatch(await readJson(req), readSettings(db));
       if (!checked.ok) throw new HttpError(400, checked.error);
+      if (Object.keys(checked.patch).some((k) => HA_ONLY_SETTINGS.has(k))) requireFullAdmin(req);
       // SECURITY: NVR cameras must be offered by the picker (exist, not hidden / disabled), like a widget item.
       if (checked.patch.nvr_cameras) {
         for (const id of checked.patch.nvr_cameras) if (!(await offered(id))) throw new HttpError(400, 'invalid_nvr_cameras');
