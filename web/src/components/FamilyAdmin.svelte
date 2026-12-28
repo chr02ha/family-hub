@@ -4,6 +4,8 @@
   import { api } from '../lib/api';
   import { loadFamilyAdmin, type Chore, type FamilyData, type Member, type Reward } from '../lib/family-admin';
   import { loadFamily } from '../lib/family.svelte';
+  import { app } from '../lib/store.svelte';
+  import HaHead from './HaHead.svelte';
   import { formatDateTimeShort, t } from '../lib/i18n.svelte';
   import AutoTicksAdmin from './AutoTicksAdmin.svelte';
   import ChoreForm from './ChoreForm.svelte';
@@ -79,7 +81,9 @@
       </li>
     {/each}
   </ul>
-  <div class="fh-row add"><button type="button" class="fh-btn" disabled={!canType()} onclick={() => (edit = { kind: 'member', item: null })}>+ {t('familyAdmin.addMember')}</button></div>
+  {#if app.full}
+    <div class="fh-row add"><button type="button" class="fh-btn" disabled={!canType()} onclick={() => (edit = { kind: 'member', item: null })}>+ {t('familyAdmin.addMember')}</button></div>
+  {/if}
 
   <h3 class="fh-label">{t('familyAdmin.chores')}</h3>
   <ul class="fh-list">
@@ -105,7 +109,10 @@
   </ul>
   <div class="fh-row add"><button type="button" class="fh-btn" disabled={!canType() || data.members.length === 0} onclick={() => (edit = { kind: 'reward', item: null })}>+ {t('familyAdmin.addReward')}</button></div>
 
-  <AutoTicksAdmin fam={data} />
+  {#if app.full}
+    <HaHead />
+    <AutoTicksAdmin fam={data} />
+  {/if}
 {/if}
 
 <style>

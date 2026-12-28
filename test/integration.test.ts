@@ -70,6 +70,10 @@ test('http: bootstrap, csrf guard, pin flow, admin-only settings', async () => {
   const { token } = (await r.json()) as { token: string };
 
   const A = { ...H, 'x-admin-token': token };
+  // The weather source is an integration setting: a screen needs the SCREEN_ADMIN opt-in (see full-admin.test.ts).
+  r = await fetch(`${s.base}/api/settings`, { method: 'PUT', headers: A, body: JSON.stringify({ weather_entity: 'weather.openweathermap' }) });
+  assert.equal(r.status, 403);
+  s.config.screenAdmin = true;
   r = await fetch(`${s.base}/api/settings`, { method: 'PUT', headers: A, body: JSON.stringify({ language: 'en', weather_entity: 'weather.openweathermap' }) });
   assert.equal(r.status, 200);
   r = await fetch(`${s.base}/api/settings`, { method: 'PUT', headers: A, body: JSON.stringify({ weather_entity: 'light.nope' }) });

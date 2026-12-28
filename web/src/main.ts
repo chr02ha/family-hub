@@ -6,6 +6,7 @@ import '@fontsource-variable/figtree';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/forms.css';
+import './styles/admin.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import PairApprove from './components/PairApprove.svelte';

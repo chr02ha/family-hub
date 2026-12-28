@@ -211,13 +211,13 @@
 
 <section class="mcp-admin" aria-labelledby="mcp-heading">
   <h3 id="mcp-heading">{t('mcp.title')}</h3>
-  <p class="fh-note">{t('mcp.hint')}</p>
-  <p class="fh-note">{t('mcp.disabledHint')}</p>
+  <p class="fh-note help">{t('mcp.hint')}</p>
+  <p class="fh-note help">{t('mcp.disabledHint')}</p>
 
   {#if token}
     <section class="token-panel" aria-labelledby="mcp-token-heading">
       <h4 id="mcp-token-heading">{t('mcp.tokenTitle')}</h4>
-      <p class="fh-note">{t('mcp.tokenHint')}</p>
+      <p class="fh-note help">{t('mcp.tokenHint')}</p>
       <label class="fh-label" for="mcp-token">{t('mcp.tokenLabel')}</label>
       <input id="mcp-token" class="fh-input token" readonly value={token} onfocus={(event) => event.currentTarget.select()} />
       <div class="fh-row token-actions">
@@ -286,7 +286,7 @@
   {/if}
   <section class="admin-subsection" aria-labelledby="mcp-device-heading">
     <h4 id="mcp-device-heading">{t('mcp.deviceApprovals')}</h4>
-    <p class="fh-note">{t('mcp.deviceApprovalsHint')}</p>
+    <p class="fh-note help">{t('mcp.deviceApprovalsHint')}</p>
     {#if deviceBindings.length === 0}
       <p class="fh-note">{t('mcp.noEligibleDevices')}</p>
     {:else}
@@ -332,7 +332,7 @@
       <h4 id="mcp-proposals-heading">{t('mcp.dashboardProposals')}</h4>
       <button type="button" class="fh-btn" onclick={load} disabled={loading}>{t('mcp.refresh')}</button>
     </div>
-    <p class="fh-note">{t('mcp.dashboardProposalsHint')}</p>
+    <p class="fh-note help">{t('mcp.dashboardProposalsHint')}</p>
     {#if proposals.length === 0}
       <p class="fh-note">{t('mcp.noProposals')}</p>
     {:else}

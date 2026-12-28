@@ -117,6 +117,8 @@ interface Bootstrap {
   ha: { configured: boolean; connected: boolean };
   actor: 'ingress' | 'direct';
   admin: boolean;
+  /** May change the Home Assistant only settings (ingress, or a screen when the install opted in). */
+  full_admin: boolean;
   pinSet: boolean;
 }
 
@@ -140,6 +142,7 @@ export const app = $state({
   pinLockedUntil: 0,
   actor: 'direct' as 'ingress' | 'direct',
   admin: false,
+  full: false,
   pinSet: false,
   /** i18n key shown once on the PIN pad (e.g. why the admin session ended); '' = none. */
   adminNotice: '',
@@ -166,6 +169,7 @@ async function loadBootstrap(): Promise<void> {
   app.haConfigured = b.ha.configured;
   if (!stale('ha', ha)) app.haConnected = b.ha.connected;
   app.actor = b.actor;
+  app.full = b.full_admin;
   app.pinSet = b.pinSet;
   app.admin = b.actor === 'ingress' || hasAdminToken();
 }

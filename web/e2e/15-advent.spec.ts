@@ -2,7 +2,7 @@
 // door per day that opens only with a tap and only from its day on; texts edited in edit mode; the wall never receives
 // the text of a door whose day has not come. The doors are set to the current month so the spec runs on any date.
 import { expect, test, type APIRequestContext, type TestInfo } from '@playwright/test';
-import { adminTab, call, closeSheet, ensureKioskPin, isKiosk, openAdmin, shot, typePin } from './helpers';
+import { adminSection, adminTab, call, closeSheet, ensureKioskPin, isKiosk, openAdmin, shot, typePin } from './helpers';
 
 async function admin<T>(request: APIRequestContext, info: TestInfo, f: (tk: string | undefined) => Promise<T>): Promise<T> {
   let tk: string | undefined;
@@ -87,7 +87,8 @@ test('advent: configured in Admin → Advent (who has a calendar, a colour for e
   try {
     await page.goto('./');
     await openAdmin(page, info);
-    await adminTab(page, /^Advent$/);
+    await adminTab(page, /Familie/);
+    await adminSection(page, /^Advent/);
     const dlg = page.getByRole('dialog', { name: /Administrare/ });
     // nobody chosen: one shared calendar, with its own colour
     await dlg.getByRole('button', { name: 'Culoarea ușilor pentru Familia' }).click();

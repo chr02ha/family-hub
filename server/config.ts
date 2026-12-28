@@ -21,6 +21,11 @@ export interface Config {
   trustIngress: boolean;
   ingressPeer: string;
   /**
+   * Also allow the HA-only settings from a screen with the PIN (backup, screens, MCP, integrations...). Off by
+   * default; meant for installs without Ingress (plain Docker). Optional so tests can omit it.
+   */
+  screenAdmin?: boolean;
+  /**
    * Extra host names (lower case, no port) that direct clients may use, e.g. a LAN DNS name.
    * IP literals, localhost, single-label names, *.local and *.home.arpa are always accepted.
    */
@@ -165,6 +170,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     logLevel,
     trustIngress: env.TRUST_INGRESS ? env.TRUST_INGRESS === 'true' : ha.mode === 'supervisor',
     ingressPeer: env.INGRESS_PEER ?? '172.30.32.2',
+    screenAdmin: env.SCREEN_ADMIN === 'true' || options.screen_admin === true,
     allowedHosts: parseAllowedHosts(env.ALLOWED_HOSTS, options.allowed_hosts),
     trustedProxies: parseTrustedProxies(env.TRUST_PROXY, options.trusted_proxies),
     pinLock: parsePinLock(env, options),
@@ -187,6 +193,7 @@ export function describeConfig(c: Config): Record<string, unknown> {
     haMode: c.ha.mode,
     haUrl: c.ha.wsUrl,
     trustIngress: c.trustIngress,
+    screenAdmin: !!c.screenAdmin,
     allowedHosts: c.allowedHosts,
     trustedProxies: c.trustedProxies ?? [],
     https: !!c.tls,

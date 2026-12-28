@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminSection, call, isKiosk, openAdmin } from './helpers';
+import { adminSection, adminTab, call, isKiosk, openAdmin } from './helpers';
 
 test('a dialog takes the focus, keeps Tab inside and closes with Escape', async ({ page }, info) => {
   await page.goto('./');
@@ -21,7 +21,8 @@ test('two module switches tapped before the first save returns both stick', asyn
     expect((await call(request, 'PUT', '/settings', { modules: { notes: true, nvr: true } })).ok()).toBeTruthy();
     await page.goto('./');
     await openAdmin(page, info);
-    await adminSection(page, /^Module$/);
+    await adminTab(page, /Sistem/);
+    await adminSection(page, /^Module/);
     // Slow saves: the second tap happens while the first is still on its way.
     await page.route('**/api/settings', async (route) => {
       await new Promise((ok) => setTimeout(ok, 500));

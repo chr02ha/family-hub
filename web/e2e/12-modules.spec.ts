@@ -21,7 +21,8 @@ test('modules: off = no page tab, no Admin tab, no widgets elsewhere, no camera 
     await page.goto('./');
     await expect(tabs(page).getByRole('button', { name: /Notițe/ })).toBeVisible();
     await openAdmin(page, info);
-    await adminSection(page, /^Module$/);
+    await adminTab(page, /Sistem/);
+    await adminSection(page, /^Module/);
     const dlg = page.getByRole('dialog');
     await shot(page, info, '60-modules');
     await dlg.getByRole('switch', { name: 'Familie (sarcini, puncte)' }).click();
@@ -40,7 +41,8 @@ test('modules: off = no page tab, no Admin tab, no widgets elsewhere, no camera 
     await expect(page.locator('[data-block="notes.shopping"]')).toHaveCount(0);
     // Agenda + Home left: turning Home off leaves Agenda, which cannot be turned off
     await openAdmin(page, info);
-    await adminSection(page, /^Module$/);
+    await adminTab(page, /Sistem/);
+    await adminSection(page, /^Module/);
     await dlg.getByRole('switch', { name: 'Casă (dispozitive, planuri)' }).click();
     await expect(dlg.getByRole('switch', { name: 'Agendă' })).toBeDisabled();
     await expect(dlg.getByText('Cel puțin o pagină rămâne pornită.')).toBeVisible();

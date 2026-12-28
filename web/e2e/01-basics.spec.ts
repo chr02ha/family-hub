@@ -51,7 +51,7 @@ test('ingress: first PIN, mismatch refused, admin opens without PIN', async ({ p
   expect((await (await request.get('./api/bootstrap')).json()).pinSet).toBe(true);
   await closeSheet(page);
   await openAdmin(page, info); // ingress: no PIN asked even now that one exists
-  await adminTab(page, /General/);
+  await adminTab(page, /^Ecran$/);
 });
 
 test('kiosk: no PIN yet -> note; with a PIN, a wrong PIN is refused and the right one opens admin', async ({ page }, info) => {

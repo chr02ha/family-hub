@@ -95,7 +95,7 @@
 
 {#if moduleOn('family') && members.length}
   <p class="fh-label">{t('advent.perChild')}</p>
-  <p class="fh-note">{t('advent.perChildHint')}</p>
+  <p class="fh-note help">{t('advent.perChildHint')}</p>
   {#each members as m (m.id)}
     <div class="fh-srow">
       <span class="fh-lbl">{m.avatar} {m.name}</span>
@@ -115,11 +115,11 @@
   {@render swatches('0', t('advent.shared'))}
 {/if}
 <div class="fh-srow">
-  <span class="fh-lbl">{t('advent.scene')}<small>{t('advent.sceneHint')}</small></span>
+  <span class="fh-lbl">{t('advent.scene')}<small class="help">{t('advent.sceneHint')}</small></span>
   <Select search label={t('advent.scene')} value={a.scene ?? ''} options={scenes} onchange={(v) => set({ scene: v || null })} />
 </div>
 <div class="fh-srow">
-  <span class="fh-lbl">{t('advent.auto')}<small>{t('advent.autoHint')}</small></span>
+  <span class="fh-lbl">{t('advent.auto')}<small class="help">{t('advent.autoHint')}</small></span>
   <button type="button" class="fh-sw" class:on={a.auto} role="switch" aria-checked={a.auto} aria-label={t('advent.auto')} onclick={() => set({ auto: !a.auto })}><span></span></button>
 </div>
 {#if failed}<LoadError onretry={loadCat} />{/if}

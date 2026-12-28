@@ -17,6 +17,8 @@ export interface InsightsContext {
   log: Logger;
   now: () => Date;
   requireAdmin: (req: IncomingMessage) => void;
+  /** Settings changed from Home Assistant only. */
+  requireFullAdmin: (req: IncomingMessage) => void;
   broadcast: (event: string, data: unknown) => void;
   /** SECURITY: what the wall may see (device widgets, plans, rooms, energy / car): the only entities with a history. */
   isVisible?: (entityId: string) => boolean;
@@ -174,7 +176,7 @@ export function createInsightsRoutes(ctx: InsightsContext) {
 
     // "Test rule": a rule being edited (not stored) against the entity's current state. Read-only.
     if (method === 'POST' && path === '/api/admin/alert-rules/test') {
-      ctx.requireAdmin(req);
+      ctx.requireFullAdmin(req);
       const v = checked(validateRule(await body(req)));
       const st = ctx.ha?.states.get(v.entity_id);
       const value = !st ? null : v.condition === 'attribute' && v.attribute ? st.attributes[v.attribute] : st.state;
@@ -190,7 +192,7 @@ export function createInsightsRoutes(ctx: InsightsContext) {
 
     m = /^\/api\/admin\/alert-rules(?:\/(\d+))?$/.exec(path);
     if (m) {
-      ctx.requireAdmin(req);
+      ctx.requireFullAdmin(req);
       const id = m[1] ? Number(m[1]) : null;
       if (id === null && method === 'GET') {
         sendJson(res, 200, { rules: listRules(db) });

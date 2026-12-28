@@ -5,6 +5,7 @@
   import { api } from '../lib/api';
   import { AVATARS, COLORS, type Member } from '../lib/family-admin';
   import { t } from '../lib/i18n.svelte';
+  import { app } from '../lib/store.svelte';
   import Select from './Select.svelte';
 
   let { member, ondone }: { member: Member | null; ondone: () => void } = $props();
@@ -104,7 +105,7 @@
   <button type="button" class="fh-btn primary" disabled={!name.trim()} onclick={save}>{t('familyAdmin.save')}</button>
   <button type="button" class="fh-btn" onclick={ondone}>{t('familyAdmin.cancel')}</button>
   {#if init}
-    <button type="button" class="fh-btn danger" class:armed onclick={remove}>{armed ? t('familyAdmin.deleteMemberConfirm') : t('familyAdmin.delete')}</button>
+    {#if app.full}<button type="button" class="fh-btn danger" class:armed onclick={remove}>{armed ? t('familyAdmin.deleteMemberConfirm') : t('familyAdmin.delete')}</button>{/if}
   {/if}
 </div>
 

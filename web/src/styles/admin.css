@@ -1,0 +1,78 @@
+/* The settings sheet (AdminSheet.svelte and its panels): one look for every section, compact lists, two columns on
+   wide screens, explanations on demand and a clear mark on what only Home Assistant may change. */
+.admin-sheet .sec {
+  border-top: 0.12rem solid var(--rule);
+}
+.admin-sheet .sec > summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: var(--tap-lg);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.admin-sheet .sec > summary::-webkit-details-marker {
+  display: none;
+}
+.admin-sheet .sec > summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: var(--fs-lg);
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.admin-sheet .sec[open] > summary::after {
+  content: '–';
+}
+.admin-sheet .sec[open] {
+  padding-bottom: 0.6rem;
+}
+/* What a closed section holds, at a glance. */
+.admin-sheet .sum {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.admin-sheet .sec[open] > summary .sum {
+  display: none;
+}
+.admin-sheet .sec.ha {
+  padding-left: 1rem;
+  border-left: 0.35rem solid var(--lit);
+}
+.admin-sheet .ha-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.2rem 0 0.4rem;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.admin-sheet:not(.show-help) .help {
+  display: none;
+}
+.admin-sheet .fh-list {
+  gap: 0.3rem;
+}
+.admin-sheet .fh-item {
+  min-height: var(--tap);
+  padding-block: 0.1rem;
+}
+@media (min-width: 1100px) {
+  .admin-sheet .cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2.4rem;
+    align-items: start;
+  }
+  .admin-sheet .cols > .wide {
+    grid-column: 1 / -1;
+  }
+}

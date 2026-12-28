@@ -30,7 +30,7 @@ test('Admin → Home looks like General; energy and car on the wall; removed fea
     await openAdmin(page, info);
     await adminTab(page, /^Casă$/);
     const dlg = page.getByRole('dialog');
-    await expect(dlg.locator('details.sec').first()).toHaveAttribute('open', ''); // the first section open, like General
+    await expect(dlg.locator('details.sec.ha').first()).toHaveAttribute('open', ''); // the first Home Assistant section open
     // Energy / car sensors are chosen from their widget's pencil (test below), not here.
     for (const gone of ['Energie', 'Mașina']) await expect(dlg.locator('details.sec summary', { hasText: gone })).toHaveCount(0);
     // Same look as General: collapsible sections with a bold summary row; no house mode, no who is home.

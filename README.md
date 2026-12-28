@@ -43,6 +43,11 @@ existing wall screen or direct-access phone has to be paired once. Home Assistan
 Standalone: open `http://<host>:8099`. Without Ingress the first admin PIN cannot be created from the wall by design; run once with
 `TRUST_INGRESS=true` and `INGRESS_PEER=<the IP of the machine you set it up from>` to create it, then remove both.
 
+Settings with a large impact (backup and restore, paired screens, AI / MCP, modules, Home Assistant integrations,
+cameras, floor plan import, alert rules, adding or removing family members) can only be changed from Home Assistant; a
+screen with the PIN keeps the everyday ones. Without Ingress, set `SCREEN_ADMIN=true` to allow them from a screen with
+the PIN too.
+
 ## Requirements
 
 - A recent Home Assistant (developed against 2026.12): WebSocket API, `weather.get_forecasts`, To-do lists, Local Calendar.

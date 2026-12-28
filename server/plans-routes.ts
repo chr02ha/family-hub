@@ -28,6 +28,8 @@ export interface PlansContext {
   restUrl: string;
   token: string;
   requireAdmin: (req: IncomingMessage) => void;
+  /** Settings changed from Home Assistant only. */
+  requireFullAdmin: (req: IncomingMessage) => void;
   /** True when the device picker offers the entity (exists, not hidden/disabled/a device setting). */
   offered: (entityId: string) => Promise<boolean>;
   /** Plans or items changed: refresh the visible/controllable sets and tell the browsers. */
@@ -144,6 +146,9 @@ export function createPlansRoutes(ctx: PlansContext) {
 
     if (!path.startsWith('/api/admin/plans')) return false;
     ctx.requireAdmin(req);
+    // SECURITY: importing, renaming, ordering and deleting plans is for Home Assistant only; rooms and items are
+    // edited on the screen.
+    if (path === '/api/admin/plans/sources' || path === '/api/admin/plans/import' || path === '/api/admin/plans-order' || /^\/api\/admin\/plans\/\d+$/.test(path)) ctx.requireFullAdmin(req);
 
     if (path === '/api/admin/plans/sources' && method === 'GET') {
       const list = await sources();

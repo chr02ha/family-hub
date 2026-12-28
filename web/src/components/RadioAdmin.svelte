@@ -38,7 +38,7 @@
 </script>
 
 <div class="radio">
-  <p class="fh-label">{t('admin.radio')}<small>{t('admin.radioHint')}</small></p>
+  <p class="fh-label">{t('admin.radio')}<small class="help">{t('admin.radioHint')}</small></p>
   <ul class="fh-list">
     {#each app.settings.radio_presets as r, i (i)}
       <li class="fh-item">

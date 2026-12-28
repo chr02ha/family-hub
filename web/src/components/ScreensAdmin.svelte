@@ -78,7 +78,7 @@
   }
 </script>
 
-<p class="fh-note">{t('screens.hint')}</p>
+<p class="fh-note help">{t('screens.hint')}</p>
 <form class="fh-row" onsubmit={add}>
   <input class="fh-input code" bind:value={code} maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false"
     aria-label={t('screens.code')} placeholder={t('screens.code')} />

@@ -19,6 +19,9 @@ For a first standalone install, the wall cannot create the first admin PIN. Foll
 `TRUST_INGRESS=true` and `INGRESS_PEER=<setup-client-IP>`, create the PIN from that client, then remove both settings
 and recreate the container. Do not leave ingress trust enabled on a network-facing standalone service.
 
+Settings with a large impact are reserved for Home Assistant Ingress. A standalone install that needs them from a screen
+with the PIN sets `SCREEN_ADMIN=true` (off by default): anyone with the PIN can then change everything.
+
 When running standalone Docker behind a LAN reverse proxy (such as nginx terminating HTTPS), list the proxy hostname in
 `ALLOWED_HOSTS` and the proxy's IP address in `TRUST_PROXY` (comma-separated IP literals). Only requests arriving from a
 listed proxy peer use `X-Forwarded-For` (right-to-left) for per-device PIN lockouts, pairing limits and screen

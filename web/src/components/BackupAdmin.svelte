@@ -106,7 +106,7 @@
     {/if}
     {#if done}<p class="fh-note ok" role="status">{done}</p>{/if}
     {#if error}<p class="fh-err" role="alert">{error}</p>{/if}
-    <p class="hint">{t('backup.hint')}</p>
+    <p class="hint help">{t('backup.hint')}</p>
     <p class="hint">{t('backup.safety')}</p>
   {/if}
 </div>

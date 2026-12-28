@@ -17,6 +17,9 @@
   import Select from './Select.svelte';
   import ScreensAdmin from './ScreensAdmin.svelte';
   import McpAdmin from './McpAdmin.svelte';
+  import HaHead from './HaHead.svelte';
+  import P from './P.svelte';
+  import { mdiInformationOutline, mdiShieldLockOutline } from '@mdi/js';
   import { ZONES2, zoneCity } from '../lib/zones';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -28,11 +31,23 @@
   let error = $state('');
   let busy = $state(false);
   let entities = $state<Array<{ entity_id: string; name: string }>>([]);
-  let tab = $state<'general' | 'devices' | 'family' | 'agenda' | 'insights' | 'home' | 'advent' | 'mcp'>('general');
-  // A module turned off while its tab is open: back to General.
+  type Tab = 'screen' | 'family' | 'home' | 'system';
+  let tab = $state<Tab>('screen');
+  // What a screen may not change (server: requireFullAdmin) is not shown on it.
+  const full = $derived(app.full);
+  const tabs = $derived<Array<[Tab, string]>>([
+    ['screen', t('admin.tabScreen')],
+    ...(moduleOn('family') || moduleOn('advent') || (full && moduleOn('agenda')) ? [['family', t(moduleOn('family') ? 'admin.tabFamily' : full && moduleOn('agenda') ? 'admin.tabAgenda' : 'admin.tabAdvent')] as [Tab, string]] : []),
+    ['home', t('admin.tabHome')],
+    ...(full ? [['system', t('admin.tabSystem')] as [Tab, string]] : []),
+  ]);
+  // A module turned off while its tab is open: back to the first one.
   $effect(() => {
-    if (tab === 'advent' && !moduleOn('advent')) tab = 'general';
+    if (!tabs.some(([id]) => id === tab)) tab = 'screen';
   });
+  /** Explanations under the settings: hidden until asked for. */
+  let help = $state(false);
+  const MODULES = ['family', 'agenda', 'notes', 'home', 'advent', 'nvr'] as const;
   const ZONES = ['Europe/Bucharest', 'Europe/Sofia', 'Europe/Budapest', 'Europe/London', 'UTC'];
   const PALETTES = ['light', 'night', 'warm', 'contrast'] as const;
   import { OFFERED_ACCENTS, pickedColor } from '../lib/accent';
@@ -154,7 +169,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={close}></div>
-<div class="sheet" role="dialog" aria-modal="true" use:dialog={close} aria-label={t('admin.title')}>
+<div class="sheet admin-sheet" class:show-help={help} role="dialog" aria-modal="true" use:dialog={close} aria-label={t('admin.title')}>
   <button type="button" class="close" onclick={close} aria-label={t('admin.close')}>✕</button>
 
   {#if mode === 'login'}
@@ -168,57 +183,118 @@
   {:else}
     <!-- Title and tabs stay on top while the tab scrolls (General is long). -->
     <div class="head">
-    <h2>{t('admin.title')}</h2>
+    <div class="title">
+      <h2>{t('admin.title')}</h2>
+      <span class="badge">{#if full}<P d={mdiShieldLockOutline} size="1.4rem" />{/if}{full ? t('admin.badgeFull') : t('admin.badgeScreen')}</span>
+      <button type="button" class="info" class:on={help} aria-pressed={help} aria-label={t('admin.help')} title={t('admin.help')} onclick={() => (help = !help)}><P d={mdiInformationOutline} size="2rem" /></button>
+    </div>
     <label class="mobile-tabs">
       <span class="sr-only">{t('admin.section')}</span>
       <select aria-label={t('admin.section')} bind:value={tab}>
-        <option value="general">{t('admin.tabGeneral')}</option>
-        {#if moduleOn('family')}<option value="family">{t('admin.tabFamily')}</option>{/if}
-        {#if moduleOn('agenda')}<option value="agenda">{t('admin.tabAgenda')}</option>{/if}
-        <option value="insights">{t('admin.tabInsights')}</option>
-        <option value="devices">{t('admin.tabDevices')}</option>
-        <option value="home">{t('admin.tabHome')}</option>
-        {#if moduleOn('advent')}<option value="advent">{t('admin.tabAdvent')}</option>{/if}
-        <option value="mcp">{t('admin.tabMcp')}</option>
+        {#each tabs as [id, label] (id)}<option value={id}>{id === 'system' ? `🛡 ${label}` : label}</option>{/each}
       </select>
     </label>
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" aria-selected={tab === 'general'} class:on={tab === 'general'} onclick={() => (tab = 'general')}>{t('admin.tabGeneral')}</button>
-      <!-- A module turned off (Admin → General → Module) has no tab. -->
-      {#if moduleOn('family')}<button type="button" role="tab" aria-selected={tab === 'family'} class:on={tab === 'family'} onclick={() => (tab = 'family')}>{t('admin.tabFamily')}</button>{/if}
-      {#if moduleOn('agenda')}<button type="button" role="tab" aria-selected={tab === 'agenda'} class:on={tab === 'agenda'} onclick={() => (tab = 'agenda')}>{t('admin.tabAgenda')}</button>{/if}
-      <button type="button" role="tab" aria-selected={tab === 'insights'} class:on={tab === 'insights'} onclick={() => (tab = 'insights')}>{t('admin.tabInsights')}</button>
-      <button type="button" role="tab" aria-selected={tab === 'devices'} class:on={tab === 'devices'} onclick={() => (tab = 'devices')}>{t('admin.tabDevices')}</button>
-      <button type="button" role="tab" aria-selected={tab === 'home'} class:on={tab === 'home'} onclick={() => (tab = 'home')}>{t('admin.tabHome')}</button>
-      {#if moduleOn('advent')}<button type="button" role="tab" aria-selected={tab === 'advent'} class:on={tab === 'advent'} onclick={() => (tab = 'advent')}>{t('admin.tabAdvent')}</button>{/if}
-      <button type="button" role="tab" aria-selected={tab === 'mcp'} class:on={tab === 'mcp'} onclick={() => (tab = 'mcp')}>{t('admin.tabMcp')}</button>
+      {#each tabs as [id, label] (id)}
+        <button type="button" role="tab" class:ha-tab={id === 'system'} aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}>{#if id === 'system'}<P d={mdiShieldLockOutline} size="1.6rem" />{/if}{label}</button>
+      {/each}
     </div>
     </div>
-    <p class="status">{t('status.ha')}: <strong class:okc={app.haConnected}>{t(`status.${!app.haConfigured ? 'notConfigured' : app.haConnected ? 'connected' : 'disconnected'}`)}</strong></p>
+    {#if !app.haConnected}
+      <p class="status">{t('status.ha')}: <strong>{t(`status.${app.haConfigured ? 'disconnected' : 'notConfigured'}`)}</strong></p>
+    {/if}
 
-    {#if tab === 'family'}
-      <FamilyAdmin />
-    {:else if tab === 'agenda'}
-      <AgendaAdmin />
-    {:else if tab === 'insights'}
-      <InsightsAdmin />
-    {:else if tab === 'home'}
-      <HomeAdmin />
-    {:else if tab === 'advent'}
-      <AdventAdmin />
-    {:else if tab === 'devices'}
-      <!-- Device widgets and their items are made on the screen (edit mode); here only the floor plan import. -->
-      <PlansAdmin />
-    {:else if tab === 'mcp'}
-      <McpAdmin />
-    {:else}
-    <!-- General: one row per setting, label left, control right; dropdowns for long lists,
-         switches for on/off. Widgets are chosen on the screen (pencil -> arrange -> "+"), not here. -->
     {#snippet sw(on: boolean, label: string, set: (v: boolean) => void)}
       <button type="button" class="sw" class:on role="switch" aria-checked={on} aria-label={label} onclick={() => set(!on)}><span></span></button>
     {/snippet}
-    <details class="sec" open>
-      <summary>{t('admin.secLook')}</summary>
+    <!-- One section open at a time (details name); the Home Assistant only ones come last, marked. -->
+    {#if tab === 'family'}
+      {#if moduleOn('family')}
+        <details class="sec" name="adm" open>
+          <summary>{t('admin.secFamily')}</summary>
+          <FamilyAdmin />
+        </details>
+      {/if}
+      {#if moduleOn('advent')}
+        <details class="sec" name="adm" open={!moduleOn('family')}>
+          <summary>{t('admin.tabAdvent')}</summary>
+          <AdventAdmin />
+        </details>
+      {/if}
+      {#if full && moduleOn('agenda')}
+        <HaHead />
+        <details class="sec ha" name="adm" open={!moduleOn('family') && !moduleOn('advent')}>
+          <summary>{t('agendaAdmin.calendars')}</summary>
+          <AgendaAdmin />
+        </details>
+      {/if}
+    {:else if tab === 'home'}
+      <HomeAdmin />
+      {#if full}
+        <details class="sec ha" name="adm">
+          <summary>{t('admin.tabDevices')}</summary>
+          <!-- Device widgets and their items are made on the screen (edit mode); here only the floor plan import. -->
+          <PlansAdmin />
+        </details>
+        <details class="sec ha" name="adm">
+          <summary>{t('admin.tabInsights')}</summary>
+          <InsightsAdmin />
+        </details>
+      {/if}
+    {:else if tab === 'system'}
+      <HaHead />
+      <details class="sec ha" name="adm" open>
+        <summary>{t('modules.title')} <span class="sum">{MODULES.filter((m) => moduleOn(m)).length}/{MODULES.length}</span></summary>
+        <p class="fh-note help">{t('modules.hint')}</p>
+        <div class="cols">
+      {#each ['family', 'agenda', 'notes', 'home', 'advent', 'nvr'] as const as m (m)}
+        {@const lastPage = m !== 'nvr' && ['family', 'agenda', 'notes', 'home', 'advent'].filter((k) => moduleOn(k as 'family')).length === 1 && moduleOn(m)}
+        <div class="srow">
+          <span class="lbl">{t(`modules.${m}`)}{#if lastPage}<small>{t('modules.last')}</small>{/if}</span>
+          <button type="button" class="sw" class:on={moduleOn(m)} role="switch" aria-checked={moduleOn(m)} aria-label={t(`modules.${m}`)} disabled={lastPage}
+            onclick={() => save({ modules: { [m]: !moduleOn(m) } as Settings['modules'] })}><span></span></button>
+        </div>
+      {/each}
+        </div>
+      </details>
+      <details class="sec ha" name="adm">
+        <summary>{t('admin.secHa')}</summary>
+        <div class="cols">
+      <div class="srow">
+        <span class="lbl">{t('admin.weatherEntity')}</span>
+        <Select label={t('admin.weatherEntity')} value={app.settings.weather_entity} onchange={(v) => save({ weather_entity: v })}
+          options={entities.map((e) => ({ value: e.entity_id, label: e.name, sub: entities.filter((x) => x.name === e.name).length > 1 ? e.entity_id : undefined }))} />
+      </div>
+      <div class="srow">
+        <span class="lbl">{t('admin.mqtt')}<small class="help">{t('admin.mqttHint')}</small></span>
+        {@render sw(app.settings.mqtt_enabled, t('admin.mqtt'), (v) => save({ mqtt_enabled: v }))}
+      </div>
+      <div class="srow">
+        <span class="lbl">{t('admin.timeZone')}</span>
+        <Select label={t('admin.timeZone')} value={app.settings.time_zone} onchange={(v) => save({ time_zone: v })}
+          options={(ZONES.includes(app.settings.time_zone) ? ZONES : [app.settings.time_zone, ...ZONES]).map((z) => ({ value: z, label: z.replace('Europe/', '') }))} />
+      </div>
+        </div>
+        <RadioAdmin />
+      </details>
+      <details class="sec ha" name="adm">
+        <summary>{t('screens.title')}</summary>
+        <ScreensAdmin />
+      </details>
+      <details class="sec ha" name="adm">
+        <summary>{t('backup.title')}</summary>
+        <BackupAdmin heading={false} />
+      </details>
+      <details class="sec ha" name="adm">
+        <summary>{t('admin.tabMcp')}</summary>
+        <McpAdmin />
+      </details>
+    {:else}
+      <!-- Screen: one row per setting, label left, control right; dropdowns for long lists, switches for on/off.
+           Widgets are chosen on the screen (pencil -> arrange -> "+"), not here. -->
+      <details class="sec" name="adm" open>
+        <summary>{t('admin.secLook')} <span class="sum">{app.settings.language === 'ro' ? 'Română' : 'English'}</span></summary>
+        <div class="cols">
       <div class="srow">
         <span class="lbl">{t('admin.language')}</span>
         <div class="seg">
@@ -253,57 +329,43 @@
         </div>
       </div>
       <div class="srow">
-        <span class="lbl">{t('admin.timeZone')}</span>
-        <Select label={t('admin.timeZone')} value={app.settings.time_zone} onchange={(v) => save({ time_zone: v })}
-          options={(ZONES.includes(app.settings.time_zone) ? ZONES : [app.settings.time_zone, ...ZONES]).map((z) => ({ value: z, label: z.replace('Europe/', '') }))} />
-      </div>
-      <div class="srow">
-        <span class="lbl">{t('admin.autoNight')}<small>{t('admin.autoNightHint', { from: app.settings.night_start, to: app.settings.night_end })}</small></span>
+        <span class="lbl">{t('admin.autoNight')}<small class="help">{t('admin.autoNightHint', { from: app.settings.night_start, to: app.settings.night_end })}</small></span>
         {@render sw(app.settings.auto_night, t('admin.autoNight'), (v) => save({ auto_night: v }))}
       </div>
       <div class="srow">
-        <span class="lbl">{t('admin.zone2')}<small>{t('admin.zone2Hint')}</small></span>
+        <span class="lbl">{t('admin.zone2')}<small class="help">{t('admin.zone2Hint')}</small></span>
         <Select label={t('admin.zone2')} value={app.settings.clock_zone2 ?? ''} onchange={(v) => save({ clock_zone2: v || null })}
           options={[{ value: '', label: t('admin.zone2None') }, ...(app.settings.clock_zone2 && !ZONES2.includes(app.settings.clock_zone2) ? [app.settings.clock_zone2] : []).concat(ZONES2).map((z) => ({ value: z, label: zoneCity(z), sub: z }))]} />
       </div>
-    </details>
-
-    <!-- Modules: each one on / off; off = its page, widgets, tab and actions are hidden, data kept.
-         At least one page module stays on (the server refuses the last one: no_page_module). -->
-    <details class="sec">
-      <summary>{t('modules.title')}</summary>
-      <p class="fh-note">{t('modules.hint')}</p>
-      {#each ['family', 'agenda', 'notes', 'home', 'advent', 'nvr'] as const as m (m)}
-        {@const lastPage = m !== 'nvr' && ['family', 'agenda', 'notes', 'home', 'advent'].filter((k) => moduleOn(k as 'family')).length === 1 && moduleOn(m)}
-        <div class="srow">
-          <span class="lbl">{t(`modules.${m}`)}{#if lastPage}<small>{t('modules.last')}</small>{/if}</span>
-          <button type="button" class="sw" class:on={moduleOn(m)} role="switch" aria-checked={moduleOn(m)} aria-label={t(`modules.${m}`)} disabled={lastPage}
-            onclick={() => save({ modules: { [m]: !moduleOn(m) } as Settings['modules'] })}><span></span></button>
         </div>
-      {/each}
+      </details>
+      <details class="sec" name="adm">
+        <summary>{t('admin.secScreen')}</summary>
+        <div class="cols">
       <div class="srow">
-        <span class="lbl">{t('frame.title')}<small>{t('frame.hint')}</small></span>
-        {@render sw(app.settings.frame_enabled, t('frame.title'), (v) => save({ frame_enabled: v }))}
-      </div>
-    </details>
-
-    <details class="sec">
-      <summary>{t('admin.secScreen')}</summary>
-      <div class="srow">
-        <span class="lbl">{t('quote.title')}<small>{t('quote.hint')}</small></span>
+        <span class="lbl">{t('quote.title')}<small class="help">{t('quote.hint')}</small></span>
         {@render sw(app.settings.quote_enabled, t('quote.title'), (v) => save({ quote_enabled: v }))}
       </div>
       <div class="srow">
-        <span class="lbl">{t('admin.homeReturn')}<small>{t('admin.homeReturnHint')}</small></span>
+        <span class="lbl">{t('admin.homeReturn')}<small class="help">{t('admin.homeReturnHint')}</small></span>
         <Select label={t('admin.homeReturn')} value={String(app.settings.home_return_minutes)} onchange={(v) => save({ home_return_minutes: Number(v) })}
           options={[0, 2, 5, 10, 15, 30, 60].map((m) => ({ value: String(m), label: m ? `${m} min` : t('admin.mqttOff') }))} />
       </div>
       <div class="srow">
-        <span class="lbl">{t('morning.setting')}<small>{t('morning.settingHint')}</small></span>
+        <span class="lbl">{t('morning.setting')}<small class="help">{t('morning.settingHint')}</small></span>
         {@render sw(app.settings.good_morning, t('morning.setting'), (v) => save({ good_morning: v }))}
       </div>
-      <!-- The photo frame is switched on / off under Module; its settings stay here. -->
-      {#if app.settings.frame_enabled}
+        </div>
+        <p class="hint help">{t('widgets.whereHint')}</p>
+      </details>
+      <details class="sec" name="adm">
+        <summary>{t('frame.title')} <span class="sum">{app.settings.frame_enabled ? t('admin.sumFrame', { m: app.settings.frame_idle_minutes }) : t('admin.mqttOff')}</span></summary>
+        <div class="cols">
+          <div class="srow wide">
+            <span class="lbl">{t('frame.title')}<small class="help">{t('frame.hint')}</small></span>
+            {@render sw(app.settings.frame_enabled, t('frame.title'), (v) => save({ frame_enabled: v }))}
+          </div>
+          {#if app.settings.frame_enabled}
         <div class="srow sub">
           <span class="lbl">{t('frame.after')}</span>
           <Select label={t('frame.after')} value={String(app.settings.frame_idle_minutes)} onchange={(v) => save({ frame_idle_minutes: Number(v) })}
@@ -321,11 +383,11 @@
             options={[{ value: 'off', label: t('admin.mqttOff') }, ...NIGHTS(app.settings).map((w) => ({ value: w, label: w.replace('-', '–') }))]} />
         </div>
         <div class="srow sub">
-          <span class="lbl">{t('frame.onThisDay')}<small>{t('frame.onThisDayHint')}</small></span>
+          <span class="lbl">{t('frame.onThisDay')}<small class="help">{t('frame.onThisDayHint')}</small></span>
           {@render sw(app.settings.frame_on_this_day, t('frame.onThisDay'), (v) => save({ frame_on_this_day: v }))}
         </div>
-        <div class="srow sub col">
-          <span class="lbl">{t('frame.items')}<small>{t('frame.itemsHint')}</small></span>
+        <div class="srow sub col wide">
+          <span class="lbl">{t('frame.items')}<small class="help">{t('frame.itemsHint')}</small></span>
           <div class="fh-picks" role="group" aria-label={t('frame.items')}>
             {#each FRAME_BUILTIN as item (item)}
               {@const on = app.settings.frame_items.includes(item)}
@@ -337,8 +399,8 @@
             {/each}
           </div>
         </div>
-        <div class="srow sub col">
-          <span class="lbl">{t('frame.albums')}<small>{t('frame.albumsHint')}</small></span>
+        <div class="srow sub col wide">
+          <span class="lbl">{t('frame.albums')}<small class="help">{t('frame.albumsHint')}</small></span>
           {#if albums.length}
             <div class="fh-picks" role="group" aria-label={t('frame.albums')}>
               <button type="button" class="fh-btn" class:on={!app.settings.frame_albums} aria-pressed={!app.settings.frame_albums} onclick={() => save({ frame_albums: null })}>{t('frame.albumsAll')}</button>
@@ -351,39 +413,15 @@
             <p class="hint">{t('frame.albumsNone')}</p>
           {/if}
         </div>
-      {/if}
-      <p class="hint">{t('widgets.whereHint')}</p>
-    </details>
-
-    <details class="sec">
-      <summary>{t('admin.secHa')}</summary>
-      <div class="srow">
-        <span class="lbl">{t('admin.weatherEntity')}</span>
-        <Select label={t('admin.weatherEntity')} value={app.settings.weather_entity} onchange={(v) => save({ weather_entity: v })}
-          options={entities.map((e) => ({ value: e.entity_id, label: e.name, sub: entities.filter((x) => x.name === e.name).length > 1 ? e.entity_id : undefined }))} />
-      </div>
-      <div class="srow">
-        <span class="lbl">{t('admin.mqtt')}<small>{t('admin.mqttHint')}</small></span>
-        {@render sw(app.settings.mqtt_enabled, t('admin.mqtt'), (v) => save({ mqtt_enabled: v }))}
-      </div>
-      <RadioAdmin />
-    </details>
-
-    <details class="sec">
-      <summary>{t('screens.title')}</summary>
-      <ScreensAdmin />
-    </details>
-
-    <details class="sec">
-      <summary>{t('backup.title')}</summary>
-      <BackupAdmin heading={false} />
-    </details>
-
+          {/if}
+        </div>
+      </details>
     {/if}
 
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <div class="foot">
       <button type="button" class="plain" onclick={() => { error = ''; mode = 'change'; }}>{t('admin.changePin')}</button>
+      {#if !full}<span class="more">{t('admin.moreInHa')}</span>{/if}
       {#if app.actor !== 'ingress'}<button type="button" class="plain" onclick={logout}>{t('admin.logout')}</button>{/if}
     </div>
   {/if}
@@ -422,39 +460,6 @@
   .close {
     z-index: 2;
   }
-  /* General: collapsible sections, one big tappable row each (no hover-only affordance). */
-  .sec {
-    border-top: 0.12rem solid var(--rule);
-  }
-  .sec:last-of-type {
-    border-bottom: 0.12rem solid var(--rule);
-    margin-bottom: 1.2rem;
-  }
-  .sec > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: var(--tap-lg);
-    cursor: pointer;
-    list-style: none;
-    font-size: var(--fs-md);
-    font-weight: 700;
-  }
-  .sec > summary::-webkit-details-marker {
-    display: none;
-  }
-  .sec > summary::after {
-    content: '+';
-    font-size: var(--fs-lg);
-    font-weight: 400;
-    color: var(--ink-soft);
-  }
-  .sec[open] > summary::after {
-    content: '–';
-  }
-  .sec[open] {
-    padding-bottom: 0.6rem;
-  }
   .close {
     position: absolute;
     top: 1rem;
@@ -466,8 +471,57 @@
     background: transparent;
     font-size: var(--fs-md);
   }
+  .title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding-right: var(--tap); /* room for the close button */
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.8rem;
+    border: 0.12rem solid var(--rule);
+    border-radius: var(--r-md);
+    color: var(--ink-soft);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+  }
+  .info {
+    margin-left: auto;
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink);
+  }
+  .info.on {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .tabs button.ha-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-left: 1rem;
+    border-color: var(--lit);
+    border-width: 0.2rem;
+  }
+  .more {
+    align-self: center;
+    color: var(--ink-soft);
+    font-size: var(--fs-xs);
+  }
   h2 {
-    margin: 0 0 1.4rem;
+    margin: 0;
     font-family: var(--font-serif);
     font-style: italic;
     font-weight: 400;
@@ -511,9 +565,6 @@
     margin: 0 0 1.2rem;
     color: var(--ink-soft);
     font-size: var(--fs-xs);
-  }
-  .okc {
-    color: var(--ok);
   }
   /* One setting per row: label (with an optional hint under it) left, the control right. */
   .srow {
@@ -675,6 +726,11 @@
   .err {
     color: var(--danger);
     font-weight: 600;
+  }
+  @media (min-width: 1100px) {
+    .sheet {
+      width: min(80rem, calc(100vw - 4rem));
+    }
   }
   @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
     .tabs {
