@@ -178,6 +178,24 @@ test('home features end to end: views, list checks, companions, rooms, valves, a
   }
 });
 
+test('valve deadline expiry closes the valve automatically', async () => {
+  const s = await startStack();
+  const home = new HomeService({
+    db: s.db, ha: s.ha, meta: null, log: silentLog, now: () => new Date(),
+    broadcast: () => {}, alerts: null, familyChanged: () => {},
+  });
+  try {
+    // A short service-level deadline exercises the same persisted-deadline timer path as a bounded API opening.
+    await home.openValve('valve.zone_1', 0.001);
+    await waitFor(() => s.fake.states.get('valve.zone_1')?.state === 'closed');
+    const deadline = s.db.prepare("SELECT value FROM settings WHERE key = 'internal:valve_deadlines'").get() as { value: string };
+    assert.deepEqual(JSON.parse(deadline.value), {});
+  } finally {
+    home.stop();
+    await s.stop();
+  }
+});
+
 test('migration 15: stored house mode and person -> member links are deleted (feature removed, data minimization)', () => {
   const db = openDb(':memory:');
   migrate(db, 14);
