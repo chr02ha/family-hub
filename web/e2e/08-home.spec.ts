@@ -84,6 +84,14 @@ test('device sheets: vacuum rooms, purifier preset, valve opened for a few minut
 
   try {
     await page.goto('./');
+    if (isKiosk(info)) {
+      // An API-side test token does not authenticate the browser. Opening a valve must require
+      // the actual parent PIN session on the wall, while the direct unauthenticated route is denied.
+      const denied = await call(request, 'POST', '/valve', { entity_id: 'valve.zone_1', minutes: 15 });
+      expect(denied.status()).toBe(401);
+      await openAdmin(page, info);
+      await closeSheet(page);
+    }
     await page.locator('nav.pages .tabbtn').filter({ hasText: 'Grădină' }).click();
 
     await page.locator('.rich.vac .main').click();
