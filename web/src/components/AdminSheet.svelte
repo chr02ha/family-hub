@@ -35,9 +35,7 @@
   });
   const ZONES = ['Europe/Bucharest', 'Europe/Sofia', 'Europe/Budapest', 'Europe/London', 'UTC'];
   const PALETTES = ['light', 'night', 'warm', 'contrast'] as const;
-  import { isCustomAccent } from '../lib/accent';
-  // Keys must match server ACCENTS and tokens.css [data-accent].
-  const ACCENTS = ['amber', 'orange', 'coral', 'pink', 'violet', 'blue', 'teal', 'green'] as const;
+  import { OFFERED_ACCENTS, pickedColor } from '../lib/accent';
   /** Night windows offered (plus the stored one when it is another). */
   const NIGHTS = (st: Settings): string[] => {
     const list = ['21:00-07:00', '22:00-06:30', '22:00-07:00', '23:00-06:30', '23:00-07:00', '00:00-07:00'];
@@ -244,13 +242,13 @@
       <div class="srow">
         <span class="lbl">{t('admin.accent')}</span>
         <div class="swatches" role="radiogroup" aria-label={t('admin.accent')}>
-          {#each ACCENTS as a (a)}
+          {#each OFFERED_ACCENTS as a (a)}
             <button type="button" class="swatch" class:on={app.settings.accent === a} role="radio" aria-checked={app.settings.accent === a}
               aria-label={t(`admin.accent.${a}`)} title={t(`admin.accent.${a}`)} data-accent={a} onclick={() => save({ accent: a })}></button>
           {/each}
           <!-- Any other colour: the device's own colour picker. -->
-          <input type="color" class="swatch custom" class:on={isCustomAccent(app.settings.accent)}
-            value={isCustomAccent(app.settings.accent) ? app.settings.accent : '#8844cc'}
+          <input type="color" class="swatch custom" class:on={pickedColor(app.settings.accent) !== null}
+            value={pickedColor(app.settings.accent) ?? '#8844cc'}
             aria-label={t('admin.accentCustom')} title={t('admin.accentCustom')} onchange={(e) => save({ accent: e.currentTarget.value })} />
         </div>
       </div>

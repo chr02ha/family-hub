@@ -1,7 +1,7 @@
 // Line breaks in post-its, a free accent colour, and Advent doors in the child's own colour by default.
 // COMPLIANCE: invented names only.
 import { expect, test, type APIRequestContext, type TestInfo } from '@playwright/test';
-import { call, ensureKioskPin, isKiosk, shot, typePin } from './helpers';
+import { call, closeSheet, ensureKioskPin, isKiosk, openAdmin, shot, typePin } from './helpers';
 
 async function admin<T>(request: APIRequestContext, info: TestInfo, f: (tk: string | undefined) => Promise<T>): Promise<T> {
   let tk: string | undefined;
@@ -56,6 +56,15 @@ test('any accent colour can be chosen, with a readable ink on it', async ({ page
     expect(await ink()).toBe('#ffffff');
     await settings(request, info, { accent: '#ffee88' });
     await expect.poll(ink).toBe('#000000');
+    // Three presets are offered; an older stored one shows in the free picker.
+    await settings(request, info, { accent: 'teal' });
+    await expect(root).toHaveAttribute('data-accent', 'teal');
+    await openAdmin(page, info);
+    const group = page.getByRole('dialog').getByRole('radiogroup', { name: 'Culoare de accent' });
+    await expect(group.getByRole('radio')).toHaveCount(3);
+    await expect(group.locator('input[type="color"]')).toHaveValue('#19b3a6');
+    await expect(group.locator('input[type="color"]')).toHaveClass(/\bon\b/);
+    await closeSheet(page);
   } finally {
     await settings(request, info, { accent: 'amber' });
   }
