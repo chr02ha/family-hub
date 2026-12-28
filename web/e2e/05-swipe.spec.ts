@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { shot } from './helpers';
 
 const active = (page: Page) => page.locator('nav.pages .tab.on .label');
-const tabs = (page: Page) => page.locator('nav.pages .tab .label').allTextContents();
+const tabs = (page: Page) => page.locator('nav.pages .tabbtn').evaluateAll((els) => els.map((el) => el.querySelector('.label')?.textContent?.trim() ?? el.getAttribute('aria-label') ?? ''));
 
 async function mouseSwipe(page: Page, dx: number, dy = 0): Promise<void> {
   const box = (await page.locator('.stage').boundingBox())!;
@@ -27,27 +27,32 @@ async function touchSwipe(page: Page, dx: number): Promise<void> {
 }
 
 test('swipe: left = next page, right = previous; vertical or short moves do nothing; touch works too', async ({ page }) => {
+  const bootstrap = page.waitForResponse((response) => response.url().includes('/api/bootstrap') && response.ok());
   await page.goto('./');
-  const names = (await tabs(page)).map((s) => s.trim());
+  await bootstrap; // Read tab order only after the persisted settings have hydrated.
+  const names = await tabs(page);
   expect(names.length).toBeGreaterThan(1);
-  await page.locator('nav.pages .tabbtn').first().click();
-  await expect(active(page)).toHaveText(names[0]!);
+  const firstTab = page.locator('nav.pages .tabbtn').first();
+  const firstName = (await firstTab.getAttribute('aria-label')) ?? names[0]!;
+  const secondName = names[1]!;
+  await firstTab.click();
+  await expect(active(page)).toHaveText(firstName);
 
   await mouseSwipe(page, 40); // too short
   await mouseSwipe(page, -60, 300); // mostly vertical
-  await expect(active(page)).toHaveText(names[0]!);
+  await expect(active(page)).toHaveText(firstName);
   await mouseSwipe(page, 50); // right on the first page: nothing before it
-  await expect(active(page)).toHaveText(names[0]!);
+  await expect(active(page)).toHaveText(firstName);
 
   await mouseSwipe(page, -400);
-  await expect(active(page)).toHaveText(names[1]!);
+  await expect(active(page)).toHaveText(secondName);
   await mouseSwipe(page, 400);
-  await expect(active(page)).toHaveText(names[0]!);
+  await expect(active(page)).toHaveText(firstName);
 
   await touchSwipe(page, -400);
-  await expect(active(page)).toHaveText(names[1]!);
+  await expect(active(page)).toHaveText(secondName);
   await touchSwipe(page, 400);
-  await expect(active(page)).toHaveText(names[0]!);
+  await expect(active(page)).toHaveText(firstName);
   await shot(page, test.info(), '30-after-swipe');
 });
 
@@ -75,27 +80,29 @@ test('mobile swipe: thumb arc, touchcancel recovery, edge-back guard, pinch-zoom
   await page.goto('./');
   const names = (await page.locator('nav.pages .tabbtn').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')?.trim() ?? '')));
   expect(names.length).toBeGreaterThan(1);
+  const firstName = names[0]!;
+  const secondName = names[1]!;
 
   await page.locator('nav.pages .tabbtn').first().click();
-  await expect(active(page)).toHaveText(names[0]!);
+  await expect(active(page)).toHaveText(firstName);
 
   // Diagonal thumb arc (|dx| / |dy| = 1.5 passes 1.35 while failing the previous 1.8 threshold).
   await touchGesture(page, { x0: 260, y0: 420, dx: -90, dy: 60, end: 'touchend' });
-  await expect(active(page)).toHaveText(names[1]!);
+  await expect(active(page)).toHaveText(secondName);
   await touchGesture(page, { x0: 140, y0: 420, dx: 90, dy: -60, end: 'touchend' });
-  await expect(active(page)).toHaveText(names[0]!);
+  await expect(active(page)).toHaveText(firstName);
 
   // Horizontal touchcancel recovers the swipe when away from the edge.
   await touchGesture(page, { x0: 260, y0: 420, dx: -95, dy: 12, end: 'touchcancel' });
-  await expect(active(page)).toHaveText(names[1]!);
+  await expect(active(page)).toHaveText(secondName);
 
   // Edge-back guard: touchcancel starting within 24 px of the left edge must NOT switch back.
   await touchGesture(page, { x0: 8, y0: 420, dx: 95, dy: 4, end: 'touchcancel' });
-  await expect(active(page)).toHaveText(names[1]!);
+  await expect(active(page)).toHaveText(secondName);
 
   // Vertical touchcancel must NOT switch pages or trigger a reload.
   await touchGesture(page, { x0: 200, y0: 200, dx: 6, dy: 120, end: 'touchcancel' });
-  await expect(active(page)).toHaveText(names[1]!);
+  await expect(active(page)).toHaveText(secondName);
 
   // CSS guarantees: inner blocks release scroll chaining, root keeps overscroll-behavior-y: contain, pinch-zoom stays enabled.
   const styles = await page.evaluate(() => {

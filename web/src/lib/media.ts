@@ -2,6 +2,7 @@
 // SECURITY: every action goes through /api/control (allowlisted services, bound entities) or the radio preset endpoint.
 import { api } from './api';
 import { control, dash, showToast, type EntityView } from './dashboard.svelte';
+import { app, endKioskSession } from './store.svelte';
 
 export const can = (e: EntityView | undefined, what: string): boolean => !!e?.can?.includes(what);
 export const playing = (e: EntityView | undefined): boolean => e?.state === 'playing';
@@ -70,7 +71,13 @@ async function post(path: string, body: unknown): Promise<boolean> {
 export const join = (id: string, members: string[]): Promise<boolean> => post('/media/join', { entity_id: id, members });
 export const announce = (ids: string[], message: string): Promise<boolean> => post('/media/announce', { entity_ids: ids, message });
 export const cleanRooms = (id: string, rooms: number[]): Promise<boolean> => post('/vacuum/rooms', { entity_id: id, rooms });
-export const valve = (id: string, minutes: number): Promise<boolean> => post('/valve', { entity_id: id, minutes });
+/** Opening needs a parent: without a session the wall asks for the PIN first. Closing never does. */
+export function valve(id: string, minutes: number): void {
+  const send = (): Promise<boolean> => post('/valve', { entity_id: id, minutes });
+  // SECURITY: only a UI shortcut; the server requires the admin session to open.
+  if (minutes > 0 && !app.admin) app.pinAction = () => void send().finally(endKioskSession);
+  else void send();
+}
 
 /** Where the track is now (s), from HA's last measured position and the time since. */
 export function positionNow(e: EntityView | undefined, now: number): number | null {

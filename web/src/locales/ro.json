@@ -801,7 +801,7 @@
   "valve.closed": "Închis",
   "valve.closing": "Se închide",
   "valve.open": "Deschis",
-  "valve.hint": "Apa se oprește singură după timpul ales. Dacă Family Hub repornește între timp, oprește-o de aici.",
+  "valve.hint": "Pornirea cere PIN-ul de părinte. Apa se oprește singură după timpul ales, și după o repornire Family Hub.",
   "valve.minutes": "{n} min",
   "valve.water": "Udă",
   "air.band.0": "Aer bun",

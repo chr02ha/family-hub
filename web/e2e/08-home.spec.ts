@@ -84,6 +84,12 @@ test('device sheets: vacuum rooms, purifier preset, valve opened for a few minut
 
   try {
     await page.goto('./');
+    if (isKiosk(info)) {
+      // An API-side test token does not authenticate the browser. Opening a valve must require
+      // the actual parent PIN session on the wall, while the direct unauthenticated route is denied.
+      const denied = await call(request, 'POST', '/valve', { entity_id: 'valve.zone_1', minutes: 15 });
+      expect(denied.status()).toBe(401);
+    }
     await page.locator('nav.pages .tabbtn').filter({ hasText: 'Grădină' }).click();
 
     await page.locator('.rich.vac .main').click();
@@ -102,8 +108,17 @@ test('device sheets: vacuum rooms, purifier preset, valve opened for a few minut
 
     await page.getByRole('button', { name: /^Zona 1 gazon .*deschide comenzile$/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: '15 min' }).click();
+    if (isKiosk(info)) {
+      // the wall asks for the parent PIN, then opens; the session does not stay behind
+      const pin = page.getByRole('dialog', { name: 'PIN de părinte' });
+      for (const d of ensureKioskPin()) await pin.getByRole('button', { name: d, exact: true }).click();
+      await pin.getByRole('button', { name: 'OK', exact: true }).click();
+      await expect(pin).toHaveCount(0);
+    }
     await expect.poll(async () => (await fakeHa.calls(request)).some((c) => c.domain === 'valve' && c.service === 'open_valve')).toBeTruthy();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Oprește apa' })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Oprește apa' }).click();
+    await expect.poll(async () => (await fakeHa.calls(request)).some((c) => c.domain === 'valve' && c.service === 'close_valve')).toBeTruthy();
     // Never "Închis" unless HA says so.
     await fakeHa.setState(request, 'valve.zone_1', 'closing');
     await expect(page.getByRole('dialog')).toContainText('Se închide');

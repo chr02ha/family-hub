@@ -65,6 +65,8 @@ export function createHomeRoutes(ctx: HomeRoutesContext) {
       const id = bound(b.entity_id, 'valve');
       if (!Number.isInteger(b.minutes) || (b.minutes as number) < 0 || (b.minutes as number) > 60) throw new HttpError(400, 'invalid_minutes');
       ready();
+      // Closing is a fail-safe action; opening requires a parent/Admin session (PIN) or HA Ingress.
+      if ((b.minutes as number) > 0) ctx.requireAdmin(req);
       await call(() => ((b.minutes as number) === 0 ? ctx.home.closeValve(id) : ctx.home.openValve(id, b.minutes as number)), 'valve', id);
       sendJson(res, 200, { ok: true });
       return true;

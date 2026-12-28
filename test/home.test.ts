@@ -6,7 +6,8 @@ import { checkServiceCall } from '../server/ha/allowlist.ts';
 import { validateSettingsPatch } from '../server/settings.ts';
 import { condHolds, inWindow } from '../server/home-config.ts';
 import { migrate, openDb } from '../server/db.ts';
-import { startStack, waitFor } from './helpers.ts';
+import { startStack, waitFor, silentLog } from './helpers.ts';
+import { HomeService } from '../server/home.ts';
 
 const H = { 'content-type': 'application/json', 'x-fh': '1' };
 const j = (r: Response): Promise<any> => r.json();
@@ -104,13 +105,34 @@ test('home features end to end: views, list checks, companions, rooms, valves, a
     assert.equal((await control('select.select_option', 'select.gate_night_vision', { option: 'on' })).status, 200);
     assert.equal((await control('switch.turn_on', 'switch.gate_privacy')).status, 200);
 
-    // Valves: bounded time, closed by the backend.
+    // Valves: bounded duration; opening is parent-only, but closing remains a fail-safe wall action.
     assert.equal((await post('/api/valve', { entity_id: 'valve.zone_1', minutes: 61 })).status, 400);
     assert.equal((await post('/api/valve', { entity_id: 'valve.other', minutes: 5 })).status, 403);
-    assert.equal((await post('/api/valve', { entity_id: 'valve.zone_1', minutes: 5 })).status, 200);
+    assert.equal((await post('/api/valve', { entity_id: 'valve.zone_1', minutes: 5 })).status, 401, 'paired kiosk is not Admin');
+    assert.equal((await fetch(`${s.base}/api/valve`, { method: 'POST', headers: { ...H, cookie: 'unpaired=1' }, body: JSON.stringify({ entity_id: 'valve.zone_1', minutes: 5 }) })).status, 401, 'unpaired kiosk is refused');
+    assert.equal((await post('/api/valve', { entity_id: 'valve.zone_1', minutes: 0 })).status, 200, 'close is available without Admin');
+
+    // Ingress is an Admin principal; a direct screen can obtain a short-lived Admin session with the PIN.
+    s.config.trustIngress = true;
+    assert.equal((await post('/api/valve', { entity_id: 'valve.zone_1', minutes: 5 })).status, 200, 'Ingress Admin can open');
     assert.equal(s.fake.states.get('valve.zone_1')!.state, 'open');
-    assert.equal((await post('/api/valve', { entity_id: 'valve.zone_1', minutes: 0 })).status, 200);
-    assert.equal(s.fake.states.get('valve.zone_1')!.state, 'closed');
+    s.config.trustIngress = false;
+    assert.equal((await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) })).status, 403, 'direct screen cannot set the first PIN');
+    s.config.trustIngress = true;
+    assert.equal((await fetch(`${s.base}/api/admin/pin`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) })).status, 200);
+    s.config.trustIngress = false;
+    const login = await j(await fetch(`${s.base}/api/admin/login`, { method: 'POST', headers: H, body: JSON.stringify({ pin: '482165' }) }));
+    assert.equal((await fetch(`${s.base}/api/valve`, { method: 'POST', headers: { ...H, 'x-admin-token': login.token }, body: JSON.stringify({ entity_id: 'valve.zone_1', minutes: 5 }) })).status, 200, 'PIN Admin can open');
+
+    // Simulate process restart: an overdue deadline restored from SQLite closes an already-open valve.
+    s.db.prepare("INSERT INTO settings (key, value) VALUES ('internal:valve_deadlines', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(JSON.stringify({ 'valve.zone_1': Date.now() - 1 }));
+    const recovered = new HomeService({
+      db: s.db, ha: s.ha, meta: null, log: silentLog, now: () => new Date(),
+      broadcast: () => {}, alerts: null, familyChanged: () => {}, valveRetryMs: 20,
+    });
+    await waitFor(() => s.fake.states.get('valve.zone_1')?.state === 'closed');
+    recovered.stop();
 
     // Announcements: a TTS engine must be chosen; text checked; bound speakers only.
     assert.equal((await post('/api/media/announce', { entity_ids: ['media_player.kitchen_speaker'], message: 'La masă!' })).status, 409);
@@ -152,6 +174,23 @@ test('home features end to end: views, list checks, companions, rooms, valves, a
     d = await j(await fetch(`${s.base}/api/dashboard`));
     assert.equal(d.entities['person.parent_one'], undefined);
   } finally {
+    await s.stop();
+  }
+});
+
+test('valve deadline expiry closes the valve automatically', async () => {
+  const s = await startStack();
+  const home = new HomeService({
+    db: s.db, ha: s.ha, meta: null, log: silentLog, now: () => new Date(),
+    broadcast: () => {}, alerts: null, familyChanged: () => {}, valveRetryMs: 20,
+  });
+  try {
+    // A short service-level deadline exercises the same persisted-deadline timer path as a bounded API opening.
+    await home.openValve('valve.zone_1', 0.001);
+    await waitFor(() => s.fake.states.get('valve.zone_1')?.state === 'closed');
+    await waitFor(() => (s.db.prepare("SELECT value FROM settings WHERE key = 'internal:valve_deadlines'").get() as { value: string }).value === '{}');
+  } finally {
+    home.stop();
     await s.stop();
   }
 });

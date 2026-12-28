@@ -99,7 +99,7 @@
     swallowUntil = Date.now() + 700;
   }
   $effect(() => {
-    const busy = adminOpen || dimId !== null || parent !== null || evt !== undefined || cd !== undefined || editPin || app.editing || devSheet.id !== null || nvrOpen;
+    const busy = adminOpen || dimId !== null || parent !== null || evt !== undefined || cd !== undefined || editPin || app.pinAction !== null || app.editing || devSheet.id !== null || nvrOpen;
     const due = app.now.getTime() - lastTouch >= app.settings.frame_idle_minutes * 60_000;
     if (app.actor === 'direct' && app.settings.frame_enabled && !busy && due) framing = true;
   });
@@ -613,6 +613,9 @@
     </div>
   {/if}
   <DeviceSheetHost />
+  {#if app.pinAction}
+    <EditPinSheet title={t('family.parentPin')} label={t('family.parentPin')} onok={app.pinAction} onclose={() => (app.pinAction = null)} />
+  {/if}
   {#if moreInfo.id}{#key moreInfo.id}<EntityHistorySheet entityId={moreInfo.id} onclose={closeHistory} />{/key}{/if}
   {#if app.actor === 'direct'}<Keyboard />{/if}
   {#if dash.toast}<div class="toast" role="status">{t(dash.toast)}</div>{/if}
