@@ -1,6 +1,6 @@
 <script lang="ts">
   // Air purifier / fan (power, speed, preset) and garden valve (open for a few minutes, close).
-  // A valve opens for a fixed time and the backend closes it again (POST /api/valve), unless Family Hub restarts first.
+  // A valve opens for a fixed time; its durable backend deadline survives Family Hub restarts (POST /api/valve).
   import { mdiPower, mdiWater, mdiWaterOff } from '@mdi/js';
   import { control, dash } from '../lib/dashboard.svelte';
   import { t } from '../lib/i18n.svelte';
