@@ -1,13 +1,13 @@
-// Horizontal swipes change tabs; vertical swipes at the page boundary move between mobile sections.
-// Native scrolling stays in charge until the page reaches its top or bottom. Nested scroll areas keep their own gesture.
+// Horizontal swipes change tabs; an optional pull-to-refresh callback handles downward pulls at the top edge.
+// Native scrolling stays in charge vertically, and nested scroll areas keep their own gesture.
 import type { Action } from 'svelte/action';
 
 export interface SwipeOptions {
   enabled: boolean;
   /** -1 = previous page (finger moved right), 1 = next page (finger moved left). */
   onswipe: (dir: -1 | 1) => void;
-  /** -1 = previous section at the top, 1 = next section at the bottom. */
-  onvertical?: (dir: -1 | 1) => boolean | void;
+  /** Optional pull-to-refresh handler when pulling down from the top of the page. */
+  onpullrefresh?: () => void;
 }
 
 const OWN_GESTURE = 'input, textarea, select, [role="slider"], [role="dialog"], [data-sort-handle], [data-noswipe], .gh, nav.pages';
@@ -19,7 +19,6 @@ const HORIZ_RATIO = 1.35;
 const VERT_RATIO = 1.35;
 const SCROLL_DRIFT_MAX = 12;
 
-type ScrollEdges = { top: boolean; bottom: boolean };
 type Start = {
   x: number;
   y: number;
@@ -29,7 +28,7 @@ type Start = {
   scrollTop: number;
   axis: 'x' | 'y' | null;
   target: Element;
-  edges: ScrollEdges | null;
+  atTop: boolean;
 };
 
 /** Something inside the swiped area that keeps the gesture for itself. A dialog *around* the area does not count:
@@ -65,19 +64,9 @@ function scrollTopNow(): number {
   return Math.max(root.scrollTop, document.body.scrollTop, window.scrollY);
 }
 
-function pageEdges(): ScrollEdges {
-  const root = document.scrollingElement ?? document.documentElement;
-  const top = scrollTopNow();
-  const viewportH = Math.max(window.innerHeight, root.clientHeight);
-  const height = Math.max(root.scrollHeight, document.body.scrollHeight);
-  const max = Math.max(0, height - viewportH);
-  return { top: top <= EDGE_EPS, bottom: max <= EDGE_EPS || top >= max - EDGE_EPS };
-}
-
 export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
   let opts = initial;
   let start: Start | null = null;
-  let wheelLockedUntil = 0;
 
   const begin = (target: EventTarget | null, x: number, y: number): void => {
     start = null;
@@ -92,7 +81,7 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       scrollTop: scrollTopNow(),
       axis: null,
       target: el,
-      edges: opts.onvertical && !hasNestedVerticalScroller(el, node) ? pageEdges() : null,
+      atTop: !!opts.onpullrefresh && !hasNestedVerticalScroller(el, node) && scrollTopNow() <= EDGE_EPS,
     };
   };
   const end = (x: number, y: number, fromCancel = false): void => {
@@ -111,11 +100,8 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       opts.onswipe(dx < 0 ? 1 : -1);
       return;
     }
-    if (fromCancel) return;
-    const edges = s.edges;
-    if (!edges || scrollDelta > EDGE_EPS || Math.abs(dy) < min || Math.abs(dy) < Math.abs(dx) * VERT_RATIO) return;
-    // At the bottom, an upward finger motion asks for the next page; at the top, downward asks for the previous one.
-    if ((dy < 0 && edges.bottom) || (dy > 0 && edges.top)) opts.onvertical?.(dy < 0 ? 1 : -1);
+    if (fromCancel || !s.atTop || scrollDelta > EDGE_EPS) return;
+    if (dy >= min && dy >= Math.abs(dx) * VERT_RATIO) opts.onpullrefresh?.();
   };
 
   const touchstart = (e: TouchEvent): void => {
@@ -146,24 +132,6 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
   const pointerup = (e: PointerEvent): void => {
     if (e.pointerType !== 'touch') end(e.clientX, e.clientY);
   };
-  const wheel = (e: WheelEvent): void => {
-    if (!opts.enabled || !opts.onvertical || !e.deltaY) return;
-    if (Date.now() < wheelLockedUntil) {
-      e.preventDefault();
-      return;
-    }
-    const el = e.target instanceof Element ? e.target : null;
-    if (!el || ownGesture(el, node) || scrollsSideways(el, node) || hasNestedVerticalScroller(el, node)) return;
-    const edges = pageEdges();
-    const dir: -1 | 1 = e.deltaY > 0 ? 1 : -1;
-    if ((dir === 1 && edges.bottom) || (dir === -1 && edges.top)) {
-      const handled = opts.onvertical(dir);
-      if (handled !== false) {
-        e.preventDefault();
-        wheelLockedUntil = Date.now() + 450;
-      }
-    }
-  };
   const cancel = (): void => {
     if (start && start.axis === 'x' && (start.lastX !== start.x || start.lastY !== start.y)) {
       end(start.lastX, start.lastY, true);
@@ -177,7 +145,6 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
   node.addEventListener('touchend', touchend, { passive: true });
   node.addEventListener('touchcancel', cancel, { passive: true });
   node.addEventListener('pointerdown', pointerdown);
-  node.addEventListener('wheel', wheel, { passive: false });
   window.addEventListener('pointerup', pointerup);
   return {
     update(next) {
@@ -189,7 +156,6 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       node.removeEventListener('touchend', touchend);
       node.removeEventListener('touchcancel', cancel);
       node.removeEventListener('pointerdown', pointerdown);
-      node.removeEventListener('wheel', wheel);
       window.removeEventListener('pointerup', pointerup);
     },
   };
