@@ -95,7 +95,7 @@ export class HomeService {
       const parsed: unknown = JSON.parse(row.value);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         for (const [id, deadline] of Object.entries(parsed)) {
-          if (/^valve\\.[a-z0-9_]+$/.test(id) && typeof deadline === 'number' && Number.isFinite(deadline)) this.#valveDeadlines.set(id, deadline);
+          if (/^valve\.[a-z0-9_]+$/.test(id) && typeof deadline === 'number' && Number.isFinite(deadline)) this.#valveDeadlines.set(id, deadline);
         }
       }
     } catch { this.#d.log.warn('valve deadlines could not be restored'); }
