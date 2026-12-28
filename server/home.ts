@@ -12,6 +12,8 @@ import { readSettings, type PublicSettings } from './settings.ts';
 import { condHolds, inWindow, type ButtonAction, type Trigger } from './home-config.ts';
 
 export interface HomeDeps {
+  /** Wait between close attempts and their check (tests shorten it). */
+  valveRetryMs?: number;
   db: Db;
   ha: HaClient | null;
   meta: HaMeta | null;
@@ -46,6 +48,10 @@ export class HomeService {
   #last = new Map<string, HaState>();
   #valves = new Map<string, ReturnType<typeof setTimeout>>();
   #valveDeadlines = new Map<string, number>();
+  /** Valves whose open command HA has not answered yet; closes asked for meanwhile; failed openings. */
+  #opening = new Set<string>();
+  #closeWanted = new Set<string>();
+  #hold = new Set<string>();
   #cameraTriggers = new Map<string, string>();
 
   constructor(d: HomeDeps) {
@@ -116,27 +122,58 @@ export class HomeService {
     }
   }
 
-  #scheduleValveClose(id: string, deadline: number): void {
+  #scheduleValveClose(id: string, at: number): void {
+    this.#valveTimer(id, at - this.#d.now().getTime(), () => this.#attemptClose(id));
+  }
+
+  #valveTimer(id: string, delay: number, run: () => void): void {
     clearTimeout(this.#valves.get(id));
-    const delay = Math.max(0, Math.min(2_147_000_000, deadline - this.#d.now().getTime()));
     const timer = setTimeout(() => {
       this.#valves.delete(id);
-      const ha = this.#d.ha;
-      if (!ha?.connected) {
-        this.#scheduleValveClose(id, this.#d.now().getTime() + 5_000);
-        return;
-      }
-      const owed = this.#valveDeadlines.get(id);
-      void ha.callService('valve', 'close_valve', {}, id).then(() => {
-        this.#forgetValve(id, owed);
-        this.#d.log.info('valve auto-closed', { entity: id });
-      }).catch(() => {
-        this.#d.log.warn('valve close failed; retrying', { entity: id });
-        this.#scheduleValveClose(id, this.#d.now().getTime() + 5_000);
-      });
-    }, delay);
+      run();
+    }, Math.max(0, Math.min(2_147_000_000, delay)));
     timer.unref?.();
     this.#valves.set(id, timer);
+  }
+
+  get #retryMs(): number {
+    return this.#d.valveRetryMs ?? 5_000;
+  }
+
+  #attemptClose(id: string): void {
+    const owed = this.#valveDeadlines.get(id);
+    if (owed === undefined) return;
+    const ha = this.#d.ha;
+    if (!ha?.connected) {
+      this.#valveTimer(id, this.#retryMs, () => this.#attemptClose(id));
+      return;
+    }
+    void ha.callService('valve', 'close_valve', {}, id).then(() => this.#confirmLater(id, owed)).catch(() => {
+      this.#d.log.warn('valve close failed; retrying', { entity: id });
+      if (this.#valveDeadlines.get(id) === owed) this.#valveTimer(id, this.#retryMs, () => this.#attemptClose(id));
+    });
+  }
+
+  /**
+   * HA answers "ok" also for a valve it cannot reach (unavailable entities are skipped), so the obligation is dropped
+   * only once the valve reports "closed". A newer opening made meanwhile keeps its own deadline.
+   */
+  #confirmLater(id: string, owed: number): void {
+    if (this.#valveDeadlines.get(id) !== owed) return;
+    this.#valveTimer(id, this.#retryMs, () => {
+      if (this.#valveDeadlines.get(id) !== owed) return;
+      const closed = this.#d.ha?.connected && this.#d.ha.states.get(id)?.state === 'closed';
+      // After a failed opening HA may still act on it: keep closing until the time asked for has passed.
+      const held = this.#hold.has(id) && this.#d.now().getTime() < owed;
+      if (!closed || held || this.#opening.has(id)) {
+        this.#attemptClose(id);
+        return;
+      }
+      this.#hold.delete(id);
+      this.#valveDeadlines.delete(id);
+      this.#saveValveDeadlines();
+      this.#d.log.info('valve closed', { entity: id });
+    });
   }
 
   #lang(): 'ro' | 'en' {
@@ -247,37 +284,34 @@ export class HomeService {
   async openValve(id: string, minutes: number): Promise<void> {
     const ha = this.#d.ha!;
     clearTimeout(this.#valves.get(id));
+    this.#closeWanted.delete(id);
+    this.#hold.delete(id);
+    this.#opening.add(id);
     const deadline = this.#d.now().getTime() + minutes * 60_000;
     this.#valveDeadlines.set(id, deadline);
     this.#saveValveDeadlines();
     try {
       await ha.callService('valve', 'open_valve', {}, id);
     } catch (error) {
-      // HA may have opened it anyway (e.g. a timeout), or an earlier opening is still running: close it now.
-      const now = this.#d.now().getTime();
-      this.#valveDeadlines.set(id, now);
-      this.#saveValveDeadlines();
-      this.#scheduleValveClose(id, now);
+      // HA may still open it (e.g. a timeout), or an earlier opening is running: close now and keep at it.
+      this.#hold.add(id);
+      this.#attemptClose(id);
       throw error;
+    } finally {
+      this.#opening.delete(id);
     }
-    this.#scheduleValveClose(id, deadline);
+    // A "close" tapped while HA was still opening wins over the opening.
+    if (this.#closeWanted.delete(id)) this.#attemptClose(id);
+    else this.#scheduleValveClose(id, this.#valveDeadlines.get(id) ?? deadline);
     this.#d.log.info('valve opened', { entity: id, minutes });
   }
 
-  /** Closing is intentionally low-friction; the durable deadline is removed only after HA confirms close. */
+  /** Closing is intentionally low-friction; the durable deadline is removed only after the valve reports "closed". */
   async closeValve(id: string): Promise<void> {
+    if (this.#opening.has(id)) this.#closeWanted.add(id);
     const owed = this.#valveDeadlines.get(id);
     await this.#d.ha!.callService('valve', 'close_valve', {}, id);
-    this.#forgetValve(id, owed);
-  }
-
-  /** Drops the close obligation that was just met; a newer opening made while HA was answering keeps its own. */
-  #forgetValve(id: string, owed: number | undefined): void {
-    if (this.#valveDeadlines.get(id) !== owed) return;
-    clearTimeout(this.#valves.get(id));
-    this.#valves.delete(id);
-    this.#valveDeadlines.delete(id);
-    this.#saveValveDeadlines();
+    if (owed !== undefined) this.#confirmLater(id, owed);
   }
 
 }

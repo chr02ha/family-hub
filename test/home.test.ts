@@ -129,7 +129,7 @@ test('home features end to end: views, list checks, companions, rooms, valves, a
       .run(JSON.stringify({ 'valve.zone_1': Date.now() - 1 }));
     const recovered = new HomeService({
       db: s.db, ha: s.ha, meta: null, log: silentLog, now: () => new Date(),
-      broadcast: () => {}, alerts: null, familyChanged: () => {},
+      broadcast: () => {}, alerts: null, familyChanged: () => {}, valveRetryMs: 20,
     });
     await waitFor(() => s.fake.states.get('valve.zone_1')?.state === 'closed');
     recovered.stop();
@@ -182,14 +182,13 @@ test('valve deadline expiry closes the valve automatically', async () => {
   const s = await startStack();
   const home = new HomeService({
     db: s.db, ha: s.ha, meta: null, log: silentLog, now: () => new Date(),
-    broadcast: () => {}, alerts: null, familyChanged: () => {},
+    broadcast: () => {}, alerts: null, familyChanged: () => {}, valveRetryMs: 20,
   });
   try {
     // A short service-level deadline exercises the same persisted-deadline timer path as a bounded API opening.
     await home.openValve('valve.zone_1', 0.001);
     await waitFor(() => s.fake.states.get('valve.zone_1')?.state === 'closed');
-    const deadline = s.db.prepare("SELECT value FROM settings WHERE key = 'internal:valve_deadlines'").get() as { value: string };
-    assert.deepEqual(JSON.parse(deadline.value), {});
+    await waitFor(() => (s.db.prepare("SELECT value FROM settings WHERE key = 'internal:valve_deadlines'").get() as { value: string }).value === '{}');
   } finally {
     home.stop();
     await s.stop();
