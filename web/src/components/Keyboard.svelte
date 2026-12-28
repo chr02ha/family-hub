@@ -21,6 +21,8 @@
 
   let shift = $state(false);
   let symbols = $state(false);
+  // A new-line key only for fields that keep line breaks (the post-it text).
+  const multiline = $derived(!!kb.target?.hasAttribute('data-multiline'));
 
   function focusIn(e: FocusEvent): void {
     const el = e.target;
@@ -85,6 +87,9 @@
         <button type="button" onpointerdown={keep} onclick={() => key(',')}>,</button>
         <button type="button" class="space" onpointerdown={keep} onclick={() => key(' ')} aria-label={t('kb.space')}></button>
         <button type="button" onpointerdown={keep} onclick={() => key('.')}>.</button>
+        {#if multiline}
+          <button type="button" class="mod" onpointerdown={keep} onclick={() => key('\n')} aria-label={t('kb.newline')} title={t('kb.newline')}>⏎</button>
+        {/if}
         <button type="button" class="mod done" onpointerdown={keep} onclick={close}>{t('kb.done')}</button>
       </div>
     {/if}

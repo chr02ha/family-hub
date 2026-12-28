@@ -121,8 +121,10 @@
     const next = start + dir * size;
     start = next > lastPage ? 0 : next < 0 ? lastPage : next;
   }
-  function focus(i: number): void {
-    if (size === 1) return;
+  // A mouse drag that changed the cameras must not also open the tile it ended on.
+  let downX = 0;
+  function focus(i: number, ev: MouseEvent): void {
+    if (size === 1 || (ev.detail > 0 && Math.abs(ev.clientX - downX) > 20)) return;
     solo = { layout, start };
     start = start + i;
     chosen = 1;
@@ -159,7 +161,7 @@
     <ul class="grid" style:--c={grid[0]} style:--r={grid[1]} use:swipe={{ enabled: paged, onswipe: step }} aria-label={t('nvr.title')}>
       {#each shown as c, i (c.entity_id)}
         <li class="cam">
-          <button type="button" class="tile" onclick={() => focus(i)} disabled={size === 1} aria-label={size === 1 ? c.name : t('nvr.alone', { name: c.name })}>
+          <button type="button" class="tile" onpointerdown={(ev) => (downX = ev.clientX)} onclick={(ev) => focus(i, ev)} disabled={size === 1} aria-label={size === 1 ? c.name : t('nvr.alone', { name: c.name })}>
             {#if c.available}
               <NvrTile id={c.entity_id} name={c.name} {width} live={live(c)} onplaying={(on) => (playing[c.entity_id] = on)} />
             {:else}
@@ -251,9 +253,19 @@
     font: inherit;
     cursor: pointer;
   }
+  /* One camera alone: the touch goes to the grid, so a swipe starts anywhere on the picture. */
   .tile:disabled {
     cursor: default;
     opacity: 1;
+    pointer-events: none;
+  }
+  .cam {
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .tile :global(img) {
+    -webkit-user-drag: none;
   }
   .off {
     position: absolute;

@@ -32,6 +32,13 @@ type Start = {
   edges: ScrollEdges | null;
 };
 
+/** Something inside the swiped area that keeps the gesture for itself. A dialog *around* the area does not count:
+ *  the camera and floor-plan views are dialogs with their own swipe. */
+function ownGesture(el: Element, root: Element): boolean {
+  const own = el.closest(OWN_GESTURE);
+  return !!own && root.contains(own);
+}
+
 function scrollsSideways(el: Element | null, root: Element): boolean {
   for (let e = el; e && e !== root; e = e.parentElement) {
     if (e.scrollWidth > e.clientWidth + OVERFLOW_EPS) {
@@ -75,7 +82,7 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
   const begin = (target: EventTarget | null, x: number, y: number): void => {
     start = null;
     const el = target instanceof Element ? target : null;
-    if (!opts.enabled || !el || el.closest(OWN_GESTURE) || scrollsSideways(el, node)) return;
+    if (!opts.enabled || !el || ownGesture(el, node) || scrollsSideways(el, node)) return;
     start = {
       x,
       y,
@@ -146,7 +153,7 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       return;
     }
     const el = e.target instanceof Element ? e.target : null;
-    if (!el || el.closest(OWN_GESTURE) || scrollsSideways(el, node) || hasNestedVerticalScroller(el, node)) return;
+    if (!el || ownGesture(el, node) || scrollsSideways(el, node) || hasNestedVerticalScroller(el, node)) return;
     const edges = pageEdges();
     const dir: -1 | 1 = e.deltaY > 0 ? 1 : -1;
     if ((dir === 1 && edges.bottom) || (dir === -1 && edges.top)) {

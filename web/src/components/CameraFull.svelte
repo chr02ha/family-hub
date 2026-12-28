@@ -6,6 +6,9 @@
   import { onDestroy } from 'svelte';
   import { control, dash } from '../lib/dashboard.svelte';
   import { selectOption } from '../lib/media';
+  import { devSheet } from '../lib/devicesheet.svelte';
+  import { swipe } from '../lib/swipe';
+  import { mdiChevronLeft, mdiChevronRight } from '@mdi/js';
   import { t } from '../lib/i18n.svelte';
   import { portal } from '../lib/portal';
 
@@ -15,6 +18,19 @@
   const priv = $derived(links?.privacy ? dash.entities[links.privacy] : undefined);
   const night = $derived(links?.night ? dash.entities[links.night] : undefined);
   const e = $derived(dash.entities[entityId]);
+  // The other cameras of this dashboard: arrows, a swipe or the arrow keys go through them.
+  const cameras = $derived([...new Set(dash.bindings.map((b) => b.entity_id).filter((id) => id.startsWith('camera.') && dash.entities[id]))]);
+  function go(dir: -1 | 1): void {
+    if (cameras.length < 2) return;
+    const i = cameras.indexOf(entityId);
+    devSheet.alert = false; // chosen by hand now: the longer time-out applies
+    devSheet.id = cameras[i < 0 ? 0 : (i + dir + cameras.length) % cameras.length]!;
+  }
+  const onKey = (ev: KeyboardEvent): void => {
+    if (ev.key === 'Escape') onclose();
+    else if (ev.key === 'ArrowRight') go(1);
+    else if (ev.key === 'ArrowLeft') go(-1);
+  };
   let tick = $state(Date.now());
   let failed = $state(false);
   const timer = setInterval(() => (tick = Date.now()), 5000);
@@ -43,9 +59,11 @@
   });
 </script>
 
-<svelte:window onkeydown={(ev) => ev.key === 'Escape' && onclose()} />
+<svelte:window onkeydown={onKey} />
 <div class="camfull" role="dialog" aria-modal="true" aria-label={e?.name ?? entityId} use:portal use:dialog>
-  <img bind:this={img} {src} alt={t('camera.alt', { name: e?.name ?? entityId })} onerror={() => (failed = true)} />
+  <div class="view" use:swipe={{ enabled: cameras.length > 1, onswipe: go }}>
+    <img bind:this={img} {src} alt={t('camera.alt', { name: e?.name ?? entityId })} draggable="false" onerror={() => (failed = true)} />
+  </div>
   {#if !shown}<span class="wait">{t('plans.loading')}</span>{/if}
   <div class="bar">
     <span class="name">{e?.name ?? entityId}{#if live && !failed && shown}<span class="live">● {t('camera.live')}</span>{/if}</span>
@@ -60,6 +78,14 @@
         {#each night.presets as o (o)}
           <button type="button" class="fh-btn shut" class:on={night.state === o} aria-pressed={night.state === o} onclick={() => selectOption(night.entity_id, o)}>{t('camera.night')}: {o}</button>
         {/each}
+      {/if}
+      {#if cameras.length > 1}
+        <button type="button" class="fh-btn shut arrow" onclick={() => go(-1)} aria-label={t('nvr.prev')} title={t('nvr.prev')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronLeft} fill="currentColor" /></svg>
+        </button>
+        <button type="button" class="fh-btn shut arrow" onclick={() => go(1)} aria-label={t('nvr.next')} title={t('nvr.next')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} fill="currentColor" /></svg>
+        </button>
       {/if}
       <button type="button" class="fh-btn shut" onclick={onclose}>{t('admin.close')}</button>
     </span>
@@ -87,7 +113,24 @@
     text-align: center;
     font-size: var(--fs-md);
   }
+  .view {
+    min-height: 0;
+    min-width: 0;
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .shut.arrow {
+    min-width: var(--tap-lg);
+    display: grid;
+    place-items: center;
+  }
+  .arrow svg {
+    width: 2rem;
+    height: 2rem;
+  }
   img {
+    -webkit-user-drag: none;
     width: 100%;
     height: 100%;
     object-fit: contain;

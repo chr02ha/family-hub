@@ -178,16 +178,18 @@ test('block titles: optional name + visibility per page block; refuses globals, 
   }
 });
 
-test('settings: hour cycle is 12 or 24 (an old "auto" becomes 24); accent from a fixed set', async () => {
+test('settings: hour cycle is 12 or 24 (an old "auto" becomes 24); accent is a preset or a hex colour', async () => {
   const s = await startStack();
   try {
     const put = (body: unknown) => fetch(`${s.base}/api/settings`, { method: 'PUT', headers: H, body: JSON.stringify(body) });
     const boot = async () => ((await (await fetch(`${s.base}/api/bootstrap`)).json()) as any).settings;
     assert.equal((await boot()).hour_cycle, 'h23');
     assert.equal((await boot()).accent, 'amber');
-    for (const body of [{ hour_cycle: 'h24' }, { hour_cycle: 12 }, { accent: '#ff0000' }, { accent: 'red; x' }, { accent: null }]) assert.equal((await put(body)).status, 400, JSON.stringify(body));
+    for (const body of [{ hour_cycle: 'h24' }, { hour_cycle: 12 }, { accent: '#ff00' }, { accent: '#ff0000;}' }, { accent: '#gg0000' }, { accent: 'red; x' }, { accent: null }]) assert.equal((await put(body)).status, 400, JSON.stringify(body));
     assert.equal((await put({ hour_cycle: 'h12', accent: 'teal' })).status, 200);
     assert.deepEqual([(await boot()).hour_cycle, (await boot()).accent], ['h12', 'teal']);
+    assert.equal((await put({ accent: '#AB12cd' })).status, 200);
+    assert.equal((await boot()).accent, '#ab12cd');
     assert.equal((await put({ hour_cycle: 'auto' })).status, 200);
     assert.equal((await boot()).hour_cycle, 'h23');
     s.db.prepare("UPDATE settings SET value = '\"auto\"' WHERE key = 'hour_cycle'").run();
