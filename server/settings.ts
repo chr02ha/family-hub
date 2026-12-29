@@ -148,7 +148,7 @@ export const isAlbumName = (v: unknown): v is string =>
   typeof v === 'string' && v.length >= 1 && v.length <= 100 && !/[\/\\\u0000-\u001f\u007f]/.test(v) && !v.startsWith('.');
 
 export const DEFAULT_SETTINGS: PublicSettings = {
-  language: 'ro',
+  language: 'en',
   hour_cycle: 'h23',
   palette: 'light',
   accent: 'amber',

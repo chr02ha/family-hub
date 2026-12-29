@@ -61,7 +61,8 @@
   $effect(() => {
     // Pick the screen from the current auth state whenever the sheet (re)opens or the session ends.
     // Only app.admin / app.pinSet are dependencies; mode and the notice are read untracked.
-    const next: Mode = app.admin ? 'settings' : app.pinSet ? 'login' : 'create';
+    const firstPinDue = app.actor === 'ingress' && !app.pinSet;
+    const next: Mode = app.admin ? (firstPinDue ? 'create' : 'settings') : app.pinSet ? 'login' : 'create';
     untrack(() => {
       if (next === 'login' && app.adminNotice) {
         error = t(app.adminNotice);
@@ -178,6 +179,9 @@
     <p class="note">{t('admin.needHaAdmin')}</p>
   {:else if mode === 'create' || mode === 'change'}
     <PinPad title={t('admin.createPin')} min={6} {error} {busy} onsubmit={firstEntry} />
+    {#if app.actor === 'ingress' && !app.pinSet}
+      <button type="button" class="fh-btn later" onclick={() => ((error = ''), (mode = 'settings'))}>{t('admin.pinLater')}</button>
+    {/if}
   {:else if mode === 'confirm'}
     <PinPad title={t('admin.confirmPin')} min={6} {error} {busy} onsubmit={confirmEntry} />
   {:else}
@@ -429,6 +433,11 @@
 </div>
 
 <style>
+  .later {
+    align-self: center;
+    margin: 0.8rem auto 0;
+    display: block;
+  }
   .scrim {
     position: fixed;
     inset: 0;

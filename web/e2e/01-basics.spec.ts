@@ -35,11 +35,11 @@ test('clock: RO 24h, EN 12h with AM/PM, night palette applies', async ({ page, r
 test('ingress: first PIN, mismatch refused, admin opens without PIN', async ({ page, request }, info) => {
   test.skip(isKiosk(info), 'only ingress can create the first PIN');
   await page.goto('./');
-  await openAdmin(page, info);
+  // The first opening of the settings asks for the PIN.
+  await page.locator('.tools').getByRole('button', { name: 'Administrare' }).click();
   // SECURITY: random per run, never a fixed PIN in the repo.
   const pin = String(randomInt(100000, 1000000));
   const other = String((Number(pin) + 1) % 1000000).padStart(6, '0');
-  await page.getByRole('button', { name: 'Schimbă PIN-ul' }).click();
   await typePin(page, pin);
   await expect(page.getByText('Repetă PIN-ul')).toBeVisible();
   await typePin(page, other);

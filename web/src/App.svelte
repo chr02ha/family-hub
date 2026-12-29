@@ -1,6 +1,7 @@
 <script lang="ts">
   import AdminSheet from './components/AdminSheet.svelte';
   import Pairing from './components/Pairing.svelte';
+  import AlertHistory from './components/AlertHistory.svelte';
   import AlertsBar from './components/AlertsBar.svelte';
   import ClockBlock from './components/ClockBlock.svelte';
   import EditPinSheet from './components/EditPinSheet.svelte';
@@ -41,7 +42,7 @@
   import { full, HOLD_IGNORE, setFull } from './lib/fullscreen.svelte';
   import { longpress } from './lib/longpress';
   import { COLS, ROWS } from './lib/layout.svelte';
-  import { mdiCogOutline, mdiDragVertical, mdiPencilOutline, mdiPlus, mdiImageMultipleOutline, mdiCctv, mdiViewDashboardEditOutline, mdiViewGridPlusOutline, mdiArrowExpandAll } from '@mdi/js';
+  import { mdiCogOutline, mdiDragVertical, mdiPencilOutline, mdiPlus, mdiImageMultipleOutline, mdiCctv, mdiHistory, mdiViewDashboardEditOutline, mdiViewGridPlusOutline, mdiArrowExpandAll } from '@mdi/js';
   import { blocksOf, setWidget, widgetName } from './lib/widgets.svelte';
   import { arrange, fill, globalBlocks, isGlobal, reorderSubset, saveLayout, withPlaced, type Placed } from './lib/layout.svelte';
   import { ag } from './lib/agenda.svelte';
@@ -334,7 +335,7 @@
   // A global block with nothing to show (no alerts, no thought today) gives its room to the other
   // global blocks while it is empty, like a hidden one; only on screen, never stored. While arranging it stays, so it
   // can still be moved.
-  const empties = $derived(app.arranging ? [] : pageGlobals.filter((id) => (id === 'alerts' && !ins.alerts.length && !ins.closed.length) || (id === 'quote' && !ag.quote)));
+  const empties = $derived(app.arranging ? [] : pageGlobals.filter((id) => (id === 'alerts' && !ins.alerts.length && (wide || !ins.closed.length)) || (id === 'quote' && !ag.quote)));
   const placed = $derived.by(() => {
     if (!empties.length) return stored;
     const freed = empties.map((id) => stored.get(id)).filter((r) => !!r);
@@ -372,6 +373,7 @@
   const canHide = (id: string): boolean => id !== 'nav' && id !== 'tools' && id !== EMPTY;
   const hide = (id: string): Promise<void> => setWidget(current.id, id, false);
   let adding = $state(false);
+  let historyOpen = $state(false);
   function toggleArrange(): void {
     app.arranging = !app.arranging;
     if (!app.arranging) adding = false;
@@ -408,7 +410,7 @@
   {#if id === 'clock'}<div class="wbox"><ClockBlock />{#if titleEditable()}<TitleButton {id} float />{/if}</div>
   {:else if id === 'weather'}<div class="wbox"><WeatherCard />{#if titleEditable()}<TitleButton {id} float />{/if}</div>
   {:else if id === 'quote'}<div class="wbox"><QuoteCard />{#if titleEditable()}<TitleButton {id} float corner="br" />{/if}</div>
-  {:else if id === 'alerts'}<div class="wbox"><AlertsBar />{#if titleEditable()}<TitleButton {id} float />{/if}</div>
+  {:else if id === 'alerts'}<div class="wbox"><AlertsBar onhistory={wide ? null : () => (historyOpen = true)} />{#if titleEditable()}<TitleButton {id} float />{/if}</div>
   {:else if id === 'nav'}
     {#if pages.length > 1 || app.actor === 'ingress' || app.editing}
       <!-- One paper bar; the current page is the ink pill. Edit mode: a grip to reorder, the current tab opens its editor
@@ -518,6 +520,15 @@
           </button>
         </div>
       {/if}
+      <!-- Closed alerts: a small button with a count, only when there is history and nothing is active. -->
+      {#if wide && ins.closed.length && !ins.alerts.length && !app.editing}
+        <div class="tcell">
+          <button type="button" class="tool history" onclick={() => (historyOpen = true)} aria-label={t('alerts.recent', { n: ins.closed.length })} title={t('alerts.history')}>
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d={mdiHistory} fill="currentColor" /></svg>
+            <span class="badge" aria-hidden="true">{ins.closed.length}</span>
+          </button>
+        </div>
+      {/if}
       {#if app.editing && app.arranging}
         <div class="tcell">
           <button type="button" class="tool" onclick={() => (adding = true)} aria-label={t('widgets.title')} title={t('widgets.title')}>
@@ -620,6 +631,8 @@
   {#if app.actor === 'direct'}<Keyboard />{/if}
   {#if dash.toast}<div class="toast" role="status">{t(dash.toast)}</div>{/if}
 {/if}
+
+{#if historyOpen}<AlertHistory onclose={() => (historyOpen = false)} />{/if}
 
 <style>
   /* A global widget with its pencil in the corner. */
@@ -1038,6 +1051,21 @@
     background: var(--paper);
     color: var(--ink);
     box-shadow: var(--shadow-sm);
+  }
+  .tool.history {
+    position: relative;
+  }
+  .badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 1.5rem;
+    border-radius: 1rem;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    line-height: 1.5rem;
   }
   .tool.editing {
     border-color: var(--danger);

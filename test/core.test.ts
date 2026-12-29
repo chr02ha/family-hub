@@ -17,7 +17,7 @@ test('migrations are idempotent', () => {
 test('settings: defaults, patch, validation, secrets never leak', () => {
   const db = openDb(':memory:');
   migrate(db);
-  assert.equal(readSettings(db).language, 'ro');
+  assert.equal(readSettings(db).language, 'en');
   writeSettings(db, { language: 'en', weather_entity: 'weather.openweathermap' });
   assert.equal(readSettings(db).language, 'en');
   setSecret(db, 'pin_hash', 'x');

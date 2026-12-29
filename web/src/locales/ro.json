@@ -35,6 +35,7 @@
   "admin.enterPin": "Introdu PIN-ul de părinte",
   "admin.createPin": "Alege un PIN nou (6–8 cifre)",
   "admin.confirmPin": "Repetă PIN-ul",
+  "admin.pinLater": "Nu acum",
   "admin.pinMismatch": "PIN-urile nu coincid.",
   "admin.wrongPin": "PIN greșit.",
   "admin.busy": "Se verifică încă. Încearcă din nou imediat.",

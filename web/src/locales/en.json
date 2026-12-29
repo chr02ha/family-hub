@@ -35,6 +35,7 @@
   "admin.enterPin": "Enter the parent PIN",
   "admin.createPin": "Choose a new PIN (6–8 digits)",
   "admin.confirmPin": "Repeat the PIN",
+  "admin.pinLater": "Not now",
   "admin.pinMismatch": "The PINs do not match.",
   "admin.wrongPin": "Wrong PIN.",
   "admin.busy": "Still checking, try again in a moment.",
