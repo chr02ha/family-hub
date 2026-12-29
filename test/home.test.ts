@@ -52,7 +52,6 @@ test('home features end to end: views, list checks, companions, rooms, valves, a
     const post = (p: string, b: unknown) => req('POST', p, b);
     const control = (service: string, entity_id: string, data?: unknown) => post('/api/control', { service, entity_id, data });
     const settings = async (b: unknown) => assert.equal((await req('PUT', '/api/settings', b)).status, 200, JSON.stringify(b).slice(0, 80));
-    await settings({ language: 'ro' }); // the assertions below read Romanian state names
     const bindings: Record<string, number> = {};
     for (const entity_id of ['script.story_time', 'fan.purifier', 'light.wled', 'vacuum.robot', 'camera.gate', 'valve.zone_1', 'media_player.kitchen_speaker']) {
       const r = await post('/api/admin/bindings', { entity_id });
@@ -66,8 +65,14 @@ test('home features end to end: views, list checks, companions, rooms, valves, a
     await waitFor(() => false, 300).catch(() => {});
     for (let i = 0; i < 30; i++) {
       d = await j(await fetch(`${s.base}/api/dashboard`));
-      if (d.entities['vacuum.robot'].state_text === 'Andocat') break;
+      if (d.entities['vacuum.robot'].state_text) break;
       await new Promise((r) => setTimeout(r, 100));
+    }
+    // The assertions below read Romanian state names. Switch once the first (English) load is done.
+    await settings({ language: 'ro' });
+    for (let i = 0; i < 30 && d.entities['vacuum.robot'].state_text !== 'Andocat'; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      d = await j(await fetch(`${s.base}/api/dashboard`));
     }
     const vac = d.entities['vacuum.robot'];
     assert.equal(vac.state_text, 'Andocat');
