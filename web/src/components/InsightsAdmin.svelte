@@ -2,6 +2,7 @@
   // Admin → Sensors & alerts. Charts are items of the device widgets. Rules: entity + condition + message.
   // SECURITY: the server validates everything again; this UI only offers what the API accepts.
   // COMPLIANCE: an alert message is parent-written free text: keep it short, no personal details.
+  import { TwoTap } from '../lib/confirm.svelte';
   import { canType } from '../lib/keyboard.svelte';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
@@ -40,7 +41,7 @@
   let fAuto = $state(true);
   let fFrame = $state(false);
   let fActive = $state(true);
-  let armed = $state(false);
+  const armed = new TwoTap();
 
   async function reload(): Promise<void> {
     try {
@@ -74,7 +75,7 @@
     fAuto = r?.auto_dismiss ?? true;
     fFrame = r?.show_on_frame ?? false;
     fActive = r?.active ?? true;
-    armed = false;
+    armed.reset();
     error = '';
     mode = 'rule';
     void loadEnts(r ? r.entity_id.split('.')[0]! : 'binary_sensor');
@@ -128,10 +129,7 @@
   }
   async function removeRule(): Promise<void> {
     if (!edit) return;
-    if (!armed) {
-      armed = true;
-      return;
-    }
+    if (!armed.confirm()) return;
     error = '';
     try {
       await api(`/admin/alert-rules/${edit.id}`, { method: 'DELETE' });
@@ -219,7 +217,7 @@
   <div class="fh-row gap">
     <button type="button" class="fh-btn primary" disabled={!canSave} onclick={saveRule}>{t('familyAdmin.save')}</button>
     <button type="button" class="fh-btn" onclick={() => (mode = 'list')}>{t('familyAdmin.cancel')}</button>
-    {#if edit}<button type="button" class="fh-btn danger" class:armed onclick={removeRule}>{armed ? t('familyAdmin.deleteConfirm') : t('familyAdmin.delete')}</button>{/if}
+    {#if edit}<button type="button" class="fh-btn danger" class:armed={armed.is()} onclick={removeRule}>{armed.is() ? t('familyAdmin.deleteConfirm') : t('familyAdmin.delete')}</button>{/if}
   </div>
 {:else}
 

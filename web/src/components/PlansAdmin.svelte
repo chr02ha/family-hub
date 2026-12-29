@@ -3,6 +3,7 @@
   // devices), then rename, reorder or delete. Placing items is done on the Home page in edit mode.
   // SECURITY: admin endpoints only; the server fetches the image from HA's /local/ folder itself.
   // COMPLIANCE: plan images show the home's layout; they are stored in /data (HA backups) and deleted with the plan.
+  import { TwoTap } from '../lib/confirm.svelte';
   import { api } from '../lib/api';
   import { canType } from '../lib/keyboard.svelte';
   import { dash, loadDashboard } from '../lib/dashboard.svelte';
@@ -13,7 +14,7 @@
   let loading = $state(false);
   let error = $state('');
   let note = $state('');
-  let armed = $state<number | null>(null);
+  const armed = new TwoTap();
   let names = $state<Record<string, string>>({});
 
   const stem = (img: string | null, i: number): string => {
@@ -66,11 +67,7 @@
     void run(() => api('/admin/plans-order', { method: 'PUT', body: { ids } }));
   }
   function remove(id: number): void {
-    if (armed !== id) {
-      armed = id;
-      return;
-    }
-    armed = null;
+    if (!armed.confirm(id)) return;
     void run(() => api(`/admin/plans/${id}`, { method: 'DELETE', body: {} }));
   }
 </script>
@@ -89,7 +86,7 @@
       </div>
       <button type="button" class="fh-btn" disabled={i === 0} onclick={() => move(i, -1)} aria-label={t('devices.up')}>↑</button>
       <button type="button" class="fh-btn" disabled={i === dash.plans.length - 1} onclick={() => move(i, 1)} aria-label={t('devices.down')}>↓</button>
-      <button type="button" class="fh-btn danger" class:armed={armed === p.id} onclick={() => remove(p.id)}>{armed === p.id ? t('plans.confirmRemove') : t('plans.remove')}</button>
+      <button type="button" class="fh-btn danger" class:armed={armed.is(p.id)} onclick={() => remove(p.id)}>{armed.is(p.id) ? t('plans.confirmRemove') : t('plans.remove')}</button>
     </div>
   {/each}
 </div>

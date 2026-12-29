@@ -4,6 +4,7 @@
   // collapsible sections, one setting per row (label left, control right).
   // SECURITY: every choice is validated again by the server (server/home-config.ts: shapes, entity domains, limits).
   // COMPLIANCE: phones are HA notify service names; approval notifications carry a fixed text without the child's name.
+  import { TwoTap } from '../lib/confirm.svelte';
   import { mdiTrashCanOutline } from '@mdi/js';
   import { api } from '../lib/api';
   import { loadFamilyAdmin, type FamilyData } from '../lib/family-admin';
@@ -22,7 +23,7 @@
   let fam = $state<FamilyData | null>(null);
   let silent = $state<Array<{ entity_id: string; name: string; since: string | null }>>([]);
   let err = $state('');
-  let armed = $state('');
+  const armed = new TwoTap();
 
   let failed = $state(false);
   // Everything this tab offers, read once when it opens (admin only; the catalog includes silent entities here).
@@ -51,12 +52,7 @@
     }
   }
   function twoTaps(key: string, run: () => void): void {
-    if (armed !== key) {
-      armed = key;
-      return;
-    }
-    armed = '';
-    run();
+    if (armed.confirm(key)) run();
   }
 
   const NONE: Option = { value: '', label: '—' };
@@ -142,7 +138,9 @@
   <button type="button" class="fh-sw" class:on role="switch" aria-checked={on} aria-label={label} onclick={() => set(!on)}><span></span></button>
 {/snippet}
 {#snippet trash(key: string, label: string, run: () => void)}
-  <button type="button" class="fh-round" class:armed={armed === key} aria-label={label} onclick={() => twoTaps(key, run)}><P d={mdiTrashCanOutline} size="1.8rem" /></button>
+  <button type="button" class="fh-round" class:armed={armed.is(key)} aria-label={armed.is(key) ? `${t('edit.sure')} ${label}` : label} onclick={() => twoTaps(key, run)}>
+    {#if armed.is(key)}{t('edit.sure')}{:else}<P d={mdiTrashCanOutline} size="1.8rem" />{/if}
+  </button>
 {/snippet}
 
 <div class="home-admin">
@@ -324,9 +322,5 @@
   .add > .fh-btn {
     align-self: flex-end;
     margin-top: 0.6rem;
-  }
-  .armed {
-    background: var(--danger);
-    color: var(--paper);
   }
 </style>

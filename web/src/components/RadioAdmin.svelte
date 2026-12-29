@@ -1,6 +1,7 @@
 <script lang="ts">
   // Admin → General → Home Assistant: the radio buttons of the media sheets. The server validates each
   // entry (name 1-40, plain http(s) URL without credentials, max 12) and plays it only through media_player.play_media.
+  import { TwoTap } from '../lib/confirm.svelte';
   import { mdiTrashCanOutline } from '@mdi/js';
   import { api } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
@@ -11,7 +12,7 @@
   let name = $state('');
   let url = $state('');
   let err = $state('');
-  let armed = $state<number | null>(null);
+  const armed = new TwoTap();
 
   async function put(list: Settings['radio_presets']): Promise<boolean> {
     err = '';
@@ -29,11 +30,7 @@
     if (await put([...app.settings.radio_presets, { name: name.trim(), url: url.trim() }])) name = url = '';
   }
   async function remove(i: number): Promise<void> {
-    if (armed !== i) {
-      armed = i;
-      return;
-    }
-    armed = null;
+    if (!armed.confirm(i)) return;
     await put(app.settings.radio_presets.filter((_, j) => j !== i));
   }
 </script>
@@ -44,8 +41,8 @@
     {#each app.settings.radio_presets as r, i (i)}
       <li class="fh-item">
         <span class="nm"><b>{r.name}</b><small>{r.url}</small></span>
-        <button type="button" class="fh-round" class:armed={armed === i} onclick={() => remove(i)} aria-label={t('admin.radioRemove', { name: r.name })}>
-          <P d={mdiTrashCanOutline} size="1.8rem" />
+        <button type="button" class="fh-round" class:armed={armed.is(i)} onclick={() => remove(i)} aria-label={`${armed.is(i) ? `${t('edit.sure')} ` : ''}${t('admin.radioRemove', { name: r.name })}`}>
+          {#if armed.is(i)}{t('edit.sure')}{:else}<P d={mdiTrashCanOutline} size="1.8rem" />{/if}
         </button>
       </li>
     {/each}
@@ -80,10 +77,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .armed {
-    background: var(--danger);
-    color: var(--paper);
   }
   .add {
     display: grid;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TwoTap } from '../lib/confirm.svelte';
   import { canType as keyboardAvailable } from '../lib/keyboard.svelte';
   import { untrack } from 'svelte';
   // COMPLIANCE: first name or nickname only; age only for children (3-18), used to pick a simpler UI.
@@ -18,7 +19,7 @@
   let avatar = $state(init?.avatar ?? AVATARS[0]!);
   let uiMode = $state<Member['ui_mode']>(init?.ui_mode ?? 'auto');
   let error = $state('');
-  let armed = $state(false);
+  const armed = new TwoTap();
   const canType = $derived(keyboardAvailable());
 
   async function save(): Promise<void> {
@@ -35,10 +36,7 @@
 
   async function remove(): Promise<void> {
     if (!init) return;
-    if (!armed) {
-      armed = true;
-      return;
-    }
+    if (!armed.confirm()) return;
     try {
       await api(`/admin/members/${init.id}`, { method: 'DELETE', body: {} });
       ondone();
@@ -105,7 +103,7 @@
   <button type="button" class="fh-btn primary" disabled={!name.trim()} onclick={save}>{t('familyAdmin.save')}</button>
   <button type="button" class="fh-btn" onclick={ondone}>{t('familyAdmin.cancel')}</button>
   {#if init}
-    {#if app.full}<button type="button" class="fh-btn danger" class:armed onclick={remove}>{armed ? t('familyAdmin.deleteMemberConfirm') : t('familyAdmin.delete')}</button>{/if}
+    {#if app.full}<button type="button" class="fh-btn danger" class:armed={armed.is()} onclick={remove}>{armed.is() ? t('familyAdmin.deleteMemberConfirm') : t('familyAdmin.delete')}</button>{/if}
   {/if}
 </div>
 

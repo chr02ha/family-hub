@@ -265,6 +265,18 @@ html.sorting * {
   width: 1.6rem;
   height: 1.6rem;
 }
+/* Armed by a first tap: the round button stretches to hold "Sure?". */
+.fh-round.armed {
+  width: auto;
+  min-width: var(--tap);
+  padding: 0 var(--sp-2);
+  border-color: var(--danger);
+  border-radius: var(--r-lg);
+  background: var(--danger);
+  color: var(--paper);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
 /* Emoji / swatch pickers inside a row: a wrapping strip aligned right. */
 .fh-picks {
   display: flex;
