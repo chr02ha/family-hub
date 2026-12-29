@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { agendaTabLabel } from '../lib/agenda-tab';
   import EmptyState from './EmptyState.svelte';
   // "Next up" hero + per-member columns (+ shared family column), and countdowns (notes live on the Notes page).
   import { ag, dayKey, type AgendaCountdown, type AgendaEvent, type Countdown } from '../lib/agenda.svelte';
@@ -214,7 +215,7 @@
 {:else if part === 'columns' && ag.loaded && a && a.events.length === 0 && a.countdowns.length === 0}
   <section class="empty">
     <h1>{t('agenda.emptyTitle')}</h1>
-    <p>{t('agenda.emptyBody')}</p>
+    <p>{t('agenda.emptyBody', { tab: agendaTabLabel() })}</p>
     {#if app.editing}<div class="adds center">{@render adds()}</div>{/if}
   </section>
 {:else if part === 'columns' && a}

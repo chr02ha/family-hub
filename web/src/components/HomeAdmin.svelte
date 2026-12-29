@@ -39,6 +39,7 @@
   });
 
   async function save(patch: Partial<Settings>): Promise<boolean> {
+    err = '';
     try {
       app.settings = await api<Settings>('/settings', { method: 'PUT', body: patch });
       err = '';
@@ -145,7 +146,6 @@
 {/snippet}
 
 <div class="home-admin">
-  {#if err}<p class="fh-err" role="alert">{err}</p>{/if}
   {#if failed}<LoadError onretry={loadOffered} />{/if}
 
   <details class="sec" name="adm-home" open={!app.full}>
@@ -292,7 +292,7 @@
     </div>
   </details>
   {/if}
-
+  {#if err}<p class="fh-err" role="alert">{err}</p>{/if}
 </div>
 
 <style>

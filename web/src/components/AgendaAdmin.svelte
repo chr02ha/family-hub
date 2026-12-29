@@ -31,6 +31,7 @@
   });
 
   async function saveLinks(next: CalendarLink[]): Promise<void> {
+    error = '';
     try {
       links = (await api<{ links: CalendarLink[] }>('/admin/calendars', { method: 'PUT', body: { links: next } })).links;
       await loadAgenda();
@@ -59,7 +60,6 @@
   ]);
 </script>
 
-{#if error}<p class="fh-err" role="alert">{error}</p>{/if}
 <h3 class="fh-label">{t('agendaAdmin.calendars')}</h3>
 <p class="fh-note help">{t('agendaAdmin.calendarsHint')}</p>
 <ul class="rows">
@@ -72,6 +72,7 @@
     <li class="fh-note">{t('agendaAdmin.noCalendars')}</li>
   {/each}
 </ul>
+{#if error}<p class="fh-err" role="alert">{error}</p>{/if}
 
 <style>
   .rows {

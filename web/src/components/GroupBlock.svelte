@@ -272,7 +272,7 @@
     flex: 1;
   }
   h2.auto {
-    color: var(--muted);
+    color: var(--ink-soft);
     font-weight: 600;
   }
   .round {
@@ -391,7 +391,7 @@
     padding: 1.4rem;
     border: 0.14rem dashed var(--rule);
     border-radius: var(--r-md);
-    color: var(--muted);
+    color: var(--ink-soft);
     text-align: center;
   }
   .hint p {

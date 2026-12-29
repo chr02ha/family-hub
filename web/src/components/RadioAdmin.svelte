@@ -14,6 +14,7 @@
   let armed = $state<number | null>(null);
 
   async function put(list: Settings['radio_presets']): Promise<boolean> {
+    err = '';
     try {
       app.settings = await api<Settings>('/settings', { method: 'PUT', body: { radio_presets: list } });
       err = '';

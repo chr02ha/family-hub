@@ -75,6 +75,7 @@
     fFrame = r?.show_on_frame ?? false;
     fActive = r?.active ?? true;
     armed = false;
+    error = '';
     mode = 'rule';
     void loadEnts(r ? r.entity_id.split('.')[0]! : 'binary_sensor');
   }
@@ -95,6 +96,7 @@
   let tested = $state<{ found: boolean; value: string | null; unit: string | null; matches: boolean } | null>(null);
   async function testRule(): Promise<void> {
     tested = null;
+    error = '';
     const body: Record<string, unknown> = { entity_id: fEntity, condition: fCond, value: fValue, for_minutes: fMinutes, severity: fSeverity, message: fMessage.trim() || '—' };
     if (fCond === 'attribute') body.attribute = fAttr.trim();
     try {
@@ -114,6 +116,7 @@
     };
     if (fCond === 'attribute') body.attribute = fAttr.trim();
     if (ingress) body.message = fMessage.trim();
+    error = '';
     try {
       if (edit) await api(`/admin/alert-rules/${edit.id}`, { method: 'PATCH', body });
       else await api('/admin/alert-rules', { method: 'POST', body });
@@ -129,6 +132,7 @@
       armed = true;
       return;
     }
+    error = '';
     try {
       await api(`/admin/alert-rules/${edit.id}`, { method: 'DELETE' });
       mode = 'list';
@@ -142,7 +146,6 @@
   const canSave = $derived(!!fEntity && fValue.trim() !== '' && (ingress ? !!fMessage.trim() : !!edit) && (fCond !== 'attribute' || /^[a-z0-9_]{1,40}$/.test(fAttr.trim())));
 </script>
 
-{#if error}<p class="fh-err" role="alert">{error}</p>{/if}
 
 {#if mode === 'rule'}
   <p class="fh-label">{t('insightsAdmin.entity')}</p>
@@ -231,6 +234,7 @@
   </ul>
   <button type="button" class="add" disabled={!ingress} onclick={() => openRule(null)}><Icon name="plus" size={22} /> {t('insightsAdmin.addRule')}</button>
 {/if}
+{#if error}<p class="fh-err" role="alert">{error}</p>{/if}
 
 <style>
   .add {

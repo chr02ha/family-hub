@@ -2,6 +2,7 @@
   // Tap on an event: details for everyone. In dashboard edit mode (PIN on the wall): edit or delete;
   // with `event === null`: create a new one in a linked calendar.
   // SECURITY: writes go to admin endpoints; the session comes from edit mode, never from this sheet.
+  import { agendaTabLabel } from '../lib/agenda-tab';
   import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
@@ -71,7 +72,7 @@
     {#if links === null}
       <p class="fh-note">…</p>
     {:else if links.length === 0}
-      <p class="fh-note">{t('edit.noCalendars')}</p>
+      <p class="fh-note">{t('edit.noCalendars', { tab: agendaTabLabel() })}</p>
     {:else}
       <EventForm {event} {links} ondone={saved} />
     {/if}

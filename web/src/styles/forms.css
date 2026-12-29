@@ -79,6 +79,14 @@
   color: var(--danger);
   font-weight: 600;
 }
+/* A save error stays in view while its sheet scrolls. */
+p.fh-err {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: var(--sp-1) 0;
+  background: var(--paper);
+}
 .fh-list {
   list-style: none;
   margin: 0;

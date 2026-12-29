@@ -128,6 +128,13 @@
     mode = 'confirm';
   }
 
+  // Leaving a PIN change: the old PIN stays.
+  function cancelChange(): void {
+    firstPin = '';
+    error = '';
+    mode = 'settings';
+  }
+
   async function confirmEntry(pin: string): Promise<void> {
     if (pin !== firstPin) {
       error = t('admin.pinMismatch');
@@ -135,6 +142,7 @@
       return;
     }
     busy = true;
+    error = '';
     try {
       await api('/admin/pin', { method: 'POST', body: { pin } });
       error = '';
@@ -150,6 +158,7 @@
   }
 
   async function save(patch: Partial<Settings>): Promise<void> {
+    error = '';
     try {
       app.settings = await api<Settings>('/settings', { method: 'PUT', body: patch });
       if ('weather_entity' in patch) await loadWeather();
@@ -181,9 +190,12 @@
     <PinPad title={t('admin.createPin')} min={6} {error} {busy} onsubmit={firstEntry} />
     {#if app.actor === 'ingress' && !app.pinSet}
       <button type="button" class="fh-btn later" onclick={() => ((error = ''), (mode = 'settings'))}>{t('admin.pinLater')}</button>
+    {:else if app.pinSet}
+      <button type="button" class="fh-btn later" onclick={cancelChange}>{t('familyAdmin.cancel')}</button>
     {/if}
   {:else if mode === 'confirm'}
     <PinPad title={t('admin.confirmPin')} min={6} {error} {busy} onsubmit={confirmEntry} />
+    {#if app.pinSet}<button type="button" class="fh-btn later" onclick={cancelChange}>{t('familyAdmin.cancel')}</button>{/if}
   {:else}
     <!-- Title and tabs stay on top while the tab scrolls (General is long). -->
     <div class="head">
@@ -733,7 +745,13 @@
     font-size: var(--fs-lg);
     line-height: 1.25;
   }
+  /* Stays in view while the sheet scrolls: a save near the top must not fail out of sight. */
   .err {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: var(--sp-1) 0;
+    background: var(--paper);
     color: var(--danger);
     font-weight: 600;
   }

@@ -34,6 +34,7 @@
   const memberName = (id: number): string => fam.members.find((m) => m.id === id)?.name ?? '—';
 
   async function save(patch: Partial<Settings>): Promise<boolean> {
+    err = '';
     try {
       app.settings = await api<Settings>('/settings', { method: 'PUT', body: patch });
       err = '';
@@ -62,7 +63,6 @@
 <h3 class="fh-label">{t('home.ticks')}</h3>
 <p class="fh-note help">{t('home.ticksHint')}</p>
 {#if failed}<LoadError onretry={loadCat} />{/if}
-{#if err}<p class="fh-err" role="alert">{err}</p>{/if}
 <ul class="fh-list">
   {#each app.settings.auto_ticks as x, i (i)}
     <li class="fh-item">
@@ -81,6 +81,7 @@
     <button type="button" class="fh-btn primary" disabled={!ok} onclick={add}>{t('home.add')}</button>
   </div>
 {/if}
+{#if err}<p class="fh-err" role="alert">{err}</p>{/if}
 
 <style>
   .add {

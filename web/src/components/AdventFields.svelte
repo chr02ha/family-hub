@@ -33,6 +33,7 @@
   const chosen = (id: number): boolean => a.members === null || a.members.includes(id);
 
   async function set(patch: Partial<Settings['advent']>): Promise<void> {
+    err = '';
     try {
       app.settings = await api<Settings>('/settings', { method: 'PUT', body: { advent: patch } });
       err = '';
