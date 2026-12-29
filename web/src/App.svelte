@@ -523,9 +523,8 @@
       <!-- Closed alerts: a small button with a count, only when there is history and nothing is active. -->
       {#if wide && ins.closed.length && !ins.alerts.length && !app.editing}
         <div class="tcell">
-          <button type="button" class="tool history" onclick={() => (historyOpen = true)} aria-label={t('alerts.recent', { n: ins.closed.length })} title={t('alerts.history')}>
+          <button type="button" class="tool history" onclick={() => (historyOpen = true)} aria-label={t('alerts.recent', { n: ins.closed.length })} title={t('alerts.history')} data-count={ins.closed.length}>
             <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d={mdiHistory} fill="currentColor" /></svg>
-            <span class="badge" aria-hidden="true">{ins.closed.length}</span>
           </button>
         </div>
       {/if}
@@ -1055,7 +1054,8 @@
   .tool.history {
     position: relative;
   }
-  .badge {
+  .tool.history::after {
+    content: attr(data-count);
     position: absolute;
     top: 0;
     right: 0;
