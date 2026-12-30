@@ -144,8 +144,8 @@ test('every widget can be added to any page: empty energy widget on Notes, confi
     await pencil.click();
     if (isKiosk(info)) await typePin(page, ensureKioskPin());
     await page.getByRole('button', { name: /Aranjează widgeturile/ }).first().click();
-    await page.getByRole('button', { name: 'Widgeturi' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Widgeturi' });
+    await page.getByRole('button', { name: 'Widgeturi', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Widgeturi', exact: true });
     // Listed even without content: energy, car (no sensors yet), countdowns, "anyone" chores (other pages: chosen in the list).
     const fromPage = async (name: string): Promise<void> => {
       await sheet.getByRole('button', { name: /^Din altă pagină:/ }).click();

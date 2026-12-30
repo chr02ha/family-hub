@@ -246,8 +246,8 @@ test('widgets: hide shopping (post-its take the room), add a block of another pa
   expect(saved.off.notes).toEqual(['notes.shopping']);
 
   // "+": the sheet lists every widget; show the family members here too (a block of another page).
-  await page.getByRole('button', { name: 'Widgeturi' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Widgeturi' });
+  await page.getByRole('button', { name: 'Widgeturi', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Widgeturi', exact: true });
   await expect(sheet.getByRole('switch', { name: 'Cumpărături' })).toHaveAttribute('aria-checked', 'false');
   await sheet.getByRole('switch', { name: 'Membrii familiei' }).click();
   await expect(sheet.getByRole('switch', { name: 'Membrii familiei' })).toHaveAttribute('aria-checked', 'true');
@@ -284,8 +284,8 @@ test('device widgets: a new one from the "+" sheet lives on this page only; its 
   if (isKiosk(info)) await typePin(page, ensureKioskPin());
   const arrange = page.getByRole('button', { name: /Aranjează widgeturile/ }).first();
   await arrange.click();
-  await page.getByRole('button', { name: 'Widgeturi' }).click();
-  await page.getByRole('dialog', { name: 'Widgeturi' }).getByRole('button', { name: '+ Widget nou de dispozitive' }).click();
+  await page.getByRole('button', { name: 'Widgeturi', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Widgeturi', exact: true }).getByRole('button', { name: '+ Widget nou de dispozitive' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const dash = (await (await request.get('./api/dashboard')).json()) as { groups: Array<{ id: number }> };
   const id = Math.max(...dash.groups.map((g) => g.id));
@@ -346,7 +346,7 @@ test('pages: rename a page, create one with widgets (straight into arranging), r
   await nd.getByRole('button', { name: 'Creează pagina' }).click();
   await expect(activeLabel).toHaveText('Bucătărie');
   await expect(page.getByRole('button', { name: /Aranjează widgeturile/ }).first()).toHaveAttribute('aria-pressed', 'true');
-  const sheet = page.getByRole('dialog', { name: 'Widgeturi' });
+  const sheet = page.getByRole('dialog', { name: 'Widgeturi', exact: true });
   await expect(sheet).toBeVisible();
   // Blocks of another page: chosen in the dropdown (Family first), here the notes.
   await sheet.getByRole('button', { name: /^Din altă pagină:/ }).click();
