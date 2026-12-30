@@ -784,7 +784,6 @@
     align-items: center;
     gap: 0.55rem;
     min-width: 0;
-    width: 100%;
     padding: 0 0.75rem;
     border: 0;
     border-radius: var(--r-lg);
@@ -794,6 +793,9 @@
     font-size: var(--fs-sm);
     font-weight: 700;
     white-space: nowrap;
+  }
+  .tabbtn {
+    width: 100%;
   }
   .tab:not(.on) .tabbtn {
     color: var(--ink);
