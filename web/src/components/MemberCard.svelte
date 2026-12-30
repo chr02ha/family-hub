@@ -93,6 +93,7 @@
      the check mark in front. */
   .alldone {
     font-weight: 700;
+    white-space: nowrap;
   }
   .alldone::before {
     content: '✓ ';
@@ -110,6 +111,8 @@
     line-height: 0.9;
   }
   .week {
+    /* In narrow columns the dots shrink, so "all done" stays on one line. */
+    min-width: 0;
     margin-left: auto;
     display: flex;
     align-items: center;
@@ -117,7 +120,8 @@
   }
   .week i {
     width: 0.75rem;
-    height: 0.75rem;
+    min-width: 0;
+    aspect-ratio: 1;
     border-radius: 50%;
     background: color-mix(in srgb, var(--on-hero) 18%, transparent);
   }
