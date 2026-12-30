@@ -35,11 +35,11 @@ test('clock: RO 24h, EN 12h with AM/PM, night palette applies', async ({ page, r
 test('ingress: first PIN, mismatch refused, admin opens without PIN', async ({ page, request }, info) => {
   test.skip(isKiosk(info), 'only ingress can create the first PIN');
   await page.goto('./');
-  await openAdmin(page, info);
+  // The first opening of the settings asks for the PIN.
+  await page.locator('.tools').getByRole('button', { name: 'Setări', exact: true }).click();
   // SECURITY: random per run, never a fixed PIN in the repo.
   const pin = String(randomInt(100000, 1000000));
   const other = String((Number(pin) + 1) % 1000000).padStart(6, '0');
-  await page.getByRole('button', { name: 'Schimbă PIN-ul' }).click();
   await typePin(page, pin);
   await expect(page.getByText('Repetă PIN-ul')).toBeVisible();
   await typePin(page, other);
@@ -91,7 +91,7 @@ test('PIN for both settings and edit on the wall (none on Ingress); in edit mode
   const pin = isKiosk(info) ? ensureKioskPin() : '';
   await page.goto('./');
   const tools = page.locator('.tools');
-  const settings = tools.getByRole('button', { name: 'Administrare' });
+  const settings = tools.getByRole('button', { name: 'Setări', exact: true });
   const pencil = tools.getByRole('button', { name: 'Editează' });
   const pinPrompt = page.getByText('Introdu PIN-ul de părinte');
   // settings: the wall asks the PIN, Ingress opens directly
@@ -117,7 +117,7 @@ test('PIN for both settings and edit on the wall (none on Ingress); in edit mode
   // edit mode: no settings button; "arrange" is first, in its place, then "Done"
   await expect(settings).toHaveCount(0);
   const labels = await tools.locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
-  expect(labels.slice(0, 2)).toEqual(['Aranjează zonele (mută, redimensionează, ascunde)', 'Gata']);
+  expect(labels.slice(0, 2)).toEqual(['Aranjează widgeturile (mută, redimensionează, ascunde)', 'Gata']);
   await shot(page, info, '03-edit-tools');
   await done.click();
   await expect(settings).toBeVisible();

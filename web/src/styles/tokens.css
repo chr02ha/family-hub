@@ -17,8 +17,8 @@
   --fs-2xl: 4rem; /* hero values (64 px) */
   /* Touch targets: --tap-sm only for edit chrome and secondary round buttons (45 px), --tap for every control (58 px,
      45 px on phones), --tap-md / --tap-lg for main tiles and the tool buttons. */
-  --tap-sm: 2.8rem;
-  --tap: 3.6rem;
+  --tap-sm: max(2.8rem, 44px);
+  --tap: max(3.6rem, 44px);
   --tap-md: 4.4rem;
   --tap-lg: 4.8rem;
   /* Spacing (4-step) and radii (control, card, sheet). */

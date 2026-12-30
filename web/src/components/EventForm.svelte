@@ -2,6 +2,7 @@
   // Create or edit a Local Calendar event (dashboard edit mode or Admin). Only title + times are sent,
   // plus WHO it is for: the server picks that member's calendar, or the shared one (with a numeric tag).
   // COMPLIANCE: the summary is family personal data; it is sent to HA only, never stored or logged here.
+  import { agendaTabLabel } from '../lib/agenda-tab';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import { addDays, daysBetween, fromMinutes, toMinutes } from '../lib/dates';
@@ -81,7 +82,7 @@
     <button type="button" class="fh-btn" class:on={who === m.id} aria-pressed={who === m.id} disabled={!canWriteFor(links, m.id) || (!!init?.recurrence_id && m.id !== init.member_id)} onclick={() => (who = m.id)}>{m.avatar} {m.name}</button>
   {/each}
 </div>
-{#if !canWriteFor(links, null)}<p class="fh-note">{t('agendaAdmin.noSharedCalendar')}</p>{/if}
+{#if !canWriteFor(links, null)}<p class="fh-note">{t('agendaAdmin.noSharedCalendar', { tab: agendaTabLabel() })}</p>{/if}
 <p class="fh-label">{t('agendaAdmin.summary')}</p>
 <input class="fh-input" maxlength="100" bind:value={summary} autocomplete="off" />
 <div class="fh-row gap">

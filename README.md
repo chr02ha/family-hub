@@ -2,7 +2,7 @@
 
 A family dashboard for a wall-mounted touchscreen, backed by [Home Assistant](https://www.home-assistant.io/).
 Designed for a 14" 1920x1200 screen in Chromium kiosk mode (for example on a Raspberry Pi 5), with a responsive layout
-for phones through Home Assistant Ingress. UI in Romanian and English.
+for phones through Home Assistant Ingress. UI in English and Romanian.
 
 - **Family:** chores by part of day, points, streaks, rewards, parent approval with a PIN.
 - **Agenda:** Home Assistant calendars per family member, "next up", countdowns.
@@ -19,10 +19,10 @@ allowlist of services and only for the entities you put on the screen. See [ARCH
 
 ## Install
 
-### As a Home Assistant add-on (Supervisor)
+### As a Home Assistant app (Supervisor)
 
-Add the add-on repository [`chr02ha/family-hub-addon`](https://github.com/chr02ha/family-hub-addon) in Settings → Add-ons → Add-on Store →
-⋮ → Repositories, then install **Family Hub**. The add-on builds this application from the matching `vMAJOR.MINOR.PATCH` release tag. See [the release and update process](docs/release-process.md) for maintainers.
+Add the app repository [`chr02ha/family-hub-addon`](https://github.com/chr02ha/family-hub-addon) in Settings → Apps → App store →
+⋮ → Repositories, then install **Family Hub**. The app builds this application from the matching `vMAJOR.MINOR.PATCH` release tag. See [the release and update process](docs/release-process.md) for maintainers.
 
 ### Standalone Docker
 
@@ -34,9 +34,9 @@ docker compose up -d --build
 ### Pairing screens
 
 A browser that opens the direct port sees only a QR code and a short code until a parent approves it: scan the QR with
-a phone and enter the parent PIN, or type the code in Home Assistant under Admin → General → Screens (create the PIN
+a phone and enter the parent PIN, or type the code in Home Assistant under Settings → System → Screens (create the PIN
 there first). Screens stay paired until removed from that list. Wrong PINs lock the address for 15 minutes after 10
-tries, each lock twice as long (add-on options `pin_*`); HTTPS for the direct port is optional (`ssl`, or `SSL_CERT` +
+tries, each lock twice as long (app options `pin_*`); HTTPS for the direct port is optional (`ssl`, or `SSL_CERT` +
 `SSL_KEY` standalone). After updating from a version without pairing, every
 existing wall screen or direct-access phone has to be paired once. Home Assistant Ingress needs no pairing.
 
@@ -63,6 +63,10 @@ documented in [docs/ui-testing.md](docs/ui-testing.md).
 Contributor and operations runbooks are in [docs/contributing.md](docs/contributing.md) and
 [docs/operations.md](docs/operations.md). The component rules are in [docs/ui-components.md](docs/ui-components.md).
 Maintainer release steps are in [docs/release-process.md](docs/release-process.md); future coding sessions should start at [AGENTS.md](AGENTS.md).
+
+## Translations
+
+Family Hub speaks English and Romanian. To add a language, copy `translations/en.json` and translate it: see [translations/README.md](translations/README.md).
 
 ## Privacy
 

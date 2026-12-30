@@ -248,7 +248,7 @@
   }
 
   /* Phones: no grid, one block after the other. */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .grid {
       display: block;
       height: auto;

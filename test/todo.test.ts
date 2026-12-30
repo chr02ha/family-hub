@@ -155,14 +155,14 @@ test('todo: the quotes list is created and filled once from the fixed list; one 
     const { QUOTES } = await import('../server/quotes.ts');
     await waitFor(() => (s.fake.todos.get('todo.gandul_zilei')?.length ?? 0) === QUOTES.length, 10_000);
     const list = s.fake.todos.get('todo.gandul_zilei')!;
-    assert.deepEqual(list.map((i) => i.summary), QUOTES.map((q) => q.ro)); // family language, fixed order
+    assert.deepEqual(list.map((i) => i.summary), QUOTES.map((q) => q.en)); // family language (English by default), fixed order
     const quote = async () => (await j(await fetch(`${s.base}/api/quote`))).text as string | null;
     let today: string | null = null;
     for (let i = 0; i < 100 && !today; i++) {
       today = await quote();
       if (!today) await new Promise((r) => setTimeout(r, 20));
     }
-    assert.ok(QUOTES.some((q) => q.ro === today));
+    assert.ok(QUOTES.some((q) => q.en === today));
     assert.equal(await quote(), today, 'same thought all day');
     // "Another one": skip = the next open item, refusals first.
     for (const bad of ['-1', 'x', '100', '1.5']) assert.equal((await fetch(`${s.base}/api/quote?skip=${bad}`)).status, 400, bad);

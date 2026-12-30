@@ -84,9 +84,9 @@ test('photo widget: added on a page, shows photos, border from its pencil, a tap
     await closeSheet(page);
     await expect(w).toHaveClass(/b-wood/);
     await expect(w).toHaveClass(/contain/);
-    await page.getByRole('button', { name: /Aranjează zonele/ }).first().click();
-    await page.getByRole('button', { name: 'Widgeturi' }).click();
-    const list = page.getByRole('dialog', { name: 'Widgeturi' });
+    await page.getByRole('button', { name: /Aranjează widgeturile/ }).first().click();
+    await page.getByRole('button', { name: 'Widgeturi', exact: true }).click();
+    const list = page.getByRole('dialog', { name: 'Widgeturi', exact: true });
     await expect(list.getByRole('switch', { name: 'Ramă foto' })).toHaveAttribute('aria-checked', 'true');
     await closeSheet(page);
     await shot(page, info, '95-photo-widget-wood');

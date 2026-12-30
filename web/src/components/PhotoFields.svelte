@@ -13,6 +13,7 @@
   const p = $derived(app.settings.photo_widget);
 
   async function set(patch: Partial<Settings['photo_widget']>): Promise<void> {
+    err = '';
     try {
       app.settings = await api<Settings>('/settings', { method: 'PUT', body: { photo_widget: patch } });
       err = '';

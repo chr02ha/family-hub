@@ -66,7 +66,7 @@ test('quality: screenshot baselines of the four pages (kiosk)', async ({ page },
   for (const name of await shownPages(page)) {
     await tab(page, name);
     await page.waitForTimeout(600);
-    await expect(page).toHaveScreenshot(`page-${name.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}.png`, {
+    await expect.soft(page).toHaveScreenshot(`page-${name.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}.png`, {
       mask: [page.locator('[data-block="clock"]'), page.locator('[data-block="weather"]'), page.locator('[data-block="quote"]'), page.locator('svg'), page.locator('.count'), page.locator('.next')],
       maxDiffPixelRatio: 0.03,
       animations: 'disabled',

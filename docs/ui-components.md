@@ -21,7 +21,7 @@ The wall and the tablet are used by the whole family: **a child must be able to 
 | Targets | `--tap-sm` 45 px (edit chrome, secondary round buttons), `--tap` 58 px (every control), `--tap-md` 70 px, `--tap-lg` 77 px (main tiles, tool buttons) | Never under `--tap-sm`; at least 8 px between neighbouring targets outside edit mode. |
 | Spacing | `--sp-1` 0.4rem, `--sp-2` 0.8rem, `--sp-3` 1.2rem, `--sp-4` 2rem | New code uses these. |
 | Radii | `--r-sm` controls, `--r-md` cards and tiles, `--r-lg` sheets and the hero; `50%` circles | No other radius (post-its and bars keep their deliberate small corners). |
-| Colour | `--wall`, `--paper`, `--card`, `--ink`, `--ink-soft`, `--hero` / `--on-hero`, `--lit` / `--on-lit`, `--accent`, `--danger`, `--ok`, `--rule`, `--scrim`, `--shadow*` | No hex in components. A state is shown with ink fill or a ring, never by colour alone. Text is at least 4.5:1. |
+| Colour | `--wall`, `--paper`, `--card`, `--ink`, `--ink-soft`, `--hero` / `--on-hero`, `--lit` / `--on-lit`, `--accent`, `--danger`, `--ok`, `--rule`, `--scrim`, `--shadow*` | No hex in components. A device that is on is filled with `--lit` (text `--on-lit`) and says so in words; a chosen option is ink-filled; never colour alone. Text is at least 4.5:1. |
 | Layers | `--z-nav` < `--z-sheet` < `--z-toast` < `--z-frame` < `--z-keyboard` | No other `z-index` above 3. |
 
 ## Primitives

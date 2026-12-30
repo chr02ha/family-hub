@@ -1,4 +1,7 @@
 <script lang="ts">
+  import P from './P.svelte';
+  import { mdiTimerSandEmpty } from '@mdi/js';
+  import { TwoTap } from '../lib/confirm.svelte';
   import { canType as keyboardAvailable } from '../lib/keyboard.svelte';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
@@ -20,7 +23,7 @@
   let active = $state(init?.active ?? true);
   let assignees = $state<number[]>(init ? [...init.assignees] : []);
   let error = $state('');
-  let armed = $state(false);
+  const armed = new TwoTap();
   const canType = $derived(keyboardAvailable());
 
   const dayName = (bit: number): string =>
@@ -55,10 +58,7 @@
 
   async function remove(): Promise<void> {
     if (!init) return;
-    if (!armed) {
-      armed = true;
-      return;
-    }
+    if (!armed.confirm()) return;
     try {
       await api(`/admin/chores/${init.id}`, { method: 'DELETE', body: {} });
       ondone();
@@ -143,7 +143,7 @@
 </div>
 
 <div class="fh-srow">
-  <span class="fh-lbl">⏳ {t('familyAdmin.needsApproval')}</span>
+  <span class="fh-lbl"><span class="ci"><P d={mdiTimerSandEmpty} size="1.2em" /></span> {t('familyAdmin.needsApproval')}</span>
   {@render sw(approval, t('familyAdmin.needsApproval'), (v) => (approval = v))}
 </div>
 <div class="fh-srow">
@@ -156,7 +156,7 @@
   <button type="button" class="fh-btn primary" disabled={!valid} onclick={save}>{t('familyAdmin.save')}</button>
   <button type="button" class="fh-btn" onclick={ondone}>{t('familyAdmin.cancel')}</button>
   {#if init}
-    <button type="button" class="fh-btn danger" class:armed onclick={remove}>{armed ? t('familyAdmin.deleteConfirm') : t('familyAdmin.delete')}</button>
+    <button type="button" class="fh-btn danger" class:armed={armed.is()} onclick={remove}>{armed.is() ? t('familyAdmin.deleteConfirm') : t('familyAdmin.delete')}</button>
   {/if}
 </div>
 

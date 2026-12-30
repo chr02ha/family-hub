@@ -3,7 +3,7 @@
   import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
-  import { t } from '../lib/i18n.svelte';
+  import { LANGUAGES, t } from '../lib/i18n.svelte';
   import { app, moduleOn, endKioskSession, loadWeather, loginWithPin, refreshBootstrap, setAdminSession, type Settings } from '../lib/store.svelte';
   import PlansAdmin from './PlansAdmin.svelte';
   import AgendaAdmin from './AgendaAdmin.svelte';
@@ -48,7 +48,8 @@
   /** Explanations under the settings: hidden until asked for. */
   let help = $state(false);
   const MODULES = ['family', 'agenda', 'notes', 'home', 'advent', 'nvr'] as const;
-  const ZONES = ['Europe/Bucharest', 'Europe/Sofia', 'Europe/Budapest', 'Europe/London', 'UTC'];
+  // Every IANA zone the browser knows (searchable list), plus UTC.
+  const ZONES = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])];
   const PALETTES = ['light', 'night', 'warm', 'contrast'] as const;
   import { OFFERED_ACCENTS, pickedColor } from '../lib/accent';
   /** Night windows offered (plus the stored one when it is another). */
@@ -61,7 +62,8 @@
   $effect(() => {
     // Pick the screen from the current auth state whenever the sheet (re)opens or the session ends.
     // Only app.admin / app.pinSet are dependencies; mode and the notice are read untracked.
-    const next: Mode = app.admin ? 'settings' : app.pinSet ? 'login' : 'create';
+    const firstPinDue = app.actor === 'ingress' && !app.pinSet;
+    const next: Mode = app.admin ? (firstPinDue ? 'create' : 'settings') : app.pinSet ? 'login' : 'create';
     untrack(() => {
       if (next === 'login' && app.adminNotice) {
         error = t(app.adminNotice);
@@ -127,6 +129,13 @@
     mode = 'confirm';
   }
 
+  // Leaving a PIN change: the old PIN stays.
+  function cancelChange(): void {
+    firstPin = '';
+    error = '';
+    mode = 'settings';
+  }
+
   async function confirmEntry(pin: string): Promise<void> {
     if (pin !== firstPin) {
       error = t('admin.pinMismatch');
@@ -134,6 +143,7 @@
       return;
     }
     busy = true;
+    error = '';
     try {
       await api('/admin/pin', { method: 'POST', body: { pin } });
       error = '';
@@ -149,6 +159,7 @@
   }
 
   async function save(patch: Partial<Settings>): Promise<void> {
+    error = '';
     try {
       app.settings = await api<Settings>('/settings', { method: 'PUT', body: patch });
       if ('weather_entity' in patch) await loadWeather();
@@ -183,8 +194,14 @@
     <p class="note">{t('admin.needHaAdmin')}</p>
   {:else if mode === 'create' || mode === 'change'}
     <PinPad title={t('admin.createPin')} min={6} {error} {busy} onsubmit={firstEntry} />
+    {#if app.actor === 'ingress' && !app.pinSet}
+      <button type="button" class="fh-btn later" onclick={() => ((error = ''), (mode = 'settings'))}>{t('admin.pinLater')}</button>
+    {:else if app.pinSet}
+      <button type="button" class="fh-btn later" onclick={cancelChange}>{t('familyAdmin.cancel')}</button>
+    {/if}
   {:else if mode === 'confirm'}
     <PinPad title={t('admin.confirmPin')} min={6} {error} {busy} onsubmit={confirmEntry} />
+    {#if app.pinSet}<button type="button" class="fh-btn later" onclick={cancelChange}>{t('familyAdmin.cancel')}</button>{/if}
   {:else}
     <!-- Title and tabs stay on top while the tab scrolls (General is long). -->
     <div class="head">
@@ -196,7 +213,7 @@
     <label class="mobile-tabs">
       <span class="sr-only">{t('admin.section')}</span>
       <select aria-label={t('admin.section')} bind:value={tab}>
-        {#each tabs as [id, label] (id)}<option value={id}>{id === 'system' ? `🛡 ${label}` : label}</option>{/each}
+        {#each tabs as [id, label] (id)}<option value={id}>{label}</option>{/each}
       </select>
     </label>
     <div class="tabs" role="tablist">
@@ -277,8 +294,8 @@
       </div>
       <div class="srow">
         <span class="lbl">{t('admin.timeZone')}</span>
-        <Select label={t('admin.timeZone')} value={app.settings.time_zone} onchange={(v) => save({ time_zone: v })}
-          options={(ZONES.includes(app.settings.time_zone) ? ZONES : [app.settings.time_zone, ...ZONES]).map((z) => ({ value: z, label: z.replace('Europe/', '') }))} />
+        <Select search label={t('admin.timeZone')} value={app.settings.time_zone} onchange={(v) => save({ time_zone: v })}
+          options={(ZONES.includes(app.settings.time_zone) ? ZONES : [app.settings.time_zone, ...ZONES]).map((z) => ({ value: z, label: zoneCity(z), sub: z }))} />
       </div>
         </div>
         <RadioAdmin />
@@ -291,23 +308,28 @@
         <summary>{t('backup.title')}</summary>
         <BackupAdmin heading={false} />
       </details>
-      <details class="sec ha" name="adm-system">
-        <summary>{t('admin.tabMcp')}</summary>
-        <McpAdmin />
-      </details>
+      {#if app.mcpEnabled}
+        <details class="sec ha" name="adm-system">
+          <summary>{t('admin.tabMcp')}</summary>
+          <McpAdmin />
+        </details>
+      {/if}
     {:else}
       <!-- Screen: one row per setting, label left, control right; dropdowns for long lists, switches for on/off.
            Widgets are chosen on the screen (pencil -> arrange -> "+"), not here. -->
       <details class="sec" name="adm-screen" open>
-        <summary>{t('admin.secLook')} <span class="sum">{app.settings.language === 'ro' ? 'Română' : 'English'}</span></summary>
+        <summary>{t('admin.secLook')} <span class="sum">{LANGUAGES.find((l) => l.code === app.settings.language)?.name}</span></summary>
         <div class="cols">
       <div class="srow">
         <span class="lbl">{t('admin.language')}</span>
-        <div class="seg">
-          <!-- Language names stay in their own language on purpose (so they are findable in any UI language). -->
-          <button type="button" class:on={app.settings.language === 'ro'} onclick={() => save({ language: 'ro' })}>Română</button>
-          <button type="button" class:on={app.settings.language === 'en'} onclick={() => save({ language: 'en' })}>English</button>
-        </div>
+        <!-- Language names stay in their own language on purpose (so they are findable in any UI language). -->
+        {#if LANGUAGES.length > 4}
+          <Select value={app.settings.language} label={t('admin.language')} search options={LANGUAGES.map((l) => ({ value: l.code, label: l.name }))} onchange={(v) => save({ language: v })} />
+        {:else}
+          <div class="seg">
+            {#each LANGUAGES as l (l.code)}<button type="button" class:on={app.settings.language === l.code} onclick={() => save({ language: l.code })}>{l.name}</button>{/each}
+          </div>
+        {/if}
       </div>
       <div class="srow">
         <span class="lbl">{t('admin.hourCycle')}</span>
@@ -438,6 +460,11 @@
 </div>
 
 <style>
+  .later {
+    align-self: center;
+    margin: 0.8rem auto 0;
+    display: block;
+  }
   .scrim {
     position: fixed;
     inset: 0;
@@ -646,8 +673,8 @@
     position: absolute;
     top: 0.3rem;
     left: 0.3rem;
-    width: var(--tap-sm);
-    height: var(--tap-sm);
+    width: 2.8rem;
+    height: 2.8rem;
     border-radius: 50%;
     background: var(--paper);
     box-shadow: var(--shadow-sm);
@@ -733,7 +760,13 @@
     font-size: var(--fs-lg);
     line-height: 1.25;
   }
+  /* Stays in view while the sheet scrolls: a save near the top must not fail out of sight. */
   .err {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: var(--sp-1) 0;
+    background: var(--paper);
     color: var(--danger);
     font-weight: 600;
   }
@@ -742,7 +775,7 @@
       width: min(80rem, calc(100vw - 4rem));
     }
   }
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .tabs {
       display: none;
     }

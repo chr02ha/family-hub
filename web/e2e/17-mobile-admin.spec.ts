@@ -9,7 +9,7 @@ test('admin sections use a dropdown on mobile and tabs on desktop', async ({ pag
   await expect(page.getByRole('dialog')).toBeVisible();
 
   const dialog = page.getByRole('dialog');
-  const section = dialog.getByLabel('Secțiune de administrare');
+  const section = dialog.getByLabel('Secțiune de setări');
   await expect(section).toBeVisible();
   await expect(dialog.locator('.tabs')).toBeHidden();
   await section.selectOption('home');

@@ -1,6 +1,7 @@
 /* The layout is designed for 1920x1200 where 1rem = 16px, and scales with the viewport. */
 html {
-  font-size: min(calc(100vw / 120), calc(100vh / 75));
+  /* Floor: at 12.25 px the 3.6rem touch targets are still 44 CSS px. */
+  font-size: max(12.25px, min(calc(100vw / 120), calc(100vh / 75)));
 }
 *,
 *::before,
@@ -80,7 +81,7 @@ textarea {
 
 /* Phones (Ingress). The wall layout scales with the viewport; a phone gets a readable fixed base
    and page scroll instead. */
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
   /* 12.5px so the 3.6rem touch targets stay >= 44 CSS px on phones. */
   html {
     font-size: 12.5px;

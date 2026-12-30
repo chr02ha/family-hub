@@ -2,6 +2,10 @@
   // Tap on an event: details for everyone. In dashboard edit mode (PIN on the wall): edit or delete;
   // with `event === null`: create a new one in a linked calendar.
   // SECURITY: writes go to admin endpoints; the session comes from edit mode, never from this sheet.
+  import P from './P.svelte';
+  import { mdiPencilOutline } from '@mdi/js';
+  import { TwoTap } from '../lib/confirm.svelte';
+  import { agendaTabLabel } from '../lib/agenda-tab';
   import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
@@ -14,7 +18,7 @@
   let mode = $state<'view' | 'edit'>(untrack(() => (event ? 'view' : 'edit')));
   let error = $state('');
   let busy = $state(false);
-  let armed = $state(false);
+  const armed = new TwoTap();
   let links = $state<CalendarLink[] | null>(null);
 
   $effect(() => {
@@ -38,10 +42,7 @@
 
   async function remove(): Promise<void> {
     if (!event) return;
-    if (!armed) {
-      armed = true;
-      return;
-    }
+    if (!armed.confirm()) return;
     busy = true;
     try {
       await api('/admin/events/delete', { method: 'POST', body: { calendar: event.calendar, uid: event.uid, recurrence_id: event.recurrence_id } });
@@ -71,7 +72,7 @@
     {#if links === null}
       <p class="fh-note">…</p>
     {:else if links.length === 0}
-      <p class="fh-note">{t('edit.noCalendars')}</p>
+      <p class="fh-note">{t('edit.noCalendars', { tab: agendaTabLabel() })}</p>
     {:else}
       <EventForm {event} {links} ondone={saved} />
     {/if}
@@ -83,8 +84,8 @@
       <p class="fh-note">{t('edit.readOnlyCalendar')}</p>
     {:else if app.editing && event.uid}
       <div class="fh-row">
-        <button type="button" class="fh-btn" onclick={() => (mode = 'edit')}>✎ {t('familyAdmin.edit')}</button>
-        <button type="button" class="fh-btn danger" class:armed disabled={busy} onclick={remove}>{armed ? t('familyAdmin.deleteConfirm') : t('familyAdmin.delete')}</button>
+        <button type="button" class="fh-btn" onclick={() => (mode = 'edit')}><span class="ci"><P d={mdiPencilOutline} size="1.2em" /></span> {t('familyAdmin.edit')}</button>
+        <button type="button" class="fh-btn danger" class:armed={armed.is()} disabled={busy} onclick={remove}>{armed.is() ? t('familyAdmin.deleteConfirm') : t('familyAdmin.delete')}</button>
       </div>
     {:else if event.uid}
       <p class="fh-note">{t('edit.hint')}</p>

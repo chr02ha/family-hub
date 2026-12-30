@@ -4,6 +4,18 @@ import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 
 export default function setup(): void {
+  // The specs read Romanian labels; the app's own default is English.
+  for (const actor of ['ingress', 'kiosk']) {
+    const code = `
+      import { openDb } from ${JSON.stringify(join(resolve(import.meta.dirname, '../../server'), 'db.ts'))};
+      import { writeSettings } from ${JSON.stringify(join(resolve(import.meta.dirname, '../../server'), 'settings.ts'))};
+      const db = openDb(process.env.DB_FILE);
+      writeSettings(db, { language: 'ro' });
+      db.close();`;
+    execFileSync(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', '--input-type=module', '-e', code], {
+      env: { ...process.env, DB_FILE: join(process.env.FH_E2E_DATA!, actor, 'family-hub.db') },
+    });
+  }
   const dataRoot = process.env.FH_E2E_DATA!;
   const server = resolve(import.meta.dirname, '../../server');
   const code = `

@@ -6,6 +6,8 @@
 </script>
 
 <script lang="ts">
+  import P from './P.svelte';
+  import { TwoTap } from '../lib/confirm.svelte';
   import { full } from '../lib/fullscreen.svelte';
   import EmptyState from './EmptyState.svelte';
   import TitleButton from './TitleButton.svelte';
@@ -22,7 +24,7 @@
   import { ordered, sortable } from '../lib/sortable';
   import { app } from '../lib/store.svelte';
   import { placeNotes, readingOrder, type Box, type Rect } from '../lib/noteplace';
-  import { mdiCheck, mdiPencilOutline, mdiPinOutline, mdiResizeBottomRight, mdiTrashCanOutline } from '@mdi/js';
+  import { mdiPencilOutline, mdiPinOutline, mdiResizeBottomRight, mdiTrashCanOutline } from '@mdi/js';
 
   // Free grid: one block per list: `shopping` (checklist) or `postits`.
   let { part = 'shopping' }: { part?: string } = $props();
@@ -47,7 +49,7 @@
 
   // One inline editor at a time: a new item of a kind, or an existing note.
   let draft = $state<{ kind: Note['kind']; id: string | null; text: string; pinned: boolean; color: number | null; fold: boolean | null; due?: string | null } | null>(null);
-  let armed = $state<string | null>(null);
+  const armed = new TwoTap();
 
   // Post-it look: colour and fold are automatic from the HA uid (stable; about half the
   // notes get a fold) unless chosen in the editor. The size counts fine square steps (2-24 each way, null = 6 x 6),
@@ -317,14 +319,14 @@
   /** Tap a post-it in edit mode: its editor (text, colour, fold, pin, delete). */
   const openEditor = (n: Note): void => {
     draft = { kind: n.kind, id: n.id, text: n.text, pinned: n.pinned, color: n.look?.color ?? null, fold: n.look?.fold ?? null, due: n.due ?? null };
-    armed = null;
+    armed.reset();
   };
   let error = $state('');
 
   $effect(() => {
     if (!app.editing) {
       draft = null;
-      armed = null;
+      armed.reset();
     }
   });
 
@@ -338,7 +340,7 @@
   };
   async function after(): Promise<void> {
     draft = null;
-    armed = null;
+    armed.reset();
     error = '';
     await Promise.all([loadNotes(), loadAgenda()]); // pinned notes also show on the agenda
   }
@@ -366,10 +368,7 @@
     }
   }
   async function remove(n: Note): Promise<void> {
-    if (armed !== n.id) {
-      armed = n.id;
-      return;
-    }
+    if (!armed.confirm(n.id)) return;
     try {
       await api(`/admin/notes/${encodeURIComponent(n.id)}`, { method: 'DELETE' });
       await after();
@@ -403,6 +402,8 @@
   }
 
   async function clearDone(): Promise<void> {
+    if (!armed.confirm('done')) return;
+    error = '';
     try {
       await api('/admin/notes/clear-done', { method: 'POST', body: {} });
       await after();
@@ -452,14 +453,14 @@
         </div>
         {@const folded = foldOf(did, draft)}
         <button type="button" class="fh-btn" class:on={folded} aria-pressed={folded} onclick={() => draft && (draft.fold = !folded)}>{t('notes.fold')}</button>
-        <button type="button" class="fh-btn" class:on={draft.pinned} aria-pressed={draft.pinned} onclick={() => draft && (draft.pinned = !draft.pinned)} aria-label={t('agendaAdmin.pinned')}>📌</button>
+        <button type="button" class="fh-btn" class:on={draft.pinned} aria-pressed={draft.pinned} onclick={() => draft && (draft.pinned = !draft.pinned)} aria-label={t('agendaAdmin.pinned')}><P d={mdiPinOutline} size="1.4rem" /></button>
         <button type="button" class="fh-btn" class:on={!!draft.due} aria-pressed={!!draft.due} onclick={() => draft && (draft.due = draft.due ? null : today)}>{t('notes.due')}</button>
         {#if draft.due}
           <div class="duepick"><DatePicker bind:value={() => draft?.due ?? today, (v) => draft && (draft.due = v)} label={t('notes.due')} /></div>
         {/if}
         {@const cur = draft.id === null ? null : notes.find((x) => x.id === draft?.id)}
         {#if cur}
-          <button type="button" class="fh-btn tool danger" class:armed={armed === cur.id} onclick={() => remove(cur)} aria-label={t('familyAdmin.delete')}>{armed === cur.id ? t('edit.sure') : '🗑'}</button>
+          <button type="button" class="fh-btn tool danger" class:armed={armed.is(cur.id)} onclick={() => remove(cur)} aria-label={t('familyAdmin.delete')}>{#if armed.is(cur.id)}{t('edit.sure')}{:else}<P d={mdiTrashCanOutline} size="1.4rem" />{/if}</button>
         {/if}
       {/if}
       <button type="button" class="fh-btn primary" disabled={!draft.text.trim()} onclick={save}>{t('familyAdmin.save')}</button>
@@ -479,9 +480,9 @@
     <button type="button" class="rb" onclick={() => (draft = { kind: n.kind, id: n.id, text: n.text, pinned: n.pinned, color: n.look?.color ?? null, fold: n.look?.fold ?? null })} aria-label={t('familyAdmin.edit')} title={t('familyAdmin.edit')}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} fill="currentColor" /></svg>
     </button>
-    <button type="button" class="rb del" class:armed={armed === n.id} onclick={() => remove(n)}
-      aria-label={armed === n.id ? t('edit.sure') : t('familyAdmin.delete')} title={armed === n.id ? t('edit.sure') : t('familyAdmin.delete')}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={armed === n.id ? mdiCheck : mdiTrashCanOutline} fill="currentColor" /></svg>
+    <button type="button" class="rb del" class:armed={armed.is(n.id)} onclick={() => remove(n)}
+      aria-label={armed.is(n.id) ? t('edit.sure') : t('familyAdmin.delete')} title={armed.is(n.id) ? t('edit.sure') : t('familyAdmin.delete')}>
+      {#if armed.is(n.id)}{t('edit.sure')}{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiTrashCanOutline} fill="currentColor" /></svg>{/if}
     </button>
   {/if}
 {/snippet}
@@ -495,7 +496,7 @@
       {#if !ag.lists.shopping}<p class="fh-note missing">{t('notes.noList')}</p>{/if}
       {#if app.editing}
         <span class="actions">
-          {#if shopping.some((n) => n.done)}<button type="button" class="fh-btn" onclick={clearDone}>{t('agendaAdmin.clearDone')}</button>{/if}
+          {#if shopping.some((n) => n.done)}<button type="button" class="fh-btn" class:danger={armed.is('done')} class:armed={armed.is('done')} onclick={clearDone}>{armed.is('done') ? t('familyAdmin.deleteConfirm') : t('agendaAdmin.clearDone')}</button>{/if}
           <button type="button" class="fh-btn primary" onclick={() => (draft = { kind: 'shopping', id: null, text: '', pinned: false, color: null, fold: null })}>+ {t('edit.add')}</button>
         </span>
       {/if}
@@ -524,7 +525,7 @@
           </li>
         {/if}
       {:else}
-        {#if !draft}<li class="freeli"><EmptyState text={t('notes.shoppingEmpty')} icon="mdi:cart-outline" action /></li>{/if}
+        {#if !draft}<li class="freeli"><EmptyState text={t('notes.shoppingEmpty')} icon="mdi:cart-outline" action onadd={() => (draft = { kind: 'shopping', id: null, text: '', pinned: false, color: null, fold: null })} /></li>{/if}
       {/each}
     </ul>
   </section>
@@ -609,7 +610,7 @@
           {/if}
         </li>
       {:else}
-        {#if !draft}<li class="freeli"><EmptyState text={t('notes.notesEmpty')} icon="mdi:note-outline" action /></li>{/if}
+        {#if !draft}<li class="freeli"><EmptyState text={t('notes.notesEmpty')} icon="mdi:note-outline" action onadd={() => (draft = { kind: 'note', id: null, text: '', pinned: false, color: null, fold: null })} /></li>{/if}
       {/each}
     </ul>
   </section>
@@ -939,8 +940,14 @@
     color: var(--danger);
   }
   .rb.del.armed {
+    width: auto;
+    min-width: var(--tap-sm);
+    padding: 0 var(--sp-2);
+    border-radius: var(--r-lg);
     background: var(--danger);
     color: var(--paper);
+    font-size: var(--fs-xs);
+    font-weight: 700;
   }
   /* The empty state spans the whole list (one post-it grid cell would squeeze it into a narrow column). */
   .freeli {
