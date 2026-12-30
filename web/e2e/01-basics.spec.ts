@@ -107,7 +107,7 @@ test('PIN for both settings and edit on the wall (none on Ingress); in edit mode
   // edit mode: no settings button; "arrange" is first, in its place, then "Done"
   await expect(settings).toHaveCount(0);
   const labels = await tools.locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
-  expect(labels.slice(0, 2)).toEqual(['Aranjează zonele (mută, redimensionează, ascunde)', 'Gata']);
+  expect(labels.slice(0, 2)).toEqual(['Aranjează widgeturile (mută, redimensionează, ascunde)', 'Gata']);
   await shot(page, info, '03-edit-tools');
   await done.click();
   await expect(settings).toBeVisible();

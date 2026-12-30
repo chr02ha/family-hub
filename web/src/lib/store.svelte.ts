@@ -159,6 +159,8 @@ export const app = $state({
   page: 'family' as string,
   /** Set by an empty block's "Add" button: App turns edit mode on (asks the PIN on the wall) and clears it. */
   wantEdit: false,
+  /** What an empty block's "Add" opens once edit mode is on. */
+  afterEdit: null as (() => void) | null,
   weather: null as Weather | null,
   now: new Date(),
   /** Bumped on SSE `screens` events so Admin → Screens refreshes live. */

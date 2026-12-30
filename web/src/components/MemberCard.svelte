@@ -116,8 +116,8 @@
     gap: 0.3rem;
   }
   .week i {
-    width: 0.7rem;
-    height: 0.7rem;
+    width: 0.9rem;
+    height: 0.9rem;
     border-radius: 50%;
     background: color-mix(in srgb, var(--on-hero) 18%, transparent);
   }

@@ -1,11 +1,13 @@
 <script lang="ts">
   // The last closed alerts (server memory, since the start), opened from the small history button.
+  import P from './P.svelte';
+  import { mdiAlertOctagonOutline, mdiAlertOutline, mdiInformationOutline } from '@mdi/js';
   import { formatDateTimeShort, formatTime, t } from '../lib/i18n.svelte';
   import { ins } from '../lib/insights.svelte';
   import SheetFrame from './SheetFrame.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
-  const ICON = { info: 'ℹ️', warning: '⚠️', critical: '🛑' } as const;
+  const ICON = { info: mdiInformationOutline, warning: mdiAlertOutline, critical: mdiAlertOctagonOutline } as const;
 </script>
 
 <SheetFrame label={t('alerts.history')} {onclose} editOnly={false}>
@@ -13,7 +15,7 @@
   <ul class="hist">
     {#each ins.closed as a, i (i)}
       <li class={a.severity}>
-        <span class="icon" aria-hidden="true">{ICON[a.severity]}</span>
+        <span class="icon" aria-hidden="true"><P d={ICON[a.severity]} size="1.6em" /></span>
         <span class="text">
           <b>{a.message}</b>
           <small>{t(`alerts.severity.${a.severity}`)} · {formatDateTimeShort(a.since)} → {formatTime(a.ended)} · {t(a.how === 'ok' ? 'alerts.closedOk' : 'alerts.closedAuto')}</small>

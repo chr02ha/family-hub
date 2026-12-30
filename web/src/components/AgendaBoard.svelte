@@ -202,7 +202,7 @@
 {:else if part === 'countdowns' && a}
   <aside class="side">
     {#if app.editing}<div class="adds">{@render adds()}</div>{/if}
-    {#if !a.countdowns.length && !app.editing}<EmptyState text={t('agenda.noCountdowns')} icon="mdi:timer-outline" action />{/if}
+    {#if !a.countdowns.length && !app.editing}<EmptyState text={t('agenda.noCountdowns')} icon="mdi:timer-outline" action onadd={() => oncountdown(null)} />{/if}
     {#each a.countdowns as c (c.id ?? `e:${c.event?.calendar}:${c.event?.uid}:${c.event?.start}`)}
       <svelte:element this={tappable(c) ? 'button' : 'div'} type={tappable(c) ? 'button' : undefined} class="count" class:tap={app.editing}
         onclick={tappable(c) ? () => openCountdown(c) : undefined} role={tappable(c) ? undefined : 'group'}>
@@ -585,7 +585,7 @@
   }
   .empty {
     max-width: 44rem;
-    margin: 8rem auto 0;
+    margin: 2rem auto 0;
     text-align: center;
   }
   .empty h1 {

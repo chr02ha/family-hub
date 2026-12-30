@@ -1,11 +1,13 @@
 <script lang="ts">
   // Active alerts above the widgets. Severity is shown by icon + label + treatment, never colour alone.
+  import P from './P.svelte';
+  import { mdiAlertOctagonOutline, mdiAlertOutline, mdiInformationOutline } from '@mdi/js';
   import { mdiHistory } from '@mdi/js';
   import { dismissAlert, ins } from '../lib/insights.svelte';
   import { formatTime, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
 
-  const ICON = { info: 'ℹ️', warning: '⚠️', critical: '🛑' } as const;
+  const ICON = { info: mdiInformationOutline, warning: mdiAlertOutline, critical: mdiAlertOctagonOutline } as const;
   const shown = $derived(ins.alerts.slice(0, 3));
 
   // With nothing active, phones show only a small history button here (the wall has it next to the tools).
@@ -23,7 +25,7 @@
     {#each shown as a (a.id)}
       <!-- The live role sits on the text (a list item must stay a list item for screen readers: axe "list"). -->
       <li class="alert {a.severity}">
-        <span class="icon" aria-hidden="true">{ICON[a.severity]}</span>
+        <span class="icon" aria-hidden="true"><P d={ICON[a.severity]} size="1.6em" /></span>
         <span class="text" role={a.severity === 'critical' ? 'alert' : 'status'}>
           <small>{t(`alerts.severity.${a.severity}`)} · {formatTime(a.since)}</small>
           {a.message}

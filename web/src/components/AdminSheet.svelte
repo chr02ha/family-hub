@@ -208,7 +208,7 @@
     <label class="mobile-tabs">
       <span class="sr-only">{t('admin.section')}</span>
       <select aria-label={t('admin.section')} bind:value={tab}>
-        {#each tabs as [id, label] (id)}<option value={id}>{id === 'system' ? `🛡 ${label}` : label}</option>{/each}
+        {#each tabs as [id, label] (id)}<option value={id}>{label}</option>{/each}
       </select>
     </label>
     <div class="tabs" role="tablist">

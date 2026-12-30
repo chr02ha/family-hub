@@ -256,6 +256,7 @@
   }
   function pinClosed(): void {
     editPin = false;
+    if (!app.editing) app.afterEdit = null;
     const next = afterPin;
     afterPin = null;
     if (app.editing && next) next();
@@ -284,6 +285,7 @@
 
   // Dashboard edit mode: Ingress is already admin; the wall asks for the parent PIN.
   function toggleEdit(): void {
+    app.afterEdit = null;
     if (app.editing) stopEditing();
     else if (app.admin) app.editing = true;
     else {
@@ -297,7 +299,15 @@
   $effect(() => {
     if (!app.wantEdit) return;
     app.wantEdit = false;
+    const add = app.afterEdit;
     if (!app.editing) toggleEdit();
+    app.afterEdit = add;
+  });
+  $effect(() => {
+    const add = app.afterEdit;
+    if (!add || !app.editing) return;
+    app.afterEdit = null;
+    add();
   });
 
   // ---- free grid (edit mode): global blocks keep their place on every page.

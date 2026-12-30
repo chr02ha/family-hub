@@ -98,7 +98,7 @@ test('plans: edit mode adds, moves and removes an item', async ({ page }, info) 
   const before = await plan.locator('.anchor').count();
   await plan.getByRole('button', { name: /Adaugă pe Etaj/ }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Prize', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Comutatoare', exact: true }).click();
   await dialog.getByRole('button', { name: /Espressor/ }).first().click();
   await dialog.getByRole('radio', { name: 'coffee', exact: true }).click();
   await shot(page, info, '21-plan-item-sheet');
@@ -154,7 +154,7 @@ test('free grid: in edit mode every block moves and resizes, others step aside, 
   };
   const box = async (id: string) => (await page.locator(`[data-block="${id}"]`).boundingBox())!;
   const pencil = page.locator('.tools button.pen');
-  const arrangeBtn = page.getByRole('button', { name: /Aranjează zonele/ }).first();
+  const arrangeBtn = page.getByRole('button', { name: /Aranjează widgeturile/ }).first();
   await expect(page.locator('.gh')).toHaveCount(0); // no handles outside edit mode
   await expect(arrangeBtn).toHaveCount(0); // the arrange switch appears only after the pencil
   await pencil.click();
@@ -233,7 +233,7 @@ test('widgets: hide shopping (post-its take the room), add a block of another pa
   const pencil = page.locator('.tools button.pen');
   await pencil.click();
   if (isKiosk(info)) await typePin(page, ensureKioskPin());
-  await page.getByRole('button', { name: /Aranjează zonele/ }).first().click();
+  await page.getByRole('button', { name: /Aranjează widgeturile/ }).first().click();
   const shop = await box('notes.shopping');
   const notes = await box('notes.postits');
   await page.getByRole('button', { name: 'Ascunde: Cumpărături' }).click();
@@ -282,7 +282,7 @@ test('device widgets: a new one from the "+" sheet lives on this page only; its 
   const pencil = page.locator('.tools button.pen');
   await pencil.click();
   if (isKiosk(info)) await typePin(page, ensureKioskPin());
-  const arrange = page.getByRole('button', { name: /Aranjează zonele/ }).first();
+  const arrange = page.getByRole('button', { name: /Aranjează widgeturile/ }).first();
   await arrange.click();
   await page.getByRole('button', { name: 'Widgeturi' }).click();
   await page.getByRole('dialog', { name: 'Widgeturi' }).getByRole('button', { name: '+ Widget nou de dispozitive' }).click();
@@ -345,7 +345,7 @@ test('pages: rename a page, create one with widgets (straight into arranging), r
   await nd.getByRole('button', { name: 'Tacâmuri' }).click();
   await nd.getByRole('button', { name: 'Creează pagina' }).click();
   await expect(activeLabel).toHaveText('Bucătărie');
-  await expect(page.getByRole('button', { name: /Aranjează zonele/ }).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Aranjează widgeturile/ }).first()).toHaveAttribute('aria-pressed', 'true');
   const sheet = page.getByRole('dialog', { name: 'Widgeturi' });
   await expect(sheet).toBeVisible();
   // Blocks of another page: chosen in the dropdown (Family first), here the notes.

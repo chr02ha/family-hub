@@ -4,6 +4,8 @@
   // a second touch outside it closes the frame.
   // Burn-in: the overlay shifts a few pixels every minute. Night window: dimmed.
   // COMPLIANCE: photos arrive as opaque ids (no file names); nothing is stored in the browser.
+  import P from './P.svelte';
+  import { mdiAlertOctagonOutline, mdiAlertOutline, mdiInformationOutline, mdiPinOutline, mdiCalendarOutline, mdiCartOutline } from '@mdi/js';
   import { onDestroy, onMount } from 'svelte';
   import { api } from '../lib/api';
   import { dash, displayName } from '../lib/dashboard.svelte';
@@ -113,10 +115,10 @@
     <div class="side">
       <!-- Kitchen timer: small, so the time left can be read from across the room without waking the wall. -->
       {#if kitchen.endsAt}<p class="chip timer" role="timer" aria-label={t('clock.timerLeft', { t: left() })}>⏲ {left()}</p>{/if}
-      {#each alerts as a (a.id)}<p class="chip alert">{a.severity === 'critical' ? '🛑' : a.severity === 'warning' ? '⚠️' : 'ℹ️'} {a.message}</p>{/each}
-      {#each pinned as n, i (i)}<p class="chip pin">📌 {n.text}</p>{/each}
-      {#if next}<p class="chip">📅 {next}</p>{/if}
-      {#if shopping}<p class="chip">🛒 {t('frame.shopping', { n: shopping })}</p>{/if}
+      {#each alerts as a (a.id)}<p class="chip alert"><span class="ci"><P d={a.severity === 'critical' ? mdiAlertOctagonOutline : a.severity === 'warning' ? mdiAlertOutline : mdiInformationOutline} size="1.2em" /></span> {a.message}</p>{/each}
+      {#each pinned as n, i (i)}<p class="chip pin"><span class="ci"><P d={mdiPinOutline} size="1.2em" /></span> {n.text}</p>{/each}
+      {#if next}<p class="chip"><span class="ci"><P d={mdiCalendarOutline} size="1.2em" /></span> {next}</p>{/if}
+      {#if shopping}<p class="chip"><span class="ci"><P d={mdiCartOutline} size="1.2em" /></span> {t('frame.shopping', { n: shopping })}</p>{/if}
       {#if values.length}
         <p class="chip tiles">
           {#each values as v (v.id)}<span>{v.name} <b>{v.value}</b></span>{/each}

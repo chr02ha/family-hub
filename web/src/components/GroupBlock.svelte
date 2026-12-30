@@ -2,6 +2,7 @@
   // One device widget: lights, switches, scenes, thermostats, media players and sensors
   // (value or 24 h chart) chosen for THIS block. Edit mode, like the floor plans: "+" adds from HA, the pencil on an
   // item edits it (icon, name, value / chart, remove), the pencil in the title edits the widget (name, look, delete).
+  import EmptyState from './EmptyState.svelte';
   import { mdiPencilOutline } from '@mdi/js';
   import { api } from '../lib/api';
   import { control, dash, displayName, loadDashboard, tapToggle, type DashBinding, type DeviceGroup } from '../lib/dashboard.svelte';
@@ -183,10 +184,14 @@
 
   <div class="content">
     {#if items.length === 0}
+      {#if app.editing}
       <div class="hint">
         <p>{t(app.editing ? 'groups.emptyEdit' : 'groups.empty')}</p>
         {#if app.editing}<button type="button" class="fh-btn primary" onclick={() => (picking = true)}>{t('groups.add')}</button>{/if}
       </div>
+      {:else}
+        <EmptyState text={t('groups.empty')} icon="mdi:view-grid-outline" action onadd={() => (picking = true)} />
+      {/if}
     {:else}
       {#if icons && rest.length}
         <div class="chips" class:grow={!charts.length} style:--k={chipK} use:measure={'chips'} use:sortable={{ enabled: app.editing, ids: rest.map((d) => d.id), onchange: live, ondrop: saveOrder }}>

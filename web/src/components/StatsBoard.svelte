@@ -295,7 +295,7 @@
   }
   .empty {
     max-width: 44rem;
-    margin: 8rem auto 0;
+    margin: 2rem auto 0;
     text-align: center;
   }
   .empty h1 {

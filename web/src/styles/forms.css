@@ -306,3 +306,9 @@ html.sorting * {
   flex: 1 1 18rem;
   width: auto;
 }
+
+/* A control icon sitting in a line of text. */
+.ci {
+  display: inline-block;
+  vertical-align: -0.2em;
+}

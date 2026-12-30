@@ -137,9 +137,9 @@
     color: var(--ink);
   }
   .rich.on {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--ink);
+    background: var(--lit);
+    color: var(--on-lit);
+    border-color: var(--lit);
   }
   .rich.media.on {
     background: var(--paper);

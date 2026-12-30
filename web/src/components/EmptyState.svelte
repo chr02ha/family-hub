@@ -6,14 +6,14 @@
   import { app } from '../lib/store.svelte';
   import MdiIcon from './MdiIcon.svelte';
 
-  let { text, icon = 'mdi:inbox-outline', action = false, compact = false }: { text: string; icon?: string; action?: boolean; compact?: boolean } = $props();
+  let { text, icon = 'mdi:inbox-outline', action = false, compact = false, onadd }: { text: string; icon?: string; action?: boolean; compact?: boolean; onadd?: () => void } = $props();
 </script>
 
 <div class="empty" class:compact role="status">
   <span class="ic" aria-hidden="true"><MdiIcon {icon} size={compact ? '1.6rem' : '2.2rem'} /></span>
   <p>{text}</p>
   {#if action && !app.editing && !app.arranging}
-    <button type="button" class="fh-btn" onclick={() => (app.wantEdit = true)}>{t('empty.add')}</button>
+    <button type="button" class="fh-btn" onclick={() => ((app.afterEdit = onadd ?? null), (app.wantEdit = true))}>{t('empty.add')}</button>
   {/if}
 </div>
 

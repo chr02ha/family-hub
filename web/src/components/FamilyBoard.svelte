@@ -1,4 +1,6 @@
 <script lang="ts">
+  import P from './P.svelte';
+  import { mdiTimerSandEmpty } from '@mdi/js';
   import EmptyState from './EmptyState.svelte';
   import TitleButton from './TitleButton.svelte';
   import { titleEditable, titleOf } from '../lib/titles.svelte';
@@ -96,7 +98,7 @@
       <h1>{t(`family.part.${b.part}`)}</h1>
       {#if b.pending > 0}
         <button type="button" class="approvals" onclick={() => onparent({ kind: 'approvals' })}>
-          ⏳ {t('family.pendingCount', { n: b.pending })}
+          <span class="ci"><P d={mdiTimerSandEmpty} size="1.2em" /></span> {t('family.pendingCount', { n: b.pending })}
         </button>
       {/if}
     </header>
@@ -173,11 +175,12 @@
               <span class="by">{m?.avatar} {m?.name}</span>
             </div>
           {:else}
+            <span class="ask">{t('family.whoDid')}</span>
             {#each c.slots as s (s.member_id)}
               {@const m = member(s.member_id)}
               {#if m}
                 <button type="button" class="claim" style:--mc="var(--m-{m.color})" onclick={() => tick(c, m.id)}
-                  aria-label={t('family.claim', { name: m.name, chore: c.title })}>{m.avatar}</button>
+                  aria-label={t('family.claim', { name: m.name, chore: c.title })}><span class="face">{m.avatar}</span><span class="cname">{m.name}</span></button>
               {/if}
             {/each}
           {/if}
@@ -417,14 +420,40 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
+  .ask {
+    width: 100%;
+    font-size: var(--fs-xs);
+    color: var(--ink-soft);
+  }
   .claim {
+    min-width: var(--tap);
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    line-height: 1.1;
+  }
+  .face {
     width: var(--tap);
     height: var(--tap);
+    display: grid;
+    place-items: center;
     border: 0.2rem solid var(--mc);
     border-radius: 50%;
     background: color-mix(in srgb, var(--mc) 18%, var(--paper));
     font-size: var(--fs-lg);
     line-height: 1;
+  }
+  .cname {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-xs);
   }
   .taker {
     width: 100%;
@@ -439,7 +468,7 @@
   }
   .empty {
     max-width: 44rem;
-    margin: 8rem auto 0;
+    margin: 2rem auto 0;
     text-align: center;
   }
   .empty h1 {

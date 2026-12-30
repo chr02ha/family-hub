@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+  import P from './P.svelte';
   import { TwoTap } from '../lib/confirm.svelte';
   import { full } from '../lib/fullscreen.svelte';
   import EmptyState from './EmptyState.svelte';
@@ -452,14 +453,14 @@
         </div>
         {@const folded = foldOf(did, draft)}
         <button type="button" class="fh-btn" class:on={folded} aria-pressed={folded} onclick={() => draft && (draft.fold = !folded)}>{t('notes.fold')}</button>
-        <button type="button" class="fh-btn" class:on={draft.pinned} aria-pressed={draft.pinned} onclick={() => draft && (draft.pinned = !draft.pinned)} aria-label={t('agendaAdmin.pinned')}>📌</button>
+        <button type="button" class="fh-btn" class:on={draft.pinned} aria-pressed={draft.pinned} onclick={() => draft && (draft.pinned = !draft.pinned)} aria-label={t('agendaAdmin.pinned')}><P d={mdiPinOutline} size="1.4rem" /></button>
         <button type="button" class="fh-btn" class:on={!!draft.due} aria-pressed={!!draft.due} onclick={() => draft && (draft.due = draft.due ? null : today)}>{t('notes.due')}</button>
         {#if draft.due}
           <div class="duepick"><DatePicker bind:value={() => draft?.due ?? today, (v) => draft && (draft.due = v)} label={t('notes.due')} /></div>
         {/if}
         {@const cur = draft.id === null ? null : notes.find((x) => x.id === draft?.id)}
         {#if cur}
-          <button type="button" class="fh-btn tool danger" class:armed={armed.is(cur.id)} onclick={() => remove(cur)} aria-label={t('familyAdmin.delete')}>{armed.is(cur.id) ? t('edit.sure') : '🗑'}</button>
+          <button type="button" class="fh-btn tool danger" class:armed={armed.is(cur.id)} onclick={() => remove(cur)} aria-label={t('familyAdmin.delete')}>{#if armed.is(cur.id)}{t('edit.sure')}{:else}<P d={mdiTrashCanOutline} size="1.4rem" />{/if}</button>
         {/if}
       {/if}
       <button type="button" class="fh-btn primary" disabled={!draft.text.trim()} onclick={save}>{t('familyAdmin.save')}</button>
@@ -524,7 +525,7 @@
           </li>
         {/if}
       {:else}
-        {#if !draft}<li class="freeli"><EmptyState text={t('notes.shoppingEmpty')} icon="mdi:cart-outline" action /></li>{/if}
+        {#if !draft}<li class="freeli"><EmptyState text={t('notes.shoppingEmpty')} icon="mdi:cart-outline" action onadd={() => (draft = { kind: 'shopping', id: null, text: '', pinned: false, color: null, fold: null })} /></li>{/if}
       {/each}
     </ul>
   </section>
@@ -609,7 +610,7 @@
           {/if}
         </li>
       {:else}
-        {#if !draft}<li class="freeli"><EmptyState text={t('notes.notesEmpty')} icon="mdi:note-outline" action /></li>{/if}
+        {#if !draft}<li class="freeli"><EmptyState text={t('notes.notesEmpty')} icon="mdi:note-outline" action onadd={() => (draft = { kind: 'note', id: null, text: '', pinned: false, color: null, fold: null })} /></li>{/if}
       {/each}
     </ul>
   </section>

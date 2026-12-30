@@ -1,4 +1,6 @@
 <script lang="ts">
+  import P from './P.svelte';
+  import { mdiTimerSandEmpty } from '@mdi/js';
   import { TwoTap } from '../lib/confirm.svelte';
   import { canType as keyboardAvailable } from '../lib/keyboard.svelte';
   import { untrack } from 'svelte';
@@ -141,7 +143,7 @@
 </div>
 
 <div class="fh-srow">
-  <span class="fh-lbl">⏳ {t('familyAdmin.needsApproval')}</span>
+  <span class="fh-lbl"><span class="ci"><P d={mdiTimerSandEmpty} size="1.2em" /></span> {t('familyAdmin.needsApproval')}</span>
   {@render sw(approval, t('familyAdmin.needsApproval'), (v) => (approval = v))}
 </div>
 <div class="fh-srow">
