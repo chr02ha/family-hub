@@ -753,7 +753,8 @@
   .pages {
     height: 100%;
     max-height: 5rem;
-    width: fit-content;
+    width: 100%;
+    min-width: 0;
     max-width: 100%;
     display: flex;
     align-items: stretch;
@@ -762,10 +763,11 @@
     border-radius: var(--r-lg);
     background: var(--paper);
     box-shadow: var(--shadow-sm);
-    overflow-x: auto;
+    overflow-x: hidden;
   }
   .tab {
-    flex: none;
+    flex: 1 1 0;
+    min-width: 0;
     display: flex;
     align-items: stretch;
     border-radius: var(--r-lg);
@@ -781,7 +783,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.55rem;
-    padding: 0 1.3rem;
+    min-width: 0;
+    width: 100%;
+    padding: 0 0.75rem;
     border: 0;
     border-radius: var(--r-lg);
     background: transparent;
@@ -802,6 +806,11 @@
   }
   .tab:not(.on) .pi {
     color: var(--ink-soft);
+  }
+  .tabbtn .label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tabbtn .ren {
     width: 1.3rem;
