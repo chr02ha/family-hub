@@ -88,7 +88,12 @@
     border: 0.12rem solid var(--rule);
   }
   .card.na {
-    opacity: 0.45;
+    border-style: dashed;
+    border-color: var(--ink-soft);
+    color: var(--ink-soft);
+  }
+  .card.na h2 {
+    color: var(--ink-soft);
   }
   /* One card-title style on every tile: --fs-md, bold, ink. h2: no jump from the page h1. */
   h2 {

@@ -474,7 +474,7 @@
       box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--lit) 35%, transparent);
     }
   }
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .days,
     .grid {
       grid-template-columns: repeat(7, minmax(var(--tap), 1fr));
@@ -566,7 +566,7 @@
   }
 
   /* Phones stack blocks at their content height, so the calendar cannot use a size-contained flex area. */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .board {
       height: auto;
     }

@@ -175,7 +175,11 @@
     z-index: 1;
   }
   .rich.na {
-    opacity: 0.45;
+    border: 0.12rem dashed var(--ink-soft);
+    color: var(--ink-soft);
+  }
+  .rich.na .sub {
+    opacity: 1;
   }
   .main {
     position: relative;

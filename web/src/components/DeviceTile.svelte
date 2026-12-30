@@ -78,7 +78,12 @@
     border-color: var(--ink);
   }
   .tile.na {
-    opacity: 0.45;
+    border-style: dashed;
+    border-color: var(--ink-soft);
+    color: var(--ink-soft);
+  }
+  .tile.na .sub {
+    opacity: 1;
   }
   .main {
     width: 100%;

@@ -305,8 +305,8 @@
   const globals = $derived(globalBlocks(app.settings.layout, app.settings.quote_enabled));
   // On phones, keep the persistent dashboard widgets on the first tab only. The page navigation
   // and its controls stay available on every tab so users can still switch pages and edit them.
-  // Phone = narrow, or a touch screen too short for the wall grid (a phone held sideways). Same as the CSS.
-  const PHONE = '(max-width: 767px), (pointer: coarse) and (max-height: 500px)';
+  // Phone = narrow, a portrait screen up to 1100 px, or a touch screen too short for the wall grid. Same as the CSS.
+  const PHONE = '(max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px)';
   let wide = $state(typeof window !== 'undefined' && !window.matchMedia(PHONE).matches);
   const verticalNavEnabled = $derived(
     !wide && !app.arranging && !adminOpen && dimId === null && parent === null && evt === undefined && cd === undefined &&
@@ -855,14 +855,16 @@
   .pages.single .tab {
     display: none;
   }
-  @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine) {
+  /* The exact opposite of the phone query below. */
+  @media (min-width: 768px) and (min-height: 600px) and (orientation: landscape), (min-width: 1101px) and (min-height: 600px),
+    (min-width: 768px) and (pointer: fine) and (orientation: landscape), (min-width: 1101px) and (pointer: fine) {
     .pages.single {
       display: none;
     }
   }
 
   /* Phones through Ingress (< 768 px): blocks one under the other (GridStage), bottom navigation. */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .stage.mobile-next :global(.blk:not([data-block='nav'], [data-block='tools'])) {
       animation: section-next 260ms ease-out both;
     }

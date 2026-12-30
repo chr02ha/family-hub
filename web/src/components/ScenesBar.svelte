@@ -100,7 +100,7 @@
     color: var(--paper);
   }
   /* Phones: one swipeable row of scene buttons instead of a tall dark block (one scene per line). */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .bar {
       flex-wrap: nowrap;
       overflow-x: auto;

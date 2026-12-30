@@ -92,8 +92,13 @@
     color: var(--on-lit);
     box-shadow: 0 0 0 0.2rem var(--wall), 0 0 0 0.38rem var(--ink);
   }
-  .chip.na {
-    opacity: 0.45;
+  .chip.na .ic {
+    border-style: dashed;
+    border-color: var(--ink-soft);
+    color: var(--ink-soft);
+  }
+  .chip.na .cap {
+    color: var(--ink-soft);
   }
   /* Names wrap to two lines (line-clamp, never cut mid-word with an ellipsis on one line). */
   .cap {

@@ -658,8 +658,8 @@
     position: absolute;
     top: 0.3rem;
     left: 0.3rem;
-    width: var(--tap-sm);
-    height: var(--tap-sm);
+    width: 2.8rem;
+    height: 2.8rem;
     border-radius: 50%;
     background: var(--paper);
     box-shadow: var(--shadow-sm);
@@ -760,7 +760,7 @@
       width: min(80rem, calc(100vw - 4rem));
     }
   }
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .tabs {
       display: none;
     }

@@ -413,7 +413,7 @@
       display: none;
     }
   }
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .hero {
       container-type: normal; /* phones: grows with its content */
     }
@@ -599,7 +599,7 @@
     color: var(--ink-soft);
   }
   /* Phones (< 768 px, Ingress): one column, the page scrolls (App.svelte). */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .cols {
       grid-template-columns: minmax(0, 1fr);
     }

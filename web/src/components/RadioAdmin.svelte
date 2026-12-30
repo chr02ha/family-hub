@@ -84,7 +84,7 @@
     gap: 0.8rem;
     margin-top: 0.8rem;
   }
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .add {
       grid-template-columns: 1fr;
     }
