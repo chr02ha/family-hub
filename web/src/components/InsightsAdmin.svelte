@@ -9,7 +9,9 @@
   import { loadAlerts } from '../lib/insights.svelte';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
+  import { stateWord, twinId } from '../lib/state-words';
   import Icon from './Icon.svelte';
+  import Select from './Select.svelte';
 
   type Rule = {
     id: number; entity_id: string; condition: 'state' | 'above' | 'below' | 'attribute'; attribute: string | null; value: string;
@@ -47,6 +49,7 @@
     try {
       rules = (await api<{ rules: Rule[] }>('/admin/alert-rules')).rules;
       error = '';
+      void loadNames(rules);
     } catch {
       error = t('familyAdmin.loadError');
     }
@@ -55,6 +58,26 @@
     untrack(() => void reload());
   });
 
+  // Friendly names for the list; an entity Home Assistant does not know keeps its id.
+  let names = $state<Ent[]>([]);
+  async function loadNames(list: Rule[]): Promise<void> {
+    const domains = [...new Set(list.map((r) => r.entity_id.split('.')[0]!))];
+    const found = await Promise.all(domains.map((d) => api<{ entities: Ent[] }>(`/admin/ha-entities?domain=${d}`).then((r) => r.entities).catch(() => [])));
+    names = found.flat();
+  }
+  const ruleName = (id: string): string => {
+    const e = names.find((x) => x.entity_id === id);
+    if (!e) return id;
+    return twinId(names, e) ? `${e.name} (${id})` : e.name;
+  };
+  /** A newly picked thing gets a value it can actually have ("locked", not "on", for a lock). */
+  function pickEntity(id: string): void {
+    fEntity = id;
+    const known = QUICK[id.split('.')[0] ?? ''];
+    if (fCond === 'state' && known && !known.includes(fValue)) fValue = known[0]!;
+  }
+  // Locks, covers, switches...: the choices say it all. Sensors and thermostats can have any value.
+  const freeValue = $derived(fCond === 'attribute' || ['sensor', 'climate'].includes(fEntity.split('.')[0] ?? '') || !(QUICK[fEntity.split('.')[0] ?? ''] ?? []).includes(fValue));
   async function loadEnts(domain: string): Promise<void> {
     fDomain = domain;
     try {
@@ -88,12 +111,7 @@
   function step(d: number): void {
     fValue = String(Math.round(((Number.isFinite(numValue) ? numValue : 0) + d) * 10) / 10);
   }
-  // Search the entity list; "test" checks the draft rule against the entity's current state (nothing saved).
-  let q = $state('');
-  const shownEnts = $derived.by(() => {
-    const s = q.trim().toLowerCase();
-    return s ? ents.filter((e) => e.name.toLowerCase().includes(s) || e.entity_id.includes(s)) : ents;
-  });
+  // "Test" checks the draft rule against the entity's current state (nothing saved).
   let tested = $state<{ found: boolean; value: string | null; unit: string | null; matches: boolean } | null>(null);
   async function testRule(): Promise<void> {
     tested = null;
@@ -140,7 +158,7 @@
     }
   }
   const condText = (r: Rule): string =>
-    r.condition === 'above' ? `> ${r.value}` : r.condition === 'below' ? `< ${r.value}` : r.condition === 'attribute' ? `${r.attribute} = ${r.value}` : `= ${r.value}`;
+    r.condition === 'above' ? `> ${r.value}` : r.condition === 'below' ? `< ${r.value}` : r.condition === 'attribute' ? `${r.attribute} = ${r.value}` : `${t('trig.op.is')} ${stateWord(r.value)}`;
   const canSave = $derived(!!fEntity && fValue.trim() !== '' && (ingress ? !!fMessage.trim() : !!edit) && (fCond !== 'attribute' || /^[a-z0-9_]{1,40}$/.test(fAttr.trim())));
 </script>
 
@@ -152,14 +170,12 @@
       <button type="button" class="fh-btn" class:on={fDomain === d} onclick={() => loadEnts(d)}>{t(`insightsAdmin.domain.${d}`)}</button>
     {/each}
   </div>
-  {#if canType()}<input class="fh-input" type="search" bind:value={q} placeholder={t('devices.search')} aria-label={t('devices.search')} />{/if}
-  <div class="fh-row ents">
-    {#each shownEnts as e (e.entity_id)}
-      <button type="button" class="fh-btn" class:on={fEntity === e.entity_id} onclick={() => (fEntity = e.entity_id)}>{e.name}</button>
-    {:else}
-      <p class="fh-note">{t('insightsAdmin.noEntities')}</p>
-    {/each}
-  </div>
+  {#if ents.length}
+    <Select search label={t('insightsAdmin.entity')} value={fEntity} onchange={pickEntity}
+      options={ents.map((e) => ({ value: e.entity_id, label: e.name, sub: twinId(ents, e) }))} />
+  {:else}
+    <p class="fh-note">{t('insightsAdmin.noEntities')}</p>
+  {/if}
   <p class="fh-label">{t('insightsAdmin.condition')}</p>
   <div class="fh-row">
     {#each ['state', 'above', 'below', 'attribute'] as const as c}
@@ -182,35 +198,37 @@
   {:else}
     <div class="fh-row">
       {#each QUICK[fEntity.split('.')[0] ?? ''] ?? [] as q}
-        <button type="button" class="fh-btn" class:on={fValue === q} onclick={() => (fValue = q)}>{q}</button>
+        <button type="button" class="fh-btn" class:on={fValue === q} onclick={() => (fValue = q)}>{fCond === 'state' ? stateWord(q) : q}</button>
       {/each}
     </div>
-    {#if ingress}<input class="fh-input" maxlength="40" bind:value={fValue} autocomplete="off" />{/if}
+    {#if ingress && freeValue}<input class="fh-input" maxlength="40" bind:value={fValue} autocomplete="off" aria-label={t('insightsAdmin.value')} />{/if}
   {/if}
-  <p class="fh-label">{t('insightsAdmin.forMinutes')}</p>
-  <div class="fh-row">
-    {#each MINUTES as m}
-      <button type="button" class="fh-btn" class:on={fMinutes === m} onclick={() => (fMinutes = m)}>{m === 0 ? t('insightsAdmin.now') : `${m} min`}</button>
-    {/each}
-  </div>
   <p class="fh-label">{t('insightsAdmin.message')}</p>
-  {#if ingress}<input class="fh-input" maxlength="80" bind:value={fMessage} autocomplete="off" />{:else}<p class="fh-note">{fMessage || '—'}</p>{/if}
-  <p class="fh-label">{t('insightsAdmin.severity')}</p>
-  <div class="fh-row">
-    {#each ['info', 'warning', 'critical'] as const as s}
-      <button type="button" class="fh-btn" class:on={fSeverity === s} onclick={() => (fSeverity = s)}>{t(`alerts.severity.${s}`)}</button>
-    {/each}
-  </div>
-  <div class="fh-row gap">
-    <button type="button" class="fh-btn" class:on={fAuto} aria-pressed={fAuto} onclick={() => (fAuto = !fAuto)}>{t('insightsAdmin.autoDismiss')}</button>
-    <button type="button" class="fh-btn" class:on={fFrame} aria-pressed={fFrame} onclick={() => (fFrame = !fFrame)}>{t('insightsAdmin.showOnFrame')}</button>
-    <button type="button" class="fh-btn" class:on={fActive} aria-pressed={fActive} onclick={() => (fActive = !fActive)}>{t('insightsAdmin.active')}</button>
-  </div>
+  {#if ingress}<input class="fh-input" maxlength="80" bind:value={fMessage} autocomplete="off" aria-label={t('insightsAdmin.message')} />{:else}<p class="fh-note">{fMessage || '—'}</p>{/if}
+  <details class="more">
+    <summary>{t('insightsAdmin.more')}</summary>
+    <div class="fh-srow"><span class="fh-lbl">{t('insightsAdmin.forMinutes')}</span>
+      <Select label={t('insightsAdmin.forMinutes')} value={String(fMinutes)} onchange={(v) => (fMinutes = Number(v))}
+        options={(MINUTES.includes(fMinutes) ? MINUTES : [fMinutes, ...MINUTES]).map((m) => ({ value: String(m), label: m === 0 ? t('insightsAdmin.now') : `${m} min` }))} />
+    </div>
+    <div class="fh-srow"><span class="fh-lbl">{t('insightsAdmin.severity')}</span>
+      <Select label={t('insightsAdmin.severity')} value={fSeverity} onchange={(v) => (fSeverity = v as Rule['severity'])}
+        options={(['info', 'warning', 'critical'] as const).map((s) => ({ value: s, label: t(`alerts.severity.${s}`) }))} />
+    </div>
+    {#snippet sw(on: boolean, label: string, set: (v: boolean) => void)}
+      <div class="fh-srow"><span class="fh-lbl">{label}</span>
+        <button type="button" class="fh-sw" class:on role="switch" aria-checked={on} aria-label={label} onclick={() => set(!on)}><span></span></button>
+      </div>
+    {/snippet}
+    {@render sw(fAuto, t('insightsAdmin.autoDismiss'), (v) => (fAuto = v))}
+    {@render sw(fFrame, t('insightsAdmin.showOnFrame'), (v) => (fFrame = v))}
+    {@render sw(fActive, t('insightsAdmin.active'), (v) => (fActive = v))}
+  </details>
   <div class="fh-row gap">
     <button type="button" class="fh-btn" disabled={!fEntity || fValue.trim() === ''} onclick={testRule}>{t('insightsAdmin.test')}</button>
     {#if tested}
       <p class="fh-note tested" role="status">
-        {#if !tested.found}{t('insightsAdmin.testMissing')}{:else}{t('insightsAdmin.testNow', { value: `${tested.value ?? '—'}${tested.unit ? ` ${tested.unit}` : ''}` })} · <b>{tested.matches ? t('insightsAdmin.testYes') : t('insightsAdmin.testNo')}</b>{/if}
+        {#if !tested.found}{t('insightsAdmin.testMissing')}{:else}{t('insightsAdmin.testNow', { value: tested.unit ? `${tested.value ?? '—'} ${tested.unit}` : stateWord(tested.value ?? '—') })} · <b>{tested.matches ? t('insightsAdmin.testYes') : t('insightsAdmin.testNo')}</b>{/if}
       </p>
     {/if}
   </div>
@@ -225,7 +243,7 @@
   <ul class="fh-list">
     {#each rules as r (r.id)}
       <li class="fh-item" class:inactive={!r.active}>
-        <span class="grow">{r.message}<small>{r.entity_id} {condText(r)}{r.for_minutes ? ` · ${r.for_minutes} min` : ''} · {t(`alerts.severity.${r.severity}`)}</small></span>
+        <span class="grow">{r.message}<small>{ruleName(r.entity_id)} {condText(r)}{r.for_minutes ? ` · ${r.for_minutes} min` : ''} · {t(`alerts.severity.${r.severity}`)}</small></span>
         <button type="button" class="fh-btn" onclick={() => openRule(r)}>{t('familyAdmin.edit')}</button>
       </li>
     {/each}
@@ -254,9 +272,12 @@
   .gap {
     margin: 0.8rem 0 0.4rem;
   }
-  .ents {
-    max-height: 14rem;
-    overflow-y: auto;
+  .more summary {
+    min-height: var(--tap);
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 700;
   }
   .inactive {
     opacity: 0.55;

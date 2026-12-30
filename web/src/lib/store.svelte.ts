@@ -119,6 +119,7 @@ interface Bootstrap {
   admin: boolean;
   /** May change the Home Assistant only settings (ingress, or a screen when the install opted in). */
   full_admin: boolean;
+  mcp_enabled?: boolean;
   pinSet: boolean;
 }
 
@@ -143,6 +144,8 @@ export const app = $state({
   actor: 'direct' as 'ingress' | 'direct',
   admin: false,
   full: false,
+  /** MCP switched on in the add-on configuration (told to full admins only). */
+  mcpEnabled: false,
   pinSet: false,
   /** i18n key shown once on the PIN pad (e.g. why the admin session ended); '' = none. */
   adminNotice: '',
@@ -172,6 +175,7 @@ async function loadBootstrap(): Promise<void> {
   if (!stale('ha', ha)) app.haConnected = b.ha.connected;
   app.actor = b.actor;
   app.full = b.full_admin;
+  app.mcpEnabled = b.mcp_enabled === true;
   app.pinSet = b.pinSet;
   app.admin = b.actor === 'ingress' || hasAdminToken();
 }

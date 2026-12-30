@@ -217,6 +217,9 @@ function setRaw(db: Db, key: string, value: unknown): void {
 }
 
 /** Only known keys are ever returned, so secrets stored in the same table (pin_hash) cannot leak. */
+/** True when a value is stored (not just the default). */
+export const hasSetting = (db: Db, key: keyof PublicSettings): boolean => getRaw(db, key) !== undefined;
+
 export function readSettings(db: Db): PublicSettings {
   const out: PublicSettings = { ...DEFAULT_SETTINGS };
   for (const key of Object.keys(DEFAULT_SETTINGS) as Array<keyof PublicSettings>) {

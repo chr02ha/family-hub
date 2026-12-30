@@ -48,7 +48,8 @@
   /** Explanations under the settings: hidden until asked for. */
   let help = $state(false);
   const MODULES = ['family', 'agenda', 'notes', 'home', 'advent', 'nvr'] as const;
-  const ZONES = ['Europe/Bucharest', 'Europe/Sofia', 'Europe/Budapest', 'Europe/London', 'UTC'];
+  // Every IANA zone the browser knows (searchable list), plus UTC.
+  const ZONES = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])];
   const PALETTES = ['light', 'night', 'warm', 'contrast'] as const;
   import { OFFERED_ACCENTS, pickedColor } from '../lib/accent';
   /** Night windows offered (plus the stored one when it is another). */
@@ -288,8 +289,8 @@
       </div>
       <div class="srow">
         <span class="lbl">{t('admin.timeZone')}</span>
-        <Select label={t('admin.timeZone')} value={app.settings.time_zone} onchange={(v) => save({ time_zone: v })}
-          options={(ZONES.includes(app.settings.time_zone) ? ZONES : [app.settings.time_zone, ...ZONES]).map((z) => ({ value: z, label: z.replace('Europe/', '') }))} />
+        <Select search label={t('admin.timeZone')} value={app.settings.time_zone} onchange={(v) => save({ time_zone: v })}
+          options={(ZONES.includes(app.settings.time_zone) ? ZONES : [app.settings.time_zone, ...ZONES]).map((z) => ({ value: z, label: zoneCity(z), sub: z }))} />
       </div>
         </div>
         <RadioAdmin />
@@ -302,10 +303,12 @@
         <summary>{t('backup.title')}</summary>
         <BackupAdmin heading={false} />
       </details>
-      <details class="sec ha" name="adm-system">
-        <summary>{t('admin.tabMcp')}</summary>
-        <McpAdmin />
-      </details>
+      {#if app.mcpEnabled}
+        <details class="sec ha" name="adm-system">
+          <summary>{t('admin.tabMcp')}</summary>
+          <McpAdmin />
+        </details>
+      {/if}
     {:else}
       <!-- Screen: one row per setting, label left, control right; dropdowns for long lists, switches for on/off.
            Widgets are chosen on the screen (pencil -> arrange -> "+"), not here. -->

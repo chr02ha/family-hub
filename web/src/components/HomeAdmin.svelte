@@ -9,6 +9,7 @@
   import { api } from '../lib/api';
   import { loadFamilyAdmin, type FamilyData } from '../lib/family-admin';
   import { sinceText } from '../lib/entity-text';
+  import { pressWord, stateWord, twinId } from '../lib/state-words';
   import { formatNumber, t } from '../lib/i18n.svelte';
   import { app, moduleOn, nvrReady, type Settings, type Trigger, type TriggerCond } from '../lib/store.svelte';
   import type { CatEntity } from './EntityPicker.svelte';
@@ -58,7 +59,7 @@
   const NONE: Option = { value: '', label: '—' };
   const opts = (f: (e: CatEntity) => boolean): Option[] => [
     NONE,
-    ...cat.filter(f).map((e) => ({ value: e.entity_id, label: e.name, sub: [e.unit, e.entity_id].filter(Boolean).join(' · ') })),
+    ...cat.filter(f).map((e) => ({ value: e.entity_id, label: e.name, sub: [e.unit, twinId(cat, e)].filter(Boolean).join(' · ') || undefined })),
   ];
   const choreO = $derived<Option[]>([NONE, ...(fam?.chores ?? []).map((c) => ({ value: String(c.id), label: c.title }))]);
   const memberO = $derived<Option[]>([NONE, ...(fam?.members ?? []).map((m) => ({ value: String(m.id), label: m.name }))]);
@@ -74,7 +75,7 @@
 
   // ---- buttons
   let bt = $state({ entity: '', type: '', action: 'frame', chore: '', member: '', camera: '' });
-  const btTypes = $derived<Option[]>([NONE, ...(src.events.find((e) => e.entity_id === bt.entity)?.types ?? []).map((x) => ({ value: x, label: x }))]);
+  const btTypes = $derived<Option[]>([NONE, ...(src.events.find((e) => e.entity_id === bt.entity)?.types ?? []).map((x) => ({ value: x, label: pressWord(x) }))]);
   const btOk = $derived(!!bt.entity && !!bt.type && actionsO.some((o) => o.value === bt.action) && (bt.action !== 'chore' || (!!bt.chore && !!bt.member)));
   async function addButton(): Promise<void> {
     const b = {
@@ -116,7 +117,6 @@
     };
     if (await save({ triggers: [...app.settings.triggers, x] })) tg = blankTg();
   }
-  const stateWord = (v: string | number): string => (v === 'on' ? t('trig.on') : v === 'off' ? t('trig.off') : String(v));
   const condText = (c: TriggerCond): string => `${nameOf(c.entity_id)} ${t(`trig.op.${c.op}`)} ${typeof c.value === 'number' ? formatNumber(c.value) : stateWord(c.value)}`;
   const actionText = (b: { action: string; chore_id: number | null; member_id: number | null; camera_id?: string | null }): string =>
     t(`home.action.${b.action}`) + (b.action === 'chore' ? `: ${choreName(b.chore_id)} (${memberName(b.member_id)})` : b.action === 'nvr' ? `: ${b.camera_id ? nameOf(b.camera_id) : t('home.nvrGrid')}` : '');
@@ -166,15 +166,15 @@
     <ul class="rows">
       {#each app.settings.buttons as b, i (i)}
         <li class="fh-srow">
-          <span class="fh-lbl">{src.events.find((e) => e.entity_id === b.entity_id)?.name ?? b.entity_id} · {b.event_type}
+          <span class="fh-lbl">{src.events.find((e) => e.entity_id === b.entity_id)?.name ?? b.entity_id} · {pressWord(b.event_type)}
             <small>{actionText(b)}</small></span>
-          {@render trash(`bt${i}`, t('home.remove', { name: b.event_type }), () => void save({ buttons: app.settings.buttons.filter((_, j) => j !== i) }))}
+          {@render trash(`bt${i}`, t('home.remove', { name: pressWord(b.event_type) }), () => void save({ buttons: app.settings.buttons.filter((_, j) => j !== i) }))}
         </li>
       {/each}
     </ul>
     {#if src.events.length && app.settings.buttons.length < 20}
       <div class="add">
-        <div class="fh-srow"><span class="fh-lbl">{t('home.button')}</span><Select search label={t('home.button')} value={bt.entity} options={[NONE, ...src.events.map((e) => ({ value: e.entity_id, label: e.name, sub: e.entity_id }))]} onchange={(v) => ((bt.entity = v), (bt.type = ''))} /></div>
+        <div class="fh-srow"><span class="fh-lbl">{t('home.button')}</span><Select search label={t('home.button')} value={bt.entity} options={[NONE, ...src.events.map((e) => ({ value: e.entity_id, label: e.name, sub: twinId(src.events, e) }))]} onchange={(v) => ((bt.entity = v), (bt.type = ''))} /></div>
         <div class="fh-srow"><span class="fh-lbl">{t('home.press')}</span><Select label={t('home.press')} value={bt.type} options={btTypes} onchange={(v) => (bt.type = v)} /></div>
         <div class="fh-srow"><span class="fh-lbl">{t('home.does')}</span>
           <Select label={t('home.does')} value={bt.action} options={actionsO} onchange={(v) => (bt.action = v)} /></div>
@@ -286,7 +286,7 @@
     <div class="fh-srow">
       <span class="fh-lbl">{t('home.announce')}<small class="help">{t('home.announceHint')}</small></span>
       <Select search label={t('home.announce')} value={app.settings.announce_tts ?? ''} onchange={(v) => save({ announce_tts: v || null })}
-        options={[{ value: '', label: t('admin.mqttOff') }, ...src.tts.map((x) => ({ value: x.entity_id, label: x.name, sub: x.entity_id }))]} />
+        options={[{ value: '', label: t('admin.mqttOff') }, ...src.tts.map((x) => ({ value: x.entity_id, label: x.name, sub: twinId(src.tts, x) }))]} />
     </div>
   </details>
   {/if}

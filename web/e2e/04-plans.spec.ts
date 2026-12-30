@@ -47,7 +47,7 @@ test('plans: import from HA, icon row above two plans, plan items control device
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Importă din Home Assistant' }).click();
     await expect(dialog.getByText('GoogleHub')).toBeVisible();
-    await expect(dialog.getByText('Imaginea nu e în /local/ sau e SVG')).toHaveCount(2); // external URL and SVG are refused up front
+    await expect(dialog.getByText('Imaginea nu poate fi importată')).toHaveCount(2); // external URL and SVG are refused up front
     const imports = dialog.getByRole('button', { name: 'Importă', exact: true });
     await imports.nth(0).click();
     await expect(dialog.getByRole('status')).toContainText('Importat');

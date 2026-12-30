@@ -106,7 +106,7 @@
               <input class="fh-input" type="text" maxlength="40" value={names[key(s, i)] ?? stem(c.image, i)} aria-label={t('plans.name')}
                 oninput={(ev) => (names[key(s, i)] = ev.currentTarget.value)} />
             {:else}<strong>{stem(c.image, i)}</strong>{/if}
-            <small>{c.image ?? '–'} · {t('plans.elementCount', { n: c.elements })}</small>
+            <small>{t('plans.elementCount', { n: c.elements })}</small>
           </div>
           {#if importable(c.image)}
             <button type="button" class="fh-btn" onclick={() => importCard(s, i)}>{t('plans.import')}</button>
