@@ -1,6 +1,7 @@
 <script lang="ts">
   // Edit mode: create a page (id null) or rename / re-icon one; a page the family created can also be deleted.
   // COMPLIANCE: the name is a short tab title typed by the family (settings only, see lib/pages.svelte.ts).
+  import { TwoTap } from '../lib/confirm.svelte';
   import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { t } from '../lib/i18n.svelte';
@@ -17,7 +18,7 @@
   let icon = $state(untrack(() => (id ? pageIconKey(id) : 'heart')));
   let busy = $state(false);
   let error = $state('');
-  let armed = $state(false);
+  const armed = new TwoTap();
 
   // A built-in page may keep its normal name (empty field); a new or custom page needs one.
   const needsName = $derived(!builtin);
@@ -56,11 +57,7 @@
 
   async function remove(): Promise<void> {
     if (!id) return;
-    if (!armed) {
-      armed = true;
-      setTimeout(() => (armed = false), 4000);
-      return;
-    }
+    if (!armed.confirm()) return;
     busy = true;
     const ok = await deletePage(id);
     busy = false;
@@ -92,7 +89,7 @@
 
       <div class="actions">
         {#if id && isCustom(id)}
-          <button type="button" class="fh-btn danger" class:armed onclick={remove} disabled={busy}>{armed ? t('pages.deleteSure') : t('pages.delete')}</button>
+          <button type="button" class="fh-btn danger" class:armed={armed.is()} onclick={remove} disabled={busy}>{armed.is() ? t('pages.deleteSure') : t('pages.delete')}</button>
         {:else if builtin && stored}
           <button type="button" class="fh-btn" onclick={reset} disabled={busy}>{t('pages.reset')}</button>
         {/if}

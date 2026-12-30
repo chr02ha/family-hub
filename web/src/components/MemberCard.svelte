@@ -93,6 +93,7 @@
      the check mark in front. */
   .alldone {
     font-weight: 700;
+    white-space: nowrap;
   }
   .alldone::before {
     content: '✓ ';
@@ -110,14 +111,17 @@
     line-height: 0.9;
   }
   .week {
+    /* In narrow columns the dots shrink, so "all done" stays on one line. */
+    min-width: 0;
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.25rem;
   }
   .week i {
-    width: 0.7rem;
-    height: 0.7rem;
+    width: 0.75rem;
+    min-width: 0;
+    aspect-ratio: 1;
     border-radius: 50%;
     background: color-mix(in srgb, var(--on-hero) 18%, transparent);
   }
@@ -182,7 +186,7 @@
     font-size: var(--fs-md);
   }
   /* Phones: 1rem = 12.5px, the points button needs its own 44 px width. */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .points {
       min-width: var(--tap);
     }

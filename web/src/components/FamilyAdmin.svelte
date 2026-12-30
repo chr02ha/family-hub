@@ -49,7 +49,6 @@
   const when = formatDateTimeShort;
 </script>
 
-{#if error}<p class="fh-err" role="alert">{error}</p>{/if}
 {#if !data}
   <p class="fh-note">…</p>
 {:else if edit?.kind === 'member'}
@@ -114,6 +113,7 @@
     <AutoTicksAdmin fam={data} />
   {/if}
 {/if}
+{#if error}<p class="fh-err" role="alert">{error}</p>{/if}
 
 <style>
   .dot {

@@ -64,7 +64,7 @@ test('device tiles: they fill the block, an item can be made large, the player s
     expect(d.bindings.find((b) => b.group_id === g.id && b.entity_id === 'light.living')?.size).toBe('l');
 
     // Arrange mode: "Fill the space" grows the page's block over the empty cells around it (saved).
-    await page.getByRole('button', { name: /Aranjează zonele/ }).first().click();
+    await page.getByRole('button', { name: /Aranjează widgeturile/ }).first().click();
     const before = (await page.locator(`[data-block="${block}"]`).boundingBox())!;
     await page.getByRole('button', { name: 'Umple spațiul' }).click();
     await expect.poll(async () => (await page.locator(`[data-block="${block}"]`).boundingBox())!.width * (await page.locator(`[data-block="${block}"]`).boundingBox())!.height)

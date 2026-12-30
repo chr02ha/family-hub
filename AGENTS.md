@@ -20,7 +20,7 @@ Read this first at the start of a coding session. Use the linked source document
   dropdowns for long choices, no wasted space. See [design principles](docs/ui-components.md#design-principles).
 - The browser talks only to the Family Hub backend. The backend owns the HA token, validates every request, and exposes only the fixed service allowlist or narrower purpose-built routes.
 - Never send raw HA attributes or credentials to the browser. Preserve actor checks, entity binding checks, input bounds, CSRF and host checks.
-- Keep both locale files in sync: `web/src/locales/ro.json` and `web/src/locales/en.json`. Use the existing translation and date/time helpers.
+- Keep `translations/en.json` and `translations/ro.json` in sync (other languages: [translations/README.md](translations/README.md)). Use the existing translation and date/time helpers.
 - Backend TypeScript runs through Node's built-in type stripping. Keep to its supported syntax; use `import type` and `.ts` import extensions.
 - Database migrations are append-only. Never edit or renumber an applied migration.
 - Treat the app tag as the app version source. The add-on has a separate manifest version that must be synced before Supervisor can offer the new version.

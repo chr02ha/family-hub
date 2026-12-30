@@ -1,6 +1,7 @@
 <script lang="ts">
   // Edit mode: one item of a device widget: name, icon, name on the wall, sensor as value or chart, remove (two taps).
   // SECURITY: admin session; the server validates every field (bindings.ts) and refuses charts for non-sensors.
+  import { TwoTap } from '../lib/confirm.svelte';
   import LoadError from './LoadError.svelte';
   import { api } from '../lib/api';
   import { dash, displayName, loadDashboard, type DashBinding } from '../lib/dashboard.svelte';
@@ -50,7 +51,7 @@
     if (isCamera) loadCompanions();
   });
   const entOpts = (l: Ent[]) => [{ value: '', label: '—' }, ...l.map((e) => ({ value: e.entity_id, label: e.name, sub: e.entity_id }))];
-  let sure = $state(false);
+  const sure = new TwoTap();
   let error = $state('');
   const entity = $derived(dash.entities[binding.entity_id]);
   const isSensor = $derived(binding.kind === 'sensor');
@@ -75,10 +76,7 @@
     }
   }
   async function remove(): Promise<void> {
-    if (!sure) {
-      sure = true;
-      return;
-    }
+    if (!sure.confirm()) return;
     try {
       await api(`/admin/bindings/${binding.id}`, { method: 'DELETE', body: {} });
       await Promise.all([loadDashboard(), loadStats()]);
@@ -146,7 +144,7 @@
   </div>
   <div class="fh-row actions">
     <button type="button" class="fh-btn primary" onclick={save}>{t('plans.save')}</button>
-    <button type="button" class="fh-btn danger" class:armed={sure} onclick={remove}>{sure ? t('groups.removeSure') : t('groups.removeItem')}</button>
+    <button type="button" class="fh-btn danger" class:armed={sure.is()} onclick={remove}>{sure.is() ? t('groups.removeSure') : t('groups.removeItem')}</button>
   </div>
   {#if error}<p class="fh-err" role="alert">{error}</p>{/if}
 </SheetFrame>

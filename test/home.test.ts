@@ -68,6 +68,12 @@ test('home features end to end: views, list checks, companions, rooms, valves, a
       if (d.entities['vacuum.robot'].state_text) break;
       await new Promise((r) => setTimeout(r, 100));
     }
+    // The assertions below read Romanian state names. Switch once the first (English) load is done.
+    await settings({ language: 'ro' });
+    for (let i = 0; i < 30 && d.entities['vacuum.robot'].state_text !== 'Andocat'; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      d = await j(await fetch(`${s.base}/api/dashboard`));
+    }
     const vac = d.entities['vacuum.robot'];
     assert.equal(vac.state_text, 'Andocat');
     assert.deepEqual(vac.rooms, [{ id: 1, name: 'Bucătărie' }, { id: 2, name: 'Living' }]);

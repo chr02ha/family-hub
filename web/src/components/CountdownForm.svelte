@@ -2,6 +2,7 @@
   // Create / edit / delete a countdown (Admin → Agenda, or the dashboard in edit mode).
   // COMPLIANCE: the title is a short label typed by a parent (family personal data); stored in our DB
   // only, never logged. A countdown keeps a date, an optional time of day and a display unit.
+  import { TwoTap } from '../lib/confirm.svelte';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import DatePicker from './DatePicker.svelte';
@@ -23,7 +24,7 @@
   let unit = $state<CountdownUnit>(init?.unit ?? 'days');
   let member = $state<number | null>(init?.member_id ?? null);
   let error = $state('');
-  let armed = $state(false);
+  const armed = new TwoTap();
 
   // A countdown in hours/minutes/seconds is only meaningful with a time of day (default 18:00).
   function setUnit(u: CountdownUnit): void {
@@ -44,10 +45,7 @@
   }
   async function remove(): Promise<void> {
     if (!init) return;
-    if (!armed) {
-      armed = true;
-      return;
-    }
+    if (!armed.confirm()) return;
     try {
       await api(`/admin/countdowns/${init.id}`, { method: 'DELETE' });
       ondone();
@@ -90,7 +88,7 @@
 <div class="fh-row gap">
   <button type="button" class="fh-btn primary" disabled={!date || !title.trim() || (timed && !clock)} onclick={save}>{t('familyAdmin.save')}</button>
   <button type="button" class="fh-btn" onclick={ondone}>{t('familyAdmin.cancel')}</button>
-  {#if init}<button type="button" class="fh-btn danger" class:armed onclick={remove}>{armed ? t('familyAdmin.deleteConfirm') : t('familyAdmin.delete')}</button>{/if}
+  {#if init}<button type="button" class="fh-btn danger" class:armed={armed.is()} onclick={remove}>{armed.is() ? t('familyAdmin.deleteConfirm') : t('familyAdmin.delete')}</button>{/if}
 </div>
 
 <style>

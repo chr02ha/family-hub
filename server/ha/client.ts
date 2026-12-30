@@ -232,6 +232,13 @@ export class HaClient extends EventEmitter {
     return out;
   }
 
+  /** HA's configured time zone (get_config), read-only; nothing else of the configuration is kept. */
+  async timeZone(): Promise<string | null> {
+    if (!this.connected) throw new Error('ha_not_connected');
+    const res = (await this.#request({ type: 'get_config' })) as { time_zone?: unknown } | null;
+    return typeof res?.time_zone === 'string' ? res.time_zone : null;
+  }
+
   /** Names of the phone notification services (`notify.mobile_app_*`), read-only, for the Admin choice. */
   async notifyServices(): Promise<string[]> {
     if (!this.connected) throw new Error('ha_not_connected');

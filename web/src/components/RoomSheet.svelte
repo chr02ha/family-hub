@@ -3,6 +3,7 @@
   // and its rectangle in % of the plan image (sliders: drawing on a small plan by finger is imprecise).
   // SECURITY: admin session; the server validates every field and accepts only sensors the picker offers.
   // COMPLIANCE: a room name describes the home's layout (e.g. "Ana's room"); first names only, kept with the plan.
+  import { TwoTap } from '../lib/confirm.svelte';
   import { api } from '../lib/api';
   import { canType } from '../lib/keyboard.svelte';
   import { loadDashboard, type Plan, type PlanRoom } from '../lib/dashboard.svelte';
@@ -24,7 +25,7 @@
   let hum = $state<string | null>(init?.hum_entity ?? null);
   let catalog = $state<CatEntity[]>([]);
   let error = $state('');
-  let sure = $state(false);
+  const sure = new TwoTap();
 
   $effect(() => {
     api<{ entities: CatEntity[] }>('/admin/catalog')
@@ -59,10 +60,7 @@
   }
   async function remove(): Promise<void> {
     if (!init) return;
-    if (!sure) {
-      sure = true;
-      return;
-    }
+    if (!sure.confirm()) return;
     try {
       await api(`/admin/plans/${plan.id}/rooms/${init.id}`, { method: 'DELETE', body: {} });
       await loadDashboard();
@@ -98,7 +96,7 @@
   {#if error}<p class="fh-error" role="alert">{error}</p>{/if}
   <div class="fh-row actions">
     <button type="button" class="fh-btn primary" onclick={save}>{t('plans.save')}</button>
-    {#if init}<button type="button" class="fh-btn danger" class:armed={sure} onclick={remove}>{sure ? t('plans.roomDeleteSure') : t('plans.roomDelete')}</button>{/if}
+    {#if init}<button type="button" class="fh-btn danger" class:armed={sure.is()} onclick={remove}>{sure.is() ? t('plans.roomDeleteSure') : t('plans.roomDelete')}</button>{/if}
   </div>
 </SheetFrame>
 

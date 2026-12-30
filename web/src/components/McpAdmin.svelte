@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TwoTap } from '../lib/confirm.svelte';
   import { api, ApiError } from '../lib/api';
   import { formatDateTimeShort, t } from '../lib/i18n.svelte';
 
@@ -44,7 +45,7 @@
   let error = $state('');
   let notice = $state('');
   let token = $state('');
-  let armedId = $state<string | null>(null);
+  const armedId = new TwoTap();
   let copying = $state(false);
 
   async function load(): Promise<void> {
@@ -104,11 +105,7 @@
   }
 
   async function revoke(credential: Credential): Promise<void> {
-    if (armedId !== credential.id) {
-      armedId = credential.id;
-      return;
-    }
-    armedId = null;
+    if (!armedId.confirm(credential.id)) return;
     error = notice = '';
     try {
       await api(`/admin/mcp/credentials/${credential.id}`, { method: 'DELETE' });
@@ -276,8 +273,8 @@
             <small>{credential.scopes.map((scope) => t(scopeOptions.find((option) => option.value === scope)?.label ?? scope)).join(' · ')}</small>
           </div>
           {#if !credential.revoked_at && status(credential) === t('mcp.active')}
-            <button type="button" class="fh-btn danger" class:armed={armedId === credential.id} onclick={() => revoke(credential)}>
-              {t(armedId === credential.id ? 'mcp.confirmRevoke' : 'mcp.revoke')}
+            <button type="button" class="fh-btn danger" class:armed={armedId.is(credential.id)} onclick={() => revoke(credential)}>
+              {t(armedId.is(credential.id) ? 'mcp.confirmRevoke' : 'mcp.revoke')}
             </button>
           {/if}
         </li>

@@ -170,7 +170,7 @@ export class TodoService {
     this.#d.db.prepare("INSERT INTO settings (key, value) VALUES (?, 'true') ON CONFLICT(key) DO NOTHING").run(key);
   }
 
-  async #seedQuotes(language: 'ro' | 'en'): Promise<void> {
+  async #seedQuotes(language: string): Promise<void> {
     // The new entity shows up through state_changed shortly after the config flow.
     for (let i = 0; i < 50 && !this.#stopped && !this.entity('quote'); i++) await new Promise((r) => setTimeout(r, 200));
     if (this.#stopped) return;
@@ -180,9 +180,10 @@ export class TodoService {
       // An interrupted fill (restart, HA hiccup) resumes without duplicates: texts already there are skipped.
       const res = (await this.#d.ha!.todoCommand('todo/item/list', { entity_id: e })) as { items?: unknown };
       const have = new Set(parseItems(res?.items).map((i) => i.summary));
+      const lang = language === 'ro' ? 'ro' : 'en'; // the quotes exist in these two
       for (const q of QUOTES) {
         if (this.#stopped) return;
-        if (!have.has(q[language])) await this.#d.ha!.callService('todo', 'add_item', { item: q[language] }, e);
+        if (!have.has(q[lang])) await this.#d.ha!.callService('todo', 'add_item', { item: q[lang] }, e);
       }
       if (this.#stopped) return;
       // Never again, even if the family empties the list on purpose.

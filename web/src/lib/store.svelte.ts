@@ -36,7 +36,7 @@ export function moduleOfBlock(id: string): ModuleId | null {
 export const nvrReady = (): boolean => moduleOn('nvr') && app.settings.nvr_cameras.length > 0;
 
 export interface Settings {
-  language: 'ro' | 'en';
+  language: string;
   hour_cycle: 'h12' | 'h23';
   accent: string;
   palette: 'light' | 'night' | 'warm' | 'contrast';
@@ -119,13 +119,14 @@ interface Bootstrap {
   admin: boolean;
   /** May change the Home Assistant only settings (ingress, or a screen when the install opted in). */
   full_admin: boolean;
+  mcp_enabled?: boolean;
   pinSet: boolean;
 }
 
 export const app = $state({
   ready: false,
   unpaired: false,
-  settings: { language: 'ro', hour_cycle: 'h23', palette: 'light', accent: 'amber', weather_entity: null, time_zone: 'Europe/Bucharest', mqtt_enabled: true,
+  settings: { language: 'en', hour_cycle: 'h23', palette: 'light', accent: 'amber', weather_entity: null, time_zone: 'Europe/Bucharest', mqtt_enabled: true,
     frame_enabled: true, frame_idle_minutes: 5, frame_interval_s: 30, night_dim: true, night_start: '23:00', night_end: '07:00',
     todo_shopping: null, todo_notes: null, todo_quotes: null, plans_layout: 'side', quote_enabled: true, layout: null, pages_order: [], page_info: [], block_titles: [], agenda_view: 'members', auto_night: false, home_return_minutes: 0, clock_zone2: null, frame_albums: null, frame_on_this_day: true, frame_items: ['weather', 'pinned', 'advent', 'charts'], good_morning: true, radio_presets: [], nvr_cameras: [], nvr_layout: 'all',
     energy: { solar: null, load: null, grid: null, battery_soc: null, battery_power: null, forecast_today: null, forecast_tomorrow: null },
@@ -143,6 +144,8 @@ export const app = $state({
   actor: 'direct' as 'ingress' | 'direct',
   admin: false,
   full: false,
+  /** MCP switched on in the add-on configuration (told to full admins only). */
+  mcpEnabled: false,
   pinSet: false,
   /** i18n key shown once on the PIN pad (e.g. why the admin session ended); '' = none. */
   adminNotice: '',
@@ -156,6 +159,8 @@ export const app = $state({
   page: 'family' as string,
   /** Set by an empty block's "Add" button: App turns edit mode on (asks the PIN on the wall) and clears it. */
   wantEdit: false,
+  /** What an empty block's "Add" opens once edit mode is on. */
+  afterEdit: null as (() => void) | null,
   weather: null as Weather | null,
   now: new Date(),
   /** Bumped on SSE `screens` events so Admin → Screens refreshes live. */
@@ -172,6 +177,7 @@ async function loadBootstrap(): Promise<void> {
   if (!stale('ha', ha)) app.haConnected = b.ha.connected;
   app.actor = b.actor;
   app.full = b.full_admin;
+  app.mcpEnabled = b.mcp_enabled === true;
   app.pinSet = b.pinSet;
   app.admin = b.actor === 'ingress' || hasAdminToken();
 }

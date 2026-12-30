@@ -1,14 +1,24 @@
-import ro from '../locales/ro.json';
-import en from '../locales/en.json';
 import { app } from './store.svelte';
 
 type Dict = Record<string, string>;
-const catalogs: Record<'ro' | 'en', Dict> = { ro, en };
+// Every file in translations/ is a language: the file name is its code (see translations/README.md).
+const files = import.meta.glob<Dict>('../../../translations/*.json', { eager: true, import: 'default' });
+const catalogs: Record<string, Dict> = Object.fromEntries(Object.entries(files).map(([path, dict]) => [path.slice(path.lastIndexOf('/') + 1, -'.json'.length), dict]));
+const en: Dict = catalogs.en!;
+const current = (): Dict => catalogs[app.settings.language] ?? en;
+
+/** The languages offered in Settings, each named in its own language. */
+export const LANGUAGES = Object.entries(catalogs)
+  .map(([code, dict]) => ({ code, name: dict._language ?? code }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+/** Letter rows of the on-screen keyboard for the current language. */
+export const keyboardRows = (): string[][] => (current()._keyboard ?? en._keyboard!).split(' ').map((row) => [...row]);
 
 // Reading app.settings.language inside a template expression makes the UI re-render
 // when the language changes in Admin.
 export function t(key: string, params: Record<string, string | number> = {}): string {
-  const s = catalogs[app.settings.language][key] ?? catalogs.en[key] ?? key;
+  const s = current()[key] ?? en[key] ?? key;
   return s.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? ''));
 }
 
@@ -18,13 +28,14 @@ export function t(key: string, params: Record<string, string | number> = {}): st
  */
 export function tn(key: string, n: number, params: Record<string, string | number> = {}): string {
   const cat = new Intl.PluralRules(locale()).select(n);
-  const cats = catalogs[app.settings.language];
+  const cats = current();
   const k = `${key}.${cat}` in cats ? `${key}.${cat}` : `${key}.other`;
   return t(k, { n, ...params });
 }
 
-function locale(): string {
-  return app.settings.language === 'ro' ? 'ro-RO' : 'en-GB';
+/** BCP 47 locale for dates and numbers. */
+export function locale(): string {
+  return current()._locale ?? 'en-GB';
 }
 
 function hourCycle(): 'h12' | 'h23' {

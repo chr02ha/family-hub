@@ -143,9 +143,9 @@ test('every widget can be added to any page: empty energy widget on Notes, confi
     const pencil = page.locator('.tools button.pen');
     await pencil.click();
     if (isKiosk(info)) await typePin(page, ensureKioskPin());
-    await page.getByRole('button', { name: /Aranjează zonele/ }).first().click();
-    await page.getByRole('button', { name: 'Widgeturi' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Widgeturi' });
+    await page.getByRole('button', { name: /Aranjează widgeturile/ }).first().click();
+    await page.getByRole('button', { name: 'Widgeturi', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Widgeturi', exact: true });
     // Listed even without content: energy, car (no sensors yet), countdowns, "anyone" chores (other pages: chosen in the list).
     const fromPage = async (name: string): Promise<void> => {
       await sheet.getByRole('button', { name: /^Din altă pagină:/ }).click();
@@ -160,7 +160,7 @@ test('every widget can be added to any page: empty energy widget on Notes, confi
     await sheet.getByRole('switch', { name: 'Energie' }).click();
     await expect(sheet.getByRole('switch', { name: 'Energie' })).toHaveAttribute('aria-checked', 'true');
     await closeSheet(page);
-    await page.getByRole('button', { name: /Aranjează zonele/ }).first().click(); // arranging off: contents react again
+    await page.getByRole('button', { name: /Aranjează widgeturile/ }).first().click(); // arranging off: contents react again
     const w = page.locator('[data-block="home.energy"]');
     await expect(w).toContainText('Niciun senzor ales');
     // The same pencil as every widget: title, its own settings (sensors, with search), hide.

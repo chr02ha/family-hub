@@ -24,7 +24,6 @@ test/                            backend tests (node:test)
 web/                             Svelte 5 + Vite SPA, relative URLs (works under Home Assistant Ingress)
   src/components/                UI components
   src/lib/                       stores, API client, i18n, layout engine, gestures
-  src/locales/                   ro.json, en.json (flat keys, identical key sets)
   src/styles/                    tokens.css (palettes and design tokens), base.css, forms.css
   e2e/                           Playwright end-to-end tests against the fake Home Assistant
 tools/                           ha-probe.mjs (read-only check of a real HA), ui-perf.mjs (speed budget)

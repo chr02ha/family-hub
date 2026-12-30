@@ -54,9 +54,15 @@ export async function typePin(page: Page, pin: string): Promise<void> {
 /** Opens the admin sheet; on the kiosk it logs in with the PIN first. */
 export async function openAdmin(page: Page, info: TestInfo): Promise<void> {
   // Not in edit mode: there the settings button gives its place to "arrange".
-  await page.locator('.tools').getByRole('button', { name: 'Administrare' }).click();
+  await page.locator('.tools').getByRole('button', { name: 'Setări', exact: true }).click();
   if (isKiosk(info)) await typePin(page, ensureKioskPin());
-  await expect(page.getByRole('dialog').getByRole('heading', { name: /Administrare|Admin/ })).toBeVisible();
+  else {
+    // With no PIN yet, the settings first ask for one.
+    const later = page.getByRole('dialog').getByRole('button', { name: 'Nu acum' });
+    await expect(later.or(page.getByRole('dialog').getByRole('heading', { name: /Setări|Settings/ }))).toBeVisible();
+    if (await later.isVisible()) await later.click();
+  }
+  await expect(page.getByRole('dialog').getByRole('heading', { name: /Setări|Settings/ })).toBeVisible();
   await expect(page.getByRole('dialog').locator('.tabs:visible, .mobile-tabs select:visible')).toBeVisible();
 }
 

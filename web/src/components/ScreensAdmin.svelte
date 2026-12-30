@@ -1,5 +1,6 @@
 <script lang="ts">
   // Admin: paired screens (remove = that screen loses access at once) and approval by typed code.
+  import { TwoTap } from '../lib/confirm.svelte';
   import { api, ApiError } from '../lib/api';
   import { formatDateTimeShort, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -16,7 +17,7 @@
   let screens = $state<Screen[]>([]);
   let code = $state('');
   let name = $state('');
-  let armed = $state<number | null>(null);
+  const armed = new TwoTap();
   let renaming = $state<number | null>(null);
   let draft = $state('');
   let message = $state('');
@@ -62,11 +63,7 @@
   }
 
   async function remove(s: Screen): Promise<void> {
-    if (armed !== s.id) {
-      armed = s.id;
-      return;
-    }
-    armed = null;
+    if (!armed.confirm(s.id)) return;
     error = message = '';
     try {
       await api(`/admin/screens/${s.id}`, { method: 'DELETE' });
@@ -105,11 +102,11 @@
           <small>{s.address} · {t('screens.seen', { when: formatDateTimeShort(s.last_seen_at) })}</small>
         </span>
         <span class="fh-row">
-        <button type="button" class="fh-btn" onclick={() => ((renaming = s.id), (draft = s.name), (armed = null))}
+        <button type="button" class="fh-btn" onclick={() => ((renaming = s.id), (draft = s.name), (armed.reset()))}
           aria-label={t('screens.renameName', { name: s.name })}>{t('screens.rename')}</button>
-        <button type="button" class="fh-btn danger" class:armed={armed === s.id} onclick={() => remove(s)}
-          aria-label={t(armed === s.id ? 'screens.confirmName' : 'screens.removeName', { name: s.name })}>
-          {t(armed === s.id ? 'screens.confirm' : 'screens.remove')}
+        <button type="button" class="fh-btn danger" class:armed={armed.is(s.id)} onclick={() => remove(s)}
+          aria-label={t(armed.is(s.id) ? 'screens.confirmName' : 'screens.removeName', { name: s.name })}>
+          {t(armed.is(s.id) ? 'screens.confirm' : 'screens.remove')}
         </button>
         </span>
         {/if}

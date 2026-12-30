@@ -102,7 +102,7 @@ test('small clock and tool buttons: 6 x 2 each, buttons whole and touchable, als
     const time = (await page.locator('[data-block="clock"] .time').first().boundingBox())!;
     expect(time.y + time.height).toBeLessThanOrEqual(clock.y + clock.height + 1);
     await page.locator('.tools button.pen').click();
-    await page.getByRole('button', { name: /Aranjează zonele/ }).first().click();
+    await page.getByRole('button', { name: /Aranjează widgeturile/ }).first().click();
     await expect(page.locator('[data-block="tools"] button.tool')).toHaveCount(4); // widgets, fill the space, done, +
     await page.waitForTimeout(300);
     await check();
