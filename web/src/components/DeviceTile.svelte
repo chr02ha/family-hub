@@ -8,7 +8,8 @@
   import { longpress } from '../lib/longpress';
   import { hasHistory, holdFor, openHistory } from '../lib/moreinfo.svelte';
 
-  let { binding, ondim }: { binding: DashBinding; ondim: (entityId: string) => void } = $props();
+  // onpress replaces the default tap (the plan's room board keeps each item's own tap setting).
+  let { binding, ondim, onpress }: { binding: DashBinding; ondim: (entityId: string) => void; onpress?: (() => void) | undefined } = $props();
 
   const e = $derived(dash.entities[binding.entity_id]);
   const toggles = $derived(TOGGLES.includes(binding.kind ?? ''));
@@ -25,6 +26,7 @@
   );
 
   function toggle(): void {
+    if (onpress) return onpress();
     // A sensor has nothing to switch: a tap shows its history (long press does it on everything).
     if (!toggles && hasHistory(binding.entity_id)) return openHistory(binding.entity_id);
     if (unavailable || !toggles) return;

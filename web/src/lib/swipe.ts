@@ -1,13 +1,15 @@
-// Horizontal swipes change tabs; vertical swipes at the page boundary move between mobile sections.
-// Native scrolling stays in charge until the page reaches its top or bottom. Nested scroll areas keep their own gesture.
+// Horizontal swipes change tabs. A vertical swipe or wheel at a scroll edge may flip a floor plan, never change the page;
+// an optional pull-to-refresh callback handles downward pulls at the top. Nested scroll areas keep their own gesture.
 import type { Action } from 'svelte/action';
 
 export interface SwipeOptions {
   enabled: boolean;
   /** -1 = previous page (finger moved right), 1 = next page (finger moved left). */
   onswipe: (dir: -1 | 1) => void;
-  /** -1 = previous section at the top, 1 = next section at the bottom. */
-  onvertical?: (dir: -1 | 1) => boolean | void;
+  /** Flips a floor plan: -1 = swiped down at the top, 1 = swiped up at the bottom. True when it did something. */
+  onvertical?: (dir: -1 | 1, target: Element) => boolean | void;
+  /** Optional pull-to-refresh handler when pulling down from the top of the page. */
+  onpullrefresh?: () => void;
 }
 
 const OWN_GESTURE = 'input, textarea, select, [role="slider"], [role="dialog"], [data-sort-handle], [data-noswipe], .gh, nav.pages';
@@ -19,7 +21,7 @@ const HORIZ_RATIO = 1.35;
 const VERT_RATIO = 1.35;
 const SCROLL_DRIFT_MAX = 12;
 
-type ScrollEdges = { top: boolean; bottom: boolean };
+type ScrollEdges = { top: boolean; bottom: boolean; scrollTop: number };
 type Start = {
   x: number;
   y: number;
@@ -29,6 +31,8 @@ type Start = {
   scrollTop: number;
   axis: 'x' | 'y' | null;
   target: Element;
+  atTop: boolean;
+  vScroller: HTMLElement | null;
   edges: ScrollEdges | null;
 };
 
@@ -49,15 +53,15 @@ function scrollsSideways(el: Element | null, root: Element): boolean {
   return false;
 }
 
-function hasNestedVerticalScroller(el: Element | null, root: Element): boolean {
+function findNestedVerticalScroller(el: Element | null, root: Element): HTMLElement | null {
   for (let e = el; e && e !== root; e = e.parentElement) {
-    if (e === document.body || e === document.documentElement) continue;
+    if (!(e instanceof HTMLElement) || e === document.body || e === document.documentElement) continue;
     if (e.scrollHeight > e.clientHeight + OVERFLOW_EPS) {
       const oy = getComputedStyle(e).overflowY;
-      if (oy === 'auto' || oy === 'scroll') return true;
+      if (oy === 'auto' || oy === 'scroll') return e;
     }
   }
-  return false;
+  return null;
 }
 
 function scrollTopNow(): number {
@@ -65,13 +69,18 @@ function scrollTopNow(): number {
   return Math.max(root.scrollTop, document.body.scrollTop, window.scrollY);
 }
 
-function pageEdges(): ScrollEdges {
+function scrollerEdges(sc: HTMLElement | null): ScrollEdges {
+  if (sc) {
+    const top = sc.scrollTop;
+    const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
+    return { scrollTop: top, top: top <= EDGE_EPS, bottom: max <= EDGE_EPS || top >= max - EDGE_EPS };
+  }
   const root = document.scrollingElement ?? document.documentElement;
   const top = scrollTopNow();
   const viewportH = Math.max(window.innerHeight, root.clientHeight);
   const height = Math.max(root.scrollHeight, document.body.scrollHeight);
   const max = Math.max(0, height - viewportH);
-  return { top: top <= EDGE_EPS, bottom: max <= EDGE_EPS || top >= max - EDGE_EPS };
+  return { scrollTop: top, top: top <= EDGE_EPS, bottom: max <= EDGE_EPS || top >= max - EDGE_EPS };
 }
 
 export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
@@ -83,6 +92,8 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
     start = null;
     const el = target instanceof Element ? target : null;
     if (!opts.enabled || !el || ownGesture(el, node) || scrollsSideways(el, node)) return;
+    const nested = opts.onvertical ? findNestedVerticalScroller(el, node) : null;
+    const allowEdges = !!opts.onvertical && (!nested || nested.hasAttribute('data-rooms-scroll'));
     start = {
       x,
       y,
@@ -92,7 +103,9 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       scrollTop: scrollTopNow(),
       axis: null,
       target: el,
-      edges: opts.onvertical && !hasNestedVerticalScroller(el, node) ? pageEdges() : null,
+      atTop: !!opts.onpullrefresh && !findNestedVerticalScroller(el, node) && scrollTopNow() <= EDGE_EPS,
+      vScroller: nested,
+      edges: allowEdges ? scrollerEdges(nested) : null,
     };
   };
   const end = (x: number, y: number, fromCancel = false): void => {
@@ -111,11 +124,12 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       opts.onswipe(dx < 0 ? 1 : -1);
       return;
     }
-    if (fromCancel) return;
+    if (fromCancel || scrollDelta > EDGE_EPS || Math.abs(dy) < min || Math.abs(dy) < Math.abs(dx) * VERT_RATIO) return;
     const edges = s.edges;
-    if (!edges || scrollDelta > EDGE_EPS || Math.abs(dy) < min || Math.abs(dy) < Math.abs(dx) * VERT_RATIO) return;
-    // At the bottom, an upward finger motion asks for the next page; at the top, downward asks for the previous one.
-    if ((dy < 0 && edges.bottom) || (dy > 0 && edges.top)) opts.onvertical?.(dy < 0 ? 1 : -1);
+    const inner = edges ? Math.abs(scrollerEdges(s.vScroller).scrollTop - edges.scrollTop) : 0;
+    // At the bottom, an upward finger motion flips the plan; at the top, downward flips it back.
+    if (edges && inner <= EDGE_EPS && ((dy < 0 && edges.bottom) || (dy > 0 && edges.top)) && opts.onvertical?.(dy < 0 ? 1 : -1, s.target)) return;
+    if (dy > 0 && s.atTop) opts.onpullrefresh?.();
   };
 
   const touchstart = (e: TouchEvent): void => {
@@ -153,11 +167,13 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       return;
     }
     const el = e.target instanceof Element ? e.target : null;
-    if (!el || ownGesture(el, node) || scrollsSideways(el, node) || hasNestedVerticalScroller(el, node)) return;
-    const edges = pageEdges();
+    if (!el || ownGesture(el, node) || scrollsSideways(el, node)) return;
+    const nested = findNestedVerticalScroller(el, node);
+    if (nested && !nested.hasAttribute('data-rooms-scroll')) return;
+    const edges = scrollerEdges(nested);
     const dir: -1 | 1 = e.deltaY > 0 ? 1 : -1;
     if ((dir === 1 && edges.bottom) || (dir === -1 && edges.top)) {
-      const handled = opts.onvertical(dir);
+      const handled = opts.onvertical(dir, el);
       if (handled !== false) {
         e.preventDefault();
         wheelLockedUntil = Date.now() + 450;
