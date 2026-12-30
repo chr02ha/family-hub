@@ -77,7 +77,9 @@ async function touchGesture(
 
 test('mobile swipe: thumb arc, touchcancel recovery, edge-back guard, pinch-zoom, and root overscroll containment', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 874 });
+  const bootstrap = page.waitForResponse((response) => response.url().includes('/api/bootstrap') && response.ok());
   await page.goto('./');
+  await bootstrap; // Wait for persisted page order and settings before reading or clicking tabs.
   const names = (await page.locator('nav.pages .tabbtn').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')?.trim() ?? '')));
   expect(names.length).toBeGreaterThan(1);
   const firstName = names[0]!;
