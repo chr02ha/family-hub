@@ -821,7 +821,8 @@
   }
   /* Edit mode: a slim grip inside the pill (2.8rem wide = 45 px) instead of a separate box. */
   .grip {
-    width: var(--tap-sm);
+    width: max(2.75rem, var(--tap-sm));
+    min-width: 2.75rem;
     margin-right: -0.9rem;
     display: grid;
     place-items: center;
