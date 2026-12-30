@@ -87,11 +87,7 @@
 </script>
 
 {#if fam.loaded && (!b || b.members.length === 0)}
-  <section class="empty">
-    <h1>{t('family.emptyTitle')}</h1>
-    <p>{t('family.emptyBody')}</p>
-    <button type="button" class="fh-btn primary" onclick={onadmin}>{t('admin.open')}</button>
-  </section>
+  <EmptyState title={t('family.emptyTitle')} text={t('family.emptyBody')} icon="mdi:account-group-outline" button={{ label: t('admin.open'), onclick: onadmin }} />
 {:else if b && part === 'members'}
   <div class="board">
     <header class="top">
@@ -464,18 +460,6 @@
   .by {
     padding-left: 0.6rem;
     font-size: var(--fs-xs);
-    color: var(--ink-soft);
-  }
-  .empty {
-    max-width: 44rem;
-    margin: 2rem auto 0;
-    text-align: center;
-  }
-  .empty h1 {
-    margin-bottom: 1rem;
-  }
-  .empty p {
-    font-size: var(--fs-md);
     color: var(--ink-soft);
   }
   /* Centered with margin auto, never translate(-50%): half-pixel text is blurry. */

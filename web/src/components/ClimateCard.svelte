@@ -1,6 +1,6 @@
 <script lang="ts">
   import { control, dash, displayName, type DashBinding } from '../lib/dashboard.svelte';
-  import { t } from '../lib/i18n.svelte';
+  import { t, formatNumber } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
 
   let { binding }: { binding: DashBinding } = $props();
@@ -20,7 +20,7 @@
     return label === key ? '' : label; // unknown HA action: show nothing rather than a raw key
   });
 
-  const decimal = (): string => (app.settings.language === 'ro' ? ',' : '.');
+  const decimal = (): string => formatNumber(1.5).charAt(1);
 
   function bump(dir: 1 | -1): void {
     if (target === null || !e) return;

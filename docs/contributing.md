@@ -56,7 +56,7 @@ requires an integration check and a separate test environment is available.
 | Svelte or TypeScript | `cd web && npm run check` | `cd web && npm run build` |
 | API, interaction, or responsive layout | focused spec, e.g. `cd web && npx playwright test e2e/04-plans.spec.ts` | `cd web && npx playwright test` and `npm run e2e:ui-audit` |
 | UI appearance | `cd web && npx playwright test e2e/10-quality.spec.ts` | full E2E suite and review all changed screenshots |
-| Copy or locale strings | compare `web/src/locales/ro.json` and `en.json` keys | `cd web && npm run check` plus relevant E2E coverage |
+| Copy or locale strings | `npm test` (checks every file in `translations/`) | `cd web && npm run check` plus relevant E2E coverage |
 | Docs only | `git diff --check` and inspect links / commands | no application test is needed |
 
 Playwright starts its own fake HA and backends. Its configured ports are 8223, 8199, and 8200; stop conflicting local
@@ -84,7 +84,7 @@ field. Store only the minimum household data and document its purpose with a `CO
 
 ### Add user-facing text
 
-Use `t()` and add the same key to `web/src/locales/ro.json` and `web/src/locales/en.json`. Use `tn()` for counted copy
+Use `t()` and add the same key to `translations/en.json` and `translations/ro.json`. Use `tn()` for counted copy
 with `.one`, `.few`, and `.other` variants. Format dates and numbers through the existing i18n helpers so family
 language, timezone, and hour-cycle settings apply.
 

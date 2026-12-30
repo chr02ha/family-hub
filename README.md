@@ -34,7 +34,7 @@ docker compose up -d --build
 ### Pairing screens
 
 A browser that opens the direct port sees only a QR code and a short code until a parent approves it: scan the QR with
-a phone and enter the parent PIN, or type the code in Home Assistant under Admin → General → Screens (create the PIN
+a phone and enter the parent PIN, or type the code in Home Assistant under Settings → System → Screens (create the PIN
 there first). Screens stay paired until removed from that list. Wrong PINs lock the address for 15 minutes after 10
 tries, each lock twice as long (app options `pin_*`); HTTPS for the direct port is optional (`ssl`, or `SSL_CERT` +
 `SSL_KEY` standalone). After updating from a version without pairing, every
@@ -63,6 +63,10 @@ documented in [docs/ui-testing.md](docs/ui-testing.md).
 Contributor and operations runbooks are in [docs/contributing.md](docs/contributing.md) and
 [docs/operations.md](docs/operations.md). The component rules are in [docs/ui-components.md](docs/ui-components.md).
 Maintainer release steps are in [docs/release-process.md](docs/release-process.md); future coding sessions should start at [AGENTS.md](AGENTS.md).
+
+## Translations
+
+Family Hub speaks English and Romanian. To add a language, copy `translations/en.json` and translate it: see [translations/README.md](translations/README.md).
 
 ## Privacy
 

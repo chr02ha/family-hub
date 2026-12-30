@@ -36,7 +36,7 @@ export function moduleOfBlock(id: string): ModuleId | null {
 export const nvrReady = (): boolean => moduleOn('nvr') && app.settings.nvr_cameras.length > 0;
 
 export interface Settings {
-  language: 'ro' | 'en';
+  language: string;
   hour_cycle: 'h12' | 'h23';
   accent: string;
   palette: 'light' | 'night' | 'warm' | 'contrast';

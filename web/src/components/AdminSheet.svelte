@@ -3,7 +3,7 @@
   import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
-  import { t } from '../lib/i18n.svelte';
+  import { LANGUAGES, t } from '../lib/i18n.svelte';
   import { app, moduleOn, endKioskSession, loadWeather, loginWithPin, refreshBootstrap, setAdminSession, type Settings } from '../lib/store.svelte';
   import PlansAdmin from './PlansAdmin.svelte';
   import AgendaAdmin from './AgendaAdmin.svelte';
@@ -313,15 +313,18 @@
       <!-- Screen: one row per setting, label left, control right; dropdowns for long lists, switches for on/off.
            Widgets are chosen on the screen (pencil -> arrange -> "+"), not here. -->
       <details class="sec" name="adm-screen" open>
-        <summary>{t('admin.secLook')} <span class="sum">{app.settings.language === 'ro' ? 'Română' : 'English'}</span></summary>
+        <summary>{t('admin.secLook')} <span class="sum">{LANGUAGES.find((l) => l.code === app.settings.language)?.name}</span></summary>
         <div class="cols">
       <div class="srow">
         <span class="lbl">{t('admin.language')}</span>
-        <div class="seg">
-          <!-- Language names stay in their own language on purpose (so they are findable in any UI language). -->
-          <button type="button" class:on={app.settings.language === 'ro'} onclick={() => save({ language: 'ro' })}>Română</button>
-          <button type="button" class:on={app.settings.language === 'en'} onclick={() => save({ language: 'en' })}>English</button>
-        </div>
+        <!-- Language names stay in their own language on purpose (so they are findable in any UI language). -->
+        {#if LANGUAGES.length > 4}
+          <Select value={app.settings.language} label={t('admin.language')} search options={LANGUAGES.map((l) => ({ value: l.code, label: l.name }))} onchange={(v) => save({ language: v })} />
+        {:else}
+          <div class="seg">
+            {#each LANGUAGES as l (l.code)}<button type="button" class:on={app.settings.language === l.code} onclick={() => save({ language: l.code })}>{l.name}</button>{/each}
+          </div>
+        {/if}
       </div>
       <div class="srow">
         <span class="lbl">{t('admin.hourCycle')}</span>

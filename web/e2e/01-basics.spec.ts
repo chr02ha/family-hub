@@ -36,7 +36,7 @@ test('ingress: first PIN, mismatch refused, admin opens without PIN', async ({ p
   test.skip(isKiosk(info), 'only ingress can create the first PIN');
   await page.goto('./');
   // The first opening of the settings asks for the PIN.
-  await page.locator('.tools').getByRole('button', { name: 'Administrare' }).click();
+  await page.locator('.tools').getByRole('button', { name: 'Setări', exact: true }).click();
   // SECURITY: random per run, never a fixed PIN in the repo.
   const pin = String(randomInt(100000, 1000000));
   const other = String((Number(pin) + 1) % 1000000).padStart(6, '0');
@@ -81,7 +81,7 @@ test('PIN for both settings and edit on the wall (none on Ingress); in edit mode
   const pin = isKiosk(info) ? ensureKioskPin() : '';
   await page.goto('./');
   const tools = page.locator('.tools');
-  const settings = tools.getByRole('button', { name: 'Administrare' });
+  const settings = tools.getByRole('button', { name: 'Setări', exact: true });
   const pencil = tools.getByRole('button', { name: 'Editează' });
   const pinPrompt = page.getByText('Introdu PIN-ul de părinte');
   // settings: the wall asks the PIN, Ingress opens directly

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
   import { api } from '../lib/api';
   import { ins, loadSeries, loadStats, type Period, type Series, type Tile } from '../lib/insights.svelte';
   import { ordered, sortable } from '../lib/sortable';
@@ -81,11 +82,7 @@
 <!-- Size container: the "auto" layout follows the shape of its grid block (@container below). -->
 <div class="cq" class:more>
 {#if mine.length === 0}
-  <section class="empty">
-    <h1>{t('stats.emptyTitle')}</h1>
-    <p>{t('stats.emptyBody')}</p>
-    <button type="button" class="fh-btn primary" onclick={onadmin}>{t('admin.open')}</button>
-  </section>
+  <EmptyState title={t('stats.emptyTitle')} text={t('stats.emptyBody')} icon="mdi:chart-line" button={{ label: t('admin.open'), onclick: onadmin }} />
 {:else}
   <div
     class="grid {layout}"
@@ -291,21 +288,6 @@
   .value span {
     margin-left: 0.4rem;
     font-size: var(--fs-lg);
-    color: var(--ink-soft);
-  }
-  .empty {
-    max-width: 44rem;
-    margin: 2rem auto 0;
-    text-align: center;
-  }
-  .empty h1 {
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-weight: 400;
-    font-size: var(--fs-2xl);
-  }
-  .empty p {
-    font-size: var(--fs-md);
     color: var(--ink-soft);
   }
   /* Phones (< 768 px, Ingress): one column, the page scrolls (App.svelte). */

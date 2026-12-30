@@ -213,10 +213,9 @@
     {/each}
   </aside>
 {:else if part === 'columns' && ag.loaded && a && a.events.length === 0 && a.countdowns.length === 0}
-  <section class="empty">
-    <h1>{t('agenda.emptyTitle')}</h1>
-    <p>{t('agenda.emptyBody', { tab: agendaTabLabel() })}</p>
-    {#if app.editing}<div class="adds center">{@render adds()}</div>{/if}
+  <section>
+    <EmptyState title={t('agenda.emptyTitle')} text={t('agenda.emptyBody', { tab: agendaTabLabel() })} icon="mdi:calendar-blank-outline" />
+    {#if app.editing}<div class="adds">{@render adds()}</div>{/if}
   </section>
 {:else if part === 'columns' && a}
   <div class="agwrap" class:editing={app.editing}>
@@ -582,21 +581,6 @@
     font-size: var(--fs-sm);
     font-weight: 600;
     overflow-wrap: anywhere;
-  }
-  .empty {
-    max-width: 44rem;
-    margin: 2rem auto 0;
-    text-align: center;
-  }
-  .empty h1 {
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-weight: 400;
-    font-size: var(--fs-2xl);
-  }
-  .empty p {
-    font-size: var(--fs-md);
-    color: var(--ink-soft);
   }
   /* Phones (< 768 px, Ingress): one column, the page scrolls (App.svelte). */
   @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {

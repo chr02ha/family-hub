@@ -22,7 +22,8 @@ export interface BlockTitle {
 const MAX_BLOCK_TITLES = 60;
 
 export interface PublicSettings extends HomeSettings {
-  language: 'ro' | 'en';
+  /** Language code of a file in translations/; the web falls back to English for an unknown one. */
+  language: string;
   /** 12 or 24 hours (an old stored 'auto' reads as 24 h). */
   hour_cycle: 'h12' | 'h23';
   palette: 'light' | 'night' | 'warm' | 'contrast';
@@ -195,7 +196,6 @@ export const DEFAULT_SETTINGS: PublicSettings = {
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 const ENUMS = {
-  language: ['ro', 'en'],
   hour_cycle: ['h12', 'h23'],
   palette: ['light', 'night', 'warm', 'contrast'],
   plans_layout: ['side', 'stack'],
@@ -316,7 +316,11 @@ export function validateSettingsPatch(input: unknown, current: PublicSettings = 
     } else if (key === 'accent' && typeof value === 'string' && HEX_COLOR.test(value)) {
       // SECURITY: six hex digits only, so the value is safe to use as a CSS colour.
       patch.accent = value.toLowerCase() as `#${string}`;
-    } else if (key === 'language' || key === 'hour_cycle' || key === 'palette' || key === 'plans_layout' || key === 'accent' || key === 'agenda_view') {
+    } else if (key === 'language') {
+      // SECURITY: a short language code only (the server passes it on to Home Assistant).
+      if (typeof value !== 'string' || !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(value)) return { ok: false, error: 'invalid_language' };
+      patch.language = value;
+    } else if (key === 'hour_cycle' || key === 'palette' || key === 'plans_layout' || key === 'accent' || key === 'agenda_view') {
       if (typeof value !== 'string' || !(ENUMS[key] as readonly string[]).includes(value)) {
         return { ok: false, error: `invalid_${key}` };
       }

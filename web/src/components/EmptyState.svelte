@@ -6,18 +6,25 @@
   import { app } from '../lib/store.svelte';
   import MdiIcon from './MdiIcon.svelte';
 
-  let { text, icon = 'mdi:inbox-outline', action = false, compact = false, onadd }: { text: string; icon?: string; action?: boolean; compact?: boolean; onadd?: () => void } = $props();
+  let { text, icon = 'mdi:inbox-outline', action = false, compact = false, onadd, title, button }: { text: string; icon?: string; action?: boolean; compact?: boolean; onadd?: () => void; title?: string; button?: { label: string; onclick: () => void } } = $props();
 </script>
 
 <div class="empty" class:compact role="status">
   <span class="ic" aria-hidden="true"><MdiIcon {icon} size={compact ? '1.6rem' : '2.2rem'} /></span>
+  {#if title}<h2>{title}</h2>{/if}
   <p>{text}</p>
+  {#if button}<button type="button" class="fh-btn primary" onclick={button.onclick}>{button.label}</button>{/if}
   {#if action && !app.editing && !app.arranging}
     <button type="button" class="fh-btn" onclick={() => ((app.afterEdit = onadd ?? null), (app.wantEdit = true))}>{t('empty.add')}</button>
   {/if}
 </div>
 
 <style>
+  h2 {
+    margin: 0;
+    font-size: var(--fs-md);
+    color: var(--ink);
+  }
   .empty {
     grid-column: 1 / -1; /* inside a grid list (post-its) it spans the row instead of one narrow cell */
     display: flex;

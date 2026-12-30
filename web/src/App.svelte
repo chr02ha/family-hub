@@ -494,15 +494,12 @@
         </div>
       {:else}
         <div class="tcell">
-          <button type="button" class="tool" onclick={() => (adminOpen = true)} aria-label={t('admin.open')}>
-            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="5" y="11" width="14" height="9" rx="2" />
-              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-            </svg>
+          <button type="button" class="tool" onclick={() => (adminOpen = true)} aria-label={t('admin.open')} title={t('admin.open')}>
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d={mdiCogOutline} fill="currentColor" /></svg>
           </button>
         </div>
       {/if}
-      <!-- Edit mode: same colour as the lock when off, red (--danger) while editing is allowed. -->
+      <!-- Edit mode: same colour as the settings gear when off, red (--danger) while editing is allowed. -->
       <div class="tcell">
         <button type="button" class="tool pen" class:editing={app.editing} aria-pressed={app.editing} onclick={toggleEdit}
           aria-label={app.editing ? t('edit.done') : t('edit.start')} title={app.editing ? t('edit.done') : t('edit.start')}>

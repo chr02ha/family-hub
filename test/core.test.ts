@@ -23,7 +23,7 @@ test('settings: defaults, patch, validation, secrets never leak', () => {
   setSecret(db, 'pin_hash', 'x');
   assert.equal(getSecret(db, 'pin_hash'), 'x');
   assert.ok(!JSON.stringify(readSettings(db)).includes('pin_hash'));
-  assert.equal(validateSettingsPatch({ language: 'fr' }).ok, false);
+  assert.equal(validateSettingsPatch({ language: 'not a code' }).ok, false);
   assert.equal(validateSettingsPatch({ weather_entity: 'light.x' }).ok, false);
   assert.equal(validateSettingsPatch({ hacker: 1 }).ok, false);
   assert.equal(validateSettingsPatch({ weather_entity: null }).ok, true);
