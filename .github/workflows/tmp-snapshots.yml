@@ -20,7 +20,7 @@ jobs:
         run: npm ci && npm run build && npx playwright install --with-deps chromium
       # The whole suite, because the screenshots depend on the data earlier specs leave behind.
       - working-directory: web
-        run: npx playwright test --update-snapshots
+        run: npx playwright test --update-snapshots=all
       - env:
           TOKEN: ${{ github.token }}
         run: |
