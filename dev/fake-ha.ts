@@ -583,6 +583,9 @@ export async function startFakeHa(opts: FakeHaOptions): Promise<FakeHa> {
         case 'get_states':
           ok([...states.values()]);
           break;
+        case 'get_config':
+          ok({ time_zone: 'Europe/Bucharest' });
+          break;
         // HA's UI translations (state names) and the service list (phone notify services).
         case 'frontend/get_translations': {
           const ro = msg.language === 'ro';

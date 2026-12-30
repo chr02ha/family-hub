@@ -106,7 +106,7 @@ test('settings on a screen without full admin: no System tab, no Home Assistant 
   await page.goto('./');
   await openAdmin(page, info);
   const dlg = page.getByRole('dialog');
-  await expect(dlg.getByText('Setări ecran')).toBeVisible();
+  await expect(dlg.getByText('Setări ecran', { exact: true })).toBeVisible();
   await expect(dlg.getByRole('tab', { name: 'Sistem' })).toHaveCount(0);
   await expect(dlg.getByText('Mai multe setări în Home Assistant.')).toBeVisible();
   // explanations only on demand

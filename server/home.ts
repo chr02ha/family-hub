@@ -177,7 +177,8 @@ export class HomeService {
   }
 
   #lang(): 'ro' | 'en' {
-    return this.#s.language === 'en' ? 'en' : 'ro';
+    // The server's own notifications exist in Romanian and English.
+    return this.#s.language === 'ro' ? 'ro' : 'en';
   }
   #name(id: string): string {
     const n = this.#d.ha?.states.get(id)?.attributes.friendly_name;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TwoTap } from '../lib/confirm.svelte';
   import { dialog } from '../lib/dialog';
   import { portal } from '../lib/portal';
   // Edit mode: add a device / value to a floor plan, or change / remove one.
@@ -32,7 +33,7 @@
   let style = $state<'plain' | 'chip'>(init?.style ?? 'plain');
   let error = $state('');
   let busy = $state(false);
-  let armed = $state(false);
+  const armed = new TwoTap();
 
   let catalog = $state<CatEntity[] | null>(null);
   let filter = $state('all');
@@ -79,10 +80,7 @@
   }
   async function remove(): Promise<void> {
     if (!init) return;
-    if (!armed) {
-      armed = true;
-      return;
-    }
+    if (!armed.confirm()) return;
     try {
       await api(`/admin/plans/${plan.id}/items/${init.id}`, { method: 'DELETE', body: {} });
       await loadDashboard();
@@ -153,7 +151,7 @@
     {#if !init}<p class="fh-note">{t('plans.dragHint')}</p>{/if}
     <div class="fh-row actions">
       <button type="button" class="fh-btn primary" disabled={busy || !taps.includes(tap)} onclick={save}>{t('plans.save')}</button>
-      {#if init}<button type="button" class="fh-btn danger" class:armed onclick={remove}>{armed ? t('plans.confirmRemove') : t('plans.remove')}</button>{/if}
+      {#if init}<button type="button" class="fh-btn danger" class:armed={armed.is()} onclick={remove}>{armed.is() ? t('plans.confirmRemove') : t('plans.remove')}</button>{/if}
     </div>
   {/if}
   {#if error}<p class="fh-err" role="alert">{error}</p>{/if}

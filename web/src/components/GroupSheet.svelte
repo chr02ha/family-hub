@@ -1,6 +1,7 @@
 <script lang="ts">
   // Edit mode: one device widget: name (empty = from its content), look (tiles / icons), delete (two taps, removes its items).
   // SECURITY: admin session; validated by the server (groups.ts).
+  import { TwoTap } from '../lib/confirm.svelte';
   import type { DeviceGroup } from '../lib/dashboard.svelte';
   import { deleteGroup, groupTitle, updateGroup } from '../lib/groups.svelte';
   import { canType } from '../lib/keyboard.svelte';
@@ -15,16 +16,13 @@
   let name = $state(group.name ?? '');
   // svelte-ignore state_referenced_locally
   let style = $state(group.style);
-  let sure = $state(false);
+  const sure = new TwoTap();
 
   async function save(): Promise<void> {
     if (await updateGroup(group.id, { name: name.trim() || null, style })) onclose();
   }
   async function remove(): Promise<void> {
-    if (!sure) {
-      sure = true;
-      return;
-    }
+    if (!sure.confirm()) return;
     if (await deleteGroup(group.id)) onclose();
   }
   // The same "hide" as every other widget sheet: off this page only, the items stay.
@@ -47,7 +45,7 @@
   </div>
   <div class="fh-row actions">
     <button type="button" class="fh-btn primary" onclick={save}>{t('plans.save')}</button>
-    <button type="button" class="fh-btn danger" class:armed={sure} onclick={remove}>{sure ? t('groups.deleteSure') : t('groups.delete')}</button>
+    <button type="button" class="fh-btn danger" class:armed={sure.is()} onclick={remove}>{sure.is() ? t('groups.deleteSure') : t('groups.delete')}</button>
   </div>
   <div class="fh-row hide">
     <button type="button" class="fh-btn" onclick={hide}>{t('wsheet.hide')}</button>

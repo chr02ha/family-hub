@@ -5,7 +5,7 @@
   import LoadError from './LoadError.svelte';
   import { api } from '../lib/api';
   import { fam } from '../lib/family.svelte';
-  import { t } from '../lib/i18n.svelte';
+  import { t, locale } from '../lib/i18n.svelte';
   import { app, moduleOn, type Settings } from '../lib/store.svelte';
   import type { CatEntity } from './EntityPicker.svelte';
   import Select from './Select.svelte';
@@ -25,7 +25,7 @@
   const a = $derived(app.settings.advent);
   const months = $derived(Array.from({ length: 12 }, (_, i) => ({
     value: String(i + 1),
-    label: new Intl.DateTimeFormat(app.settings.language === 'ro' ? 'ro-RO' : 'en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, i, 15))),
+    label: new Intl.DateTimeFormat(locale(), { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, i, 15))),
   })));
   const days = Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
   const scenes = $derived([{ value: '', label: t('advent.noScene') }, ...cat.filter((e) => e.kind === 'scene' || e.kind === 'script').map((e) => ({ value: e.entity_id, label: e.name, sub: e.entity_id }))]);
@@ -33,6 +33,7 @@
   const chosen = (id: number): boolean => a.members === null || a.members.includes(id);
 
   async function set(patch: Partial<Settings['advent']>): Promise<void> {
+    err = '';
     try {
       app.settings = await api<Settings>('/settings', { method: 'PUT', body: { advent: patch } });
       err = '';

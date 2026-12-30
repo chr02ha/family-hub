@@ -79,6 +79,14 @@
   color: var(--danger);
   font-weight: 600;
 }
+/* A save error stays in view while its sheet scrolls. */
+p.fh-err {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: var(--sp-1) 0;
+  background: var(--paper);
+}
 .fh-list {
   list-style: none;
   margin: 0;
@@ -222,8 +230,8 @@ html.sorting * {
   position: absolute;
   top: 0.3rem;
   left: 0.3rem;
-  width: var(--tap-sm);
-  height: var(--tap-sm);
+  width: 2.8rem;
+  height: 2.8rem;
   border-radius: 50%;
   background: var(--paper);
   box-shadow: var(--shadow-sm);
@@ -257,6 +265,18 @@ html.sorting * {
   width: 1.6rem;
   height: 1.6rem;
 }
+/* Armed by a first tap: the round button stretches to hold "Sure?". */
+.fh-round.armed {
+  width: auto;
+  min-width: var(--tap);
+  padding: 0 var(--sp-2);
+  border-color: var(--danger);
+  border-radius: var(--r-lg);
+  background: var(--danger);
+  color: var(--paper);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
 /* Emoji / swatch pickers inside a row: a wrapping strip aligned right. */
 .fh-picks {
   display: flex;
@@ -285,4 +305,10 @@ html.sorting * {
 .fh-srow .fh-input {
   flex: 1 1 18rem;
   width: auto;
+}
+
+/* A control icon sitting in a line of text. */
+.ci {
+  display: inline-block;
+  vertical-align: -0.2em;
 }

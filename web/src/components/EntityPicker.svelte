@@ -256,6 +256,10 @@
     opacity: 0.35;
   }
   .err {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--paper);
     color: var(--danger);
     font-weight: 600;
   }

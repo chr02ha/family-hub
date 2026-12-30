@@ -6,7 +6,7 @@
   // COMPLIANCE: door texts are family-typed free text, shown on the family's own screens only.
   import { adv, isOpen, openDoor, todayDoor } from '../lib/advent.svelte';
   import { fam } from '../lib/family.svelte';
-  import { longDate, monthLabel, t, tn, weekdayShort } from '../lib/i18n.svelte';
+  import { longDate, monthLabel, t, tn, weekdayShort, locale } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import AdventDoorSheet from './AdventDoorSheet.svelte';
   import EmptyState from './EmptyState.svelte';
@@ -33,7 +33,7 @@
   const weekdays = $derived(Array.from({ length: 7 }, (_, i) => weekdayShort(new Date(Date.UTC(2024, 0, 1 + i)))));
   // One letter when the calendar is narrow.
   const narrow = $derived.by(() => {
-    const f = new Intl.DateTimeFormat(app.settings.language === 'ro' ? 'ro-RO' : 'en-GB', { weekday: 'narrow', timeZone: 'UTC' });
+    const f = new Intl.DateTimeFormat(locale(), { weekday: 'narrow', timeZone: 'UTC' });
     return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2024, 0, 1 + i))));
   });
 
@@ -474,7 +474,7 @@
       box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--lit) 35%, transparent);
     }
   }
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .days,
     .grid {
       grid-template-columns: repeat(7, minmax(var(--tap), 1fr));
@@ -566,7 +566,7 @@
   }
 
   /* Phones stack blocks at their content height, so the calendar cannot use a size-contained flex area. */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .board {
       height: auto;
     }

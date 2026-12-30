@@ -110,7 +110,7 @@ export default defineConfig({
     {
       command: `${node} server/main.ts`,
       cwd: app,
-      env: { ...common, PORT: String(PORTS.ingress), DATA_DIR: join(process.env.FH_E2E_DATA, 'ingress'), FRAME_CACHE_DIR: join(process.env.FH_E2E_DATA, 'frame-ingress'), TRUST_INGRESS: 'true', INGRESS_PEER: '127.0.0.1' },
+      env: { ...common, PORT: String(PORTS.ingress), DATA_DIR: join(process.env.FH_E2E_DATA, 'ingress'), FRAME_CACHE_DIR: join(process.env.FH_E2E_DATA, 'frame-ingress'), TRUST_INGRESS: 'true', INGRESS_PEER: '127.0.0.1', MCP_ENABLED: 'true' },
       url: `http://127.0.0.1:${PORTS.ingress}/api/health`,
       reuseExistingServer: false,
     },

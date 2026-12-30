@@ -73,12 +73,17 @@
     --ic: clamp(2rem, 22cqmin, 4.6rem);
   }
   .tile.on {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--ink);
+    background: var(--lit);
+    color: var(--on-lit);
+    border-color: var(--lit);
   }
   .tile.na {
-    opacity: 0.45;
+    border-style: dashed;
+    border-color: var(--ink-soft);
+    color: var(--ink-soft);
+  }
+  .tile.na .sub {
+    opacity: 1;
   }
   .main {
     width: 100%;

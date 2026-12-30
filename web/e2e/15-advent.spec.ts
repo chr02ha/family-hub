@@ -89,7 +89,7 @@ test('advent: configured in Admin → Advent (who has a calendar, a colour for e
     await openAdmin(page, info);
     await adminTab(page, /Familie/);
     await adminSection(page, /^Advent/);
-    const dlg = page.getByRole('dialog', { name: /Administrare/ });
+    const dlg = page.getByRole('dialog', { name: /Setări/ });
     // nobody chosen: one shared calendar, with its own colour
     await dlg.getByRole('button', { name: 'Culoarea ușilor pentru Familia' }).click();
     await dlg.getByRole('radio', { name: 'Culoarea 3' }).click();

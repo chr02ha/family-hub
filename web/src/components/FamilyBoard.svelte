@@ -1,4 +1,6 @@
 <script lang="ts">
+  import P from './P.svelte';
+  import { mdiTimerSandEmpty } from '@mdi/js';
   import EmptyState from './EmptyState.svelte';
   import TitleButton from './TitleButton.svelte';
   import { titleEditable, titleOf } from '../lib/titles.svelte';
@@ -85,18 +87,14 @@
 </script>
 
 {#if fam.loaded && (!b || b.members.length === 0)}
-  <section class="empty">
-    <h1>{t('family.emptyTitle')}</h1>
-    <p>{t('family.emptyBody')}</p>
-    <button type="button" class="fh-btn primary" onclick={onadmin}>{t('admin.open')}</button>
-  </section>
+  <EmptyState title={t('family.emptyTitle')} text={t('family.emptyBody')} icon="mdi:account-group-outline" button={{ label: t('admin.open'), onclick: onadmin }} />
 {:else if b && part === 'members'}
   <div class="board">
     <header class="top">
       <h1>{t(`family.part.${b.part}`)}</h1>
       {#if b.pending > 0}
         <button type="button" class="approvals" onclick={() => onparent({ kind: 'approvals' })}>
-          ⏳ {t('family.pendingCount', { n: b.pending })}
+          <span class="ci"><P d={mdiTimerSandEmpty} size="1.2em" /></span> {t('family.pendingCount', { n: b.pending })}
         </button>
       {/if}
     </header>
@@ -173,11 +171,12 @@
               <span class="by">{m?.avatar} {m?.name}</span>
             </div>
           {:else}
+            <span class="ask">{t('family.whoDid')}</span>
             {#each c.slots as s (s.member_id)}
               {@const m = member(s.member_id)}
               {#if m}
                 <button type="button" class="claim" style:--mc="var(--m-{m.color})" onclick={() => tick(c, m.id)}
-                  aria-label={t('family.claim', { name: m.name, chore: c.title })}>{m.avatar}</button>
+                  aria-label={t('family.claim', { name: m.name, chore: c.title })}><span class="face">{m.avatar}</span><span class="cname">{m.name}</span></button>
               {/if}
             {/each}
           {/if}
@@ -417,14 +416,40 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
+  .ask {
+    width: 100%;
+    font-size: var(--fs-xs);
+    color: var(--ink-soft);
+  }
   .claim {
+    min-width: var(--tap);
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    line-height: 1.1;
+  }
+  .face {
     width: var(--tap);
     height: var(--tap);
+    display: grid;
+    place-items: center;
     border: 0.2rem solid var(--mc);
     border-radius: 50%;
     background: color-mix(in srgb, var(--mc) 18%, var(--paper));
     font-size: var(--fs-lg);
     line-height: 1;
+  }
+  .cname {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-xs);
   }
   .taker {
     width: 100%;
@@ -435,18 +460,6 @@
   .by {
     padding-left: 0.6rem;
     font-size: var(--fs-xs);
-    color: var(--ink-soft);
-  }
-  .empty {
-    max-width: 44rem;
-    margin: 8rem auto 0;
-    text-align: center;
-  }
-  .empty h1 {
-    margin-bottom: 1rem;
-  }
-  .empty p {
-    font-size: var(--fs-md);
     color: var(--ink-soft);
   }
   /* Centered with margin auto, never translate(-50%): half-pixel text is blurry. */
@@ -466,7 +479,7 @@
     font-size: var(--fs-sm);
   }
   /* Phones (< 768 px, Ingress): one column, the page scrolls (App.svelte). */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     /* The bonus list ends the column (bottom of the page): the undo toast goes to the top there. */
     .toast {
       top: 1rem;

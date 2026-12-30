@@ -1,6 +1,7 @@
 <script lang="ts">
   // Parent decisions from the wall: approve/reject chores, redeem a reward. Always behind the PIN
   // (or HA Ingress); on the kiosk the PIN session ends when the sheet closes.
+  import { TwoTap } from '../lib/confirm.svelte';
   import { dialog } from '../lib/dialog';
   import { api } from '../lib/api';
   import { fam, loadFamily, type BoardMember } from '../lib/family.svelte';
@@ -21,6 +22,7 @@
   }
   let error = $state('');
   let busy = $state(false);
+  const rejecting = new TwoTap();
   let approvals = $state<Approval[]>([]);
 
   async function loadApprovals(): Promise<void> {
@@ -44,6 +46,9 @@
   }
 
   async function decide(id: number, what: 'approve' | 'reject'): Promise<void> {
+    if (what === 'reject' && !rejecting.confirm(id)) return;
+    rejecting.reset();
+    error = '';
     busy = true;
     try {
       await api(`/admin/approvals/${id}/${what}`, { method: 'POST', body: {} });
@@ -97,7 +102,7 @@
         <li class="fh-item">
           <span class="big" aria-hidden="true">{a.chore_icon}</span>
           <span class="grow"><strong>{a.chore_title}</strong><small>{m?.avatar} {m?.name} · +{a.points}</small></span>
-          <button type="button" class="fh-btn" disabled={busy} onclick={() => decide(a.id, 'reject')}>{t('family.reject')}</button>
+          <button type="button" class="fh-btn" class:danger={rejecting.is(a.id)} class:armed={rejecting.is(a.id)} disabled={busy} onclick={() => decide(a.id, 'reject')}>{rejecting.is(a.id) ? t('edit.sure') : t('family.reject')}</button>
           <button type="button" class="fh-btn primary" disabled={busy} onclick={() => decide(a.id, 'approve')}>{t('family.approve')}</button>
         </li>
       {/each}

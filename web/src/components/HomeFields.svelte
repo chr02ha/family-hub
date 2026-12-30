@@ -43,6 +43,7 @@
 
   async function set(k: string, v: string): Promise<void> {
     const patch = { [part]: { ...app.settings[part], [k]: v || null } } as Partial<Settings>;
+    err = '';
     try {
       app.settings = await api<Settings>('/settings', { method: 'PUT', body: patch });
       err = '';

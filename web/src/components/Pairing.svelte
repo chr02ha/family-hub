@@ -21,7 +21,7 @@
       let wait = 2000;
       try {
         if (!secret) {
-          const r = await api<{ code: string; secret: string; expires_in_s: number; language: 'ro' | 'en' }>('/pair/start', { method: 'POST', body: {} });
+          const r = await api<{ code: string; secret: string; expires_in_s: number; language: string }>('/pair/start', { method: 'POST', body: {} });
           app.settings.language = r.language;
           secret = r.secret;
           code = r.code;

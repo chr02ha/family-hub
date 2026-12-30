@@ -15,7 +15,7 @@
     approved: boolean;
     needs_pin: boolean;
     pin_set: boolean;
-    language: 'ro' | 'en';
+    language: string;
   }
   let request = $state<Request | null>(null);
   let done = $state(false);

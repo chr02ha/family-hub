@@ -290,6 +290,15 @@
     font: inherit;
     white-space: nowrap;
   }
+  /* The finger gets at least 44 px around a small item; what is drawn keeps its size. */
+  button.item {
+    position: relative;
+  }
+  button.item::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
   /* A plain label is text on the plan: no button background (it would hide what lies under it). */
   .item.label:not(.chip) {
     background: transparent;
@@ -320,8 +329,10 @@
     background: var(--lit);
     color: var(--on-lit);
   }
+  /* Not answering: a dashed ring and soft ink, still readable. */
   .item.na {
-    opacity: 0.5;
+    border: 0.12rem dashed var(--ink-soft);
+    color: var(--ink-soft);
   }
   .item.label {
     min-width: 2.9rem;
@@ -428,7 +439,7 @@
   }
   /* On phones the image is in the flow and gives the plan its height. No grid rows and no aspect-ratio:
      iOS Safari can keep the landscape height after turning back to portrait, leaving large gaps. */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .cell:not(.full) {
       display: block;
       height: auto;

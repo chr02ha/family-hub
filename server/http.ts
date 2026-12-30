@@ -31,11 +31,12 @@ import { MAX_GROUPS, createGroup, defaultGroup, deleteGroup, getGroup, groupPage
 import { createPlansRoutes, publicPlan } from './plans-routes.ts';
 import { listPlans, planEntityIds } from './plans.ts';
 import { entityView, kindOf } from './dashboard.ts';
+import { isValidTimeZone } from './family.ts';
 import { checkServiceCall } from './ha/allowlist.ts';
 import { HaRegistry } from './registry.ts';
 import { AdminSessions, DEFAULT_LOCK_POLICY, LoginLimiter, hashPin, isValidNewPin, isValidPinFormat, verifyPin } from './pin.ts';
 import { BackupError, MAX_RESTORE_BYTES, backupFileName, createBackup, restoreBackup } from './backup.ts';
-import { getInternal, getSecret, readSettings, setInternal, setSecret, validateSettingsPatch, writeSettings } from './settings.ts';
+import { getInternal, getSecret, hasSetting, readSettings, setInternal, setSecret, validateSettingsPatch, writeSettings } from './settings.ts';
 import { WeatherService, weatherPublic } from './weather.ts';
 import { HttpError, SECURITY_HEADERS, clientAddressOf, isSecureRequest, peerAddress, readJson, sendJson } from './http-util.ts';
 import { createFamilyRoutes } from './family-routes.ts';
@@ -259,6 +260,27 @@ export function createApp(deps: AppDeps): App {
   };
 
   ha?.on('status', (connected: boolean) => broadcast('ha', { connected }));
+
+  // A new install takes Home Assistant's time zone. A stored one (chosen or seeded before) is never changed.
+  const seedTimeZone = async (): Promise<void> => {
+    if (!ha?.connected || hasSetting(db, 'time_zone')) return;
+    try {
+      const zone = await ha.timeZone();
+      // Checked again: a parent may have saved one while Home Assistant was answering.
+      if (!isValidTimeZone(zone) || hasSetting(db, 'time_zone')) return;
+      const settings = writeSettings(db, { time_zone: zone });
+      deps.onFamilyChange?.();
+      home?.reload();
+      broadcast('family', {});
+      broadcast('bindings', {});
+      broadcast('settings', settings);
+    } catch (e) {
+      log.warn('time zone not read from home assistant', { error: errorMessage(e) });
+    }
+  };
+  ha?.on('status', (connected: boolean) => { if (connected) void seedTimeZone(); });
+  // Deferred: everything below must exist first, and HA may already be connected.
+  queueMicrotask(() => void seedTimeZone());
   ha?.on('state', (id: string, state: any) => {
     if (state && id === weatherEntity) broadcast('weather', weatherPublic(state));
   });
@@ -518,6 +540,8 @@ export function createApp(deps: AppDeps): App {
         actor: actorOf(req),
         admin: isAdmin(req),
         full_admin: fullAdmin(req),
+        // A single yes / no for the settings screen, which hides the MCP section while MCP is off.
+        mcp_enabled: fullAdmin(req) && config.mcp.enabled,
         pinSet: pinSet(),
       });
       return true;

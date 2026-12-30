@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { agendaTabLabel } from '../lib/agenda-tab';
   import EmptyState from './EmptyState.svelte';
   // "Next up" hero + per-member columns (+ shared family column), and countdowns (notes live on the Notes page).
   import { ag, dayKey, type AgendaCountdown, type AgendaEvent, type Countdown } from '../lib/agenda.svelte';
@@ -201,7 +202,7 @@
 {:else if part === 'countdowns' && a}
   <aside class="side">
     {#if app.editing}<div class="adds">{@render adds()}</div>{/if}
-    {#if !a.countdowns.length && !app.editing}<EmptyState text={t('agenda.noCountdowns')} icon="mdi:timer-outline" action />{/if}
+    {#if !a.countdowns.length && !app.editing}<EmptyState text={t('agenda.noCountdowns')} icon="mdi:timer-outline" action onadd={() => oncountdown(null)} />{/if}
     {#each a.countdowns as c (c.id ?? `e:${c.event?.calendar}:${c.event?.uid}:${c.event?.start}`)}
       <svelte:element this={tappable(c) ? 'button' : 'div'} type={tappable(c) ? 'button' : undefined} class="count" class:tap={app.editing}
         onclick={tappable(c) ? () => openCountdown(c) : undefined} role={tappable(c) ? undefined : 'group'}>
@@ -212,10 +213,9 @@
     {/each}
   </aside>
 {:else if part === 'columns' && ag.loaded && a && a.events.length === 0 && a.countdowns.length === 0}
-  <section class="empty">
-    <h1>{t('agenda.emptyTitle')}</h1>
-    <p>{t('agenda.emptyBody')}</p>
-    {#if app.editing}<div class="adds center">{@render adds()}</div>{/if}
+  <section>
+    <EmptyState title={t('agenda.emptyTitle')} text={t('agenda.emptyBody', { tab: agendaTabLabel() })} icon="mdi:calendar-blank-outline" />
+    {#if app.editing}<div class="adds">{@render adds()}</div>{/if}
   </section>
 {:else if part === 'columns' && a}
   <div class="agwrap" class:editing={app.editing}>
@@ -412,7 +412,7 @@
       display: none;
     }
   }
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .hero {
       container-type: normal; /* phones: grows with its content */
     }
@@ -582,23 +582,8 @@
     font-weight: 600;
     overflow-wrap: anywhere;
   }
-  .empty {
-    max-width: 44rem;
-    margin: 8rem auto 0;
-    text-align: center;
-  }
-  .empty h1 {
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-weight: 400;
-    font-size: var(--fs-2xl);
-  }
-  .empty p {
-    font-size: var(--fs-md);
-    color: var(--ink-soft);
-  }
   /* Phones (< 768 px, Ingress): one column, the page scrolls (App.svelte). */
-  @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .cols {
       grid-template-columns: minmax(0, 1fr);
     }

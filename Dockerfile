@@ -8,6 +8,8 @@ COPY web/package.json web/package-lock.json ./
 RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
+# The web build reads the languages from ../../../translations (see web/src/lib/i18n.svelte.ts).
+COPY translations /translations
 RUN npm run build
 
 # Stage 2: backend dependencies. The only runtime dependency is `sharp` (photo frame); its prebuilt libvips binary

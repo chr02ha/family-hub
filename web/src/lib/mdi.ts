@@ -8,6 +8,8 @@ import {
   mdiCalendarBlankOutline,
   mdiTimerOutline,
   mdiCheckCircleOutline,
+  mdiAccountGroupOutline,
+  mdiViewGridOutline,
   mdiChartLine,
   mdiLamp,
   mdiLightbulb,
@@ -193,6 +195,7 @@ const UI: Record<string, string> = {
   'inbox-outline': mdiInboxOutline, 'cart-outline': mdiCartOutline, 'note-outline': mdiNoteOutline,
   'calendar-blank-outline': mdiCalendarBlankOutline, 'timer-outline': mdiTimerOutline,
   'check-circle-outline': mdiCheckCircleOutline, 'chart-line': mdiChartLine,
+  'account-group-outline': mdiAccountGroupOutline, 'view-grid-outline': mdiViewGridOutline,
   'gift-outline': mdiGiftOutline, // advent
   'image-outline': mdiImageOutline, // photo widget
 };
