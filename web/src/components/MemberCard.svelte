@@ -113,11 +113,11 @@
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.25rem;
   }
   .week i {
-    width: 0.9rem;
-    height: 0.9rem;
+    width: 0.75rem;
+    height: 0.75rem;
     border-radius: 50%;
     background: color-mix(in srgb, var(--on-hero) 18%, transparent);
   }
