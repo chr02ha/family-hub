@@ -183,6 +183,10 @@
     /* No container-type here: containment would trap the sheets (position: fixed) opened from a block.
        Components that scale with their block (clock, charts) set their own container. */
   }
+  /* The tab bar may be a few px taller than its block (see App.svelte): show it, do not clip or scroll it. */
+  .blk[data-block='nav'] .body {
+    overflow: visible;
+  }
   .editing .blk {
     outline: 0.15rem dashed color-mix(in srgb, var(--danger) 55%, transparent);
     outline-offset: 0.35rem;
