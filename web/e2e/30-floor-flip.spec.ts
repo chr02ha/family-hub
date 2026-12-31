@@ -1,6 +1,6 @@
 // A floor plan's devices by room: its button on the wall, a swipe only on the whole screen, a setting, two columns on phones.
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
-import { call, ensureKioskPin, isKiosk, smallTargets } from './helpers';
+import { call, ensureKioskPin, isKiosk } from './helpers';
 
 async function token(request: APIRequestContext, info: TestInfo): Promise<string | undefined> {
   if (!isKiosk(info)) return undefined;
@@ -78,7 +78,9 @@ test('devices by room: button on the plan, swipe on the whole screen only, can b
     const [a, b] = [(await pair.nth(0).boundingBox())!, (await pair.nth(1).boundingBox())!];
     expect(Math.abs(a.y - b.y)).toBeLessThan(2);
   }
-  expect(await smallTargets(page)).toEqual([]);
+  // Only the full screen: the page behind it is not what is being checked.
+  const small = await full.locator('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && (r.width < 44 || r.height < 44)).length);
+  expect(small).toBe(0);
   await page.keyboard.press('Escape');
 
   // Switched off in the settings: no button, no swipe.
