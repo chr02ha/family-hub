@@ -1,6 +1,6 @@
 <script lang="ts">
   // One floor plan on the whole screen. Devices work as on the block (tap = toggle / sheet); arrows or a
-  // swipe go to the other levels; ✕, Escape, edit mode or 2 idle minutes close it (the wall must not stay stuck here).
+  // swipe go to the other levels; a swipe up or down (or the button) shows the devices by room; ✕, Escape, edit mode or 2 idle minutes close it (the wall must not stay stuck here).
   import { dialog } from '../lib/dialog';
   import { untrack } from 'svelte';
   import { mdiChevronLeft, mdiChevronRight, mdiClose } from '@mdi/js';
@@ -10,9 +10,12 @@
   import { app } from '../lib/store.svelte';
   import { swipe } from '../lib/swipe';
   import { titleOf } from '../lib/titles.svelte';
+  import PlanRoomsBoard from './PlanRoomsBoard.svelte';
   import PlanView from './PlanView.svelte';
 
-  let { planId, onclose, onmore }: { planId: number; onclose: () => void; onmore: (entityId: string) => void } = $props();
+  let { planId, onclose, onmore, ondim }: {
+    planId: number; onclose: () => void; onmore: (entityId: string) => void; ondim: (entityId: string) => void;
+  } = $props();
   // The level shown; starts at the tapped plan (snapshot: arrows / swipe change it here, not in the parent).
   let current = $state(untrack(() => planId));
   const plans = $derived(dash.plans);
@@ -22,7 +25,21 @@
 
   function go(dir: -1 | 1): void {
     const next = plans[idx + dir];
-    if (next) current = next.id;
+    if (next) show(next.id);
+  }
+  // Devices by room instead of the plan; every level opens on its plan.
+  let rooms = $state(false);
+  const canFlip = $derived(app.settings.plan_rooms_enabled && !!plan && plan.items.some((i) => i.tap !== 'none'));
+  function show(id: number): void {
+    current = id;
+    rooms = false;
+  }
+  let flippedAt = 0;
+  function flip(): boolean {
+    if (!canFlip || Date.now() - flippedAt < 320) return false;
+    flippedAt = Date.now();
+    rooms = !rooms;
+    return true;
   }
 
   const IDLE_MS = 120_000;
@@ -51,14 +68,14 @@
 
 {#if plan}
   <div use:portal>
-    <div class="planfull" role="dialog" aria-modal="true" use:dialog aria-label={nameOf(plan)} tabindex="-1"
-      onpointerdown={poke} use:swipe={{ enabled: plans.length > 1, onswipe: (d) => go(d) }}>
+    <div class="planfull" class:rooms={rooms && canFlip} role="dialog" aria-modal="true" use:dialog aria-label={nameOf(plan)} tabindex="-1"
+      onpointerdown={poke} use:swipe={{ enabled: plans.length > 1 || canFlip, onswipe: (d) => go(d), onvertical: canFlip ? flip : undefined }}>
       <header>
         <h2>{nameOf(plan)}</h2>
         {#if plans.length > 1}
           <div class="levels">
             {#each plans as p (p.id)}
-              <button type="button" class="lvl" class:on={p.id === current} aria-pressed={p.id === current} onclick={() => (current = p.id)}>{nameOf(p)}</button>
+              <button type="button" class="lvl" class:on={p.id === current} aria-pressed={p.id === current} onclick={() => show(p.id)}>{nameOf(p)}</button>
             {/each}
           </div>
         {/if}
@@ -67,13 +84,17 @@
         </button>
       </header>
       <div class="body">
-        {#if idx > 0}
+        {#if idx > 0 && !(rooms && canFlip)}
           <button type="button" class="round nav prev" onclick={() => go(-1)} aria-label={t('plans.prev')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronLeft} fill="currentColor" /></svg>
           </button>
         {/if}
-        {#key plan.id}<PlanView {plan} full {onmore} onitem={() => {}} />{/key}
-        {#if idx < plans.length - 1}
+        {#if rooms && canFlip}
+          <div class="roomsbox" data-rooms-scroll><PlanRoomsBoard {plan} {ondim} {onmore} onflip={flip} /></div>
+        {:else}
+          {#key plan.id}<PlanView {plan} full {onmore} onitem={() => {}} onflip={canFlip ? flip : undefined} />{/key}
+        {/if}
+        {#if idx < plans.length - 1 && !(rooms && canFlip)}
           <button type="button" class="round nav next" onclick={() => go(1)} aria-label={t('plans.next')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} fill="currentColor" /></svg>
           </button>
@@ -95,6 +116,16 @@
     padding: 1.6rem 2rem 2rem;
     background: var(--wall);
     color: var(--ink);
+    /* The swipes are ours: the page behind must not take the gesture. */
+    touch-action: pinch-zoom;
+  }
+  .planfull.rooms[role='dialog'] {
+    touch-action: pan-y pinch-zoom;
+  }
+  .roomsbox {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
   }
   header {
     display: flex;

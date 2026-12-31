@@ -375,6 +375,10 @@
         {@render sw(app.settings.quote_enabled, t('quote.title'), (v) => save({ quote_enabled: v }))}
       </div>
       <div class="srow">
+        <span class="lbl">{t('admin.planRooms')}<small class="help">{t('admin.planRoomsHint')}</small></span>
+        {@render sw(app.settings.plan_rooms_enabled, t('admin.planRooms'), (v) => save({ plan_rooms_enabled: v }))}
+      </div>
+      <div class="srow">
         <span class="lbl">{t('admin.homeReturn')}<small class="help">{t('admin.homeReturnHint')}</small></span>
         <Select label={t('admin.homeReturn')} value={String(app.settings.home_return_minutes)} onchange={(v) => save({ home_return_minutes: Number(v) })}
           options={[0, 2, 5, 10, 15, 30, 60].map((m) => ({ value: String(m), label: m ? `${m} min` : t('admin.mqttOff') }))} />

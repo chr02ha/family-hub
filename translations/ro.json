@@ -670,6 +670,8 @@
   "admin.zone2None": "Fără",
   "admin.homeReturn": "Înapoi la prima pagină",
   "admin.homeReturnHint": "După atâtea minute fără atingere.",
+  "admin.planRooms": "Dispozitive pe camere la planuri",
+  "admin.planRoomsHint": "Un buton pe fiecare plan arată dispozitivele lui grupate pe camere. Pe tot ecranul, o glisare în sus sau în jos face același lucru.",
   "admin.reload": "Reîncarcă ecranul",
   "admin.reloadHint": "Încarcă cea mai nouă versiune a panoului pe acest ecran.",
   "admin.reloadAction": "Reîncarcă",

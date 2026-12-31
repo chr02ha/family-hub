@@ -670,6 +670,8 @@
   "admin.zone2None": "None",
   "admin.homeReturn": "Back to the first page",
   "admin.homeReturnHint": "After this many minutes without a touch.",
+  "admin.planRooms": "Devices by room on floor plans",
+  "admin.planRoomsHint": "A button on each floor plan shows its devices as tiles grouped by room. On the whole screen, a swipe up or down does the same.",
   "admin.reload": "Reload screen",
   "admin.reloadHint": "Loads the latest version of the dashboard on this screen.",
   "admin.reloadAction": "Reload",

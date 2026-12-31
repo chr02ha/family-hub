@@ -54,6 +54,7 @@ export interface Settings {
   todo_quotes: string | null;
   plans_layout: 'side' | 'stack';
   quote_enabled: boolean;
+  plan_rooms_enabled: boolean;
   /** Free grid layout (edit mode); null = default. See lib/layout.svelte.ts. */
   layout: import('./layout.svelte').Layout | null;
   pages_order: string[];
@@ -128,7 +129,7 @@ export const app = $state({
   unpaired: false,
   settings: { language: 'en', hour_cycle: 'h23', palette: 'light', accent: 'amber', weather_entity: null, time_zone: 'Europe/Bucharest', mqtt_enabled: true,
     frame_enabled: true, frame_idle_minutes: 5, frame_interval_s: 30, night_dim: true, night_start: '23:00', night_end: '07:00',
-    todo_shopping: null, todo_notes: null, todo_quotes: null, plans_layout: 'side', quote_enabled: true, layout: null, pages_order: [], page_info: [], block_titles: [], agenda_view: 'members', auto_night: false, home_return_minutes: 0, clock_zone2: null, frame_albums: null, frame_on_this_day: true, frame_items: ['weather', 'pinned', 'advent', 'charts'], good_morning: true, radio_presets: [], nvr_cameras: [], nvr_layout: 'all',
+    todo_shopping: null, todo_notes: null, todo_quotes: null, plans_layout: 'side', quote_enabled: true, plan_rooms_enabled: true, layout: null, pages_order: [], page_info: [], block_titles: [], agenda_view: 'members', auto_night: false, home_return_minutes: 0, clock_zone2: null, frame_albums: null, frame_on_this_day: true, frame_items: ['weather', 'pinned', 'advent', 'charts'], good_morning: true, radio_presets: [], nvr_cameras: [], nvr_layout: 'all',
     energy: { solar: null, load: null, grid: null, battery_soc: null, battery_power: null, forecast_today: null, forecast_tomorrow: null },
     car: { range: null, level: null, locked: null, mileage: null },
     buttons: [], auto_ticks: [], triggers: [], notify_approvals: [], announce_tts: null,
