@@ -25,6 +25,15 @@ async function swipeVertical(page: Page, selector: string, dy: number): Promise<
 
 test('devices by room: button on the plan, swipe on the whole screen only, can be switched off', async ({ page, request }, info) => {
   const tk = await token(request, info);
+  // Its own plan, imported from the fake HA; earlier specs may have left none.
+  const headers = tk ? { 'x-admin-token': tk } : undefined;
+  const sources = (await (await request.get('./api/admin/plans/sources', { headers })).json()) as { dashboards: Array<{ url_path: string | null; title: string }> };
+  const hubDashboard = sources.dashboards.find((d) => d.title === 'GoogleHub')!;
+  const before = ((await (await request.get('./api/dashboard')).json()) as { plans: Array<{ id: number }> }).plans;
+  for (const p of before) await call(request, 'DELETE', `/admin/plans/${p.id}`, undefined, tk);
+  const imported = await call(request, 'POST', '/admin/plans/import', { dashboard: hubDashboard.url_path, card: 0, name: 'Parter' }, tk);
+  expect(imported.status(), await imported.text()).toBe(201);
+  const planId = ((await imported.json()) as { id: number }).id;
   await page.goto('./');
   const plan = page.locator('figure.cell').first();
   await expect(plan).toBeVisible();
@@ -76,6 +85,7 @@ test('devices by room: button on the plan, swipe on the whole screen only, can b
     await expect(full.locator('.rooms-view')).toHaveCount(0);
   } finally {
     await call(request, 'PUT', '/settings', { plan_rooms_enabled: true }, tk);
+    await call(request, 'DELETE', `/admin/plans/${planId}`, undefined, tk);
     if (tk) await call(request, 'POST', '/admin/logout', {}, tk);
   }
 });
