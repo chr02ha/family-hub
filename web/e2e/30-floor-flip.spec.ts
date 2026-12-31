@@ -42,16 +42,8 @@ test('devices by room: button on the plan, swipe on the whole screen only, can b
   }, tk);
   expect(set.status(), await set.text()).toBe(200);
   await page.goto('./');
-  await page.locator('nav.pages .tabbtn').first().click();
+  await page.getByRole('button', { name: 'Casă', exact: true }).click();
   const plan = page.locator('figure.cell').first();
-  await page.waitForTimeout(3000);
-  const boot = (await (await request.get('./api/bootstrap')).json()) as { settings: Record<string, unknown> };
-  const dashNow = (await (await request.get('./api/dashboard')).json()) as { plans: Array<{ id: number; items: unknown[] }> };
-  console.log('DIAG', planId, JSON.stringify(dashNow.plans.map((p) => [p.id, p.items.length])), JSON.stringify([boot.settings.layout, boot.settings.pages_order]));
-  console.log('DIAG', JSON.stringify(await page.evaluate(() => ({
-    blocks: [...document.querySelectorAll('[data-block]')].map((e) => [e.getAttribute('data-block'), e.querySelector('.body')?.innerHTML.slice(0, 160)]),
-    tabs: [...document.querySelectorAll('nav.pages .tabbtn')].map((e) => e.getAttribute('aria-label') ?? e.textContent),
-    text: document.body.innerText.slice(0, 300), size: [innerWidth, innerHeight] }))));
   await expect(plan).toBeVisible();
   const open = plan.getByRole('button', { name: /^Întrerupătoare pe camere/ });
   await expect(open).toBeVisible();
@@ -94,7 +86,7 @@ test('devices by room: button on the plan, swipe on the whole screen only, can b
     expect((await call(request, 'PUT', '/settings', { plan_rooms_enabled: false }, tk)).status()).toBe(200);
     await page.setViewportSize({ width: 1920, height: 1200 });
     await page.reload();
-    await page.locator('nav.pages .tabbtn').first().click();
+    await page.getByRole('button', { name: 'Casă', exact: true }).click();
     await expect(plan).toBeVisible();
     await expect(open).toHaveCount(0);
     await plan.getByRole('button', { name: /pe tot ecranul$/ }).click();
