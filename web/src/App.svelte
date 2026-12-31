@@ -763,9 +763,15 @@
     background: var(--paper);
     box-shadow: var(--shadow-sm);
     overflow-x: auto;
+    /* On low screens the block is shorter than a 44 px tab: the bar keeps its height and overflows the block
+       evenly above and below (GridStage lets it show) instead of being cut. */
+    position: relative;
+    min-height: calc(var(--tap-sm) + 0.6rem);
+    top: min(0px, calc((100% - var(--tap-sm) - 0.6rem) / 2));
   }
   .tab {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: max(var(--tap-sm), 4.4rem);
     display: flex;
     align-items: stretch;
     border-radius: var(--r-lg);
@@ -799,6 +805,14 @@
     width: 1.6rem;
     height: 1.6rem;
     flex: none;
+  }
+  .tabbtn {
+    min-width: 0;
+  }
+  .tabbtn .label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tab:not(.on) .pi {
     color: var(--ink-soft);
@@ -871,6 +885,13 @@
     .pages.single {
       display: none;
     }
+    /* Edit mode: tabs carry a drag grip, so they keep their size and the bar scrolls. */
+    .tab:has(.grip) {
+      flex: none;
+    }
+    .grip {
+      flex: none;
+    }
   }
 
   /* Phones through Ingress (< 768 px): blocks one under the other (GridStage), bottom navigation. */
@@ -903,7 +924,9 @@
       z-index: var(--z-nav);
       width: auto;
       height: auto;
+      min-height: 0;
       max-height: none;
+      top: auto;
       justify-content: space-around;
       gap: 0.2rem;
       padding: 0.5rem max(0.4rem, env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom)) max(0.4rem, env(safe-area-inset-left));

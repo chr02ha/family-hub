@@ -317,8 +317,8 @@ test('scrolling: no scrollbars anywhere, an overflowing list still scrolls', asy
   await page.goto('./');
   const widths = await page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).scrollbarWidth !== 'none').length);
   expect(widths).toBe(0);
-  // Every block of the grid scrolls by swipe when its content does not fit.
-  expect(await page.evaluate(() => [...document.querySelectorAll('[data-block] > .body')].every((el) => getComputedStyle(el).overflowY === 'auto'))).toBe(true);
+  // Every block of the grid scrolls by swipe when its content does not fit (the tab bar may overflow its block instead).
+  expect(await page.evaluate(() => [...document.querySelectorAll('[data-block]:not([data-block="nav"]) > .body')].every((el) => getComputedStyle(el).overflowY === 'auto'))).toBe(true);
 });
 
 test('kiosk keyboard: types Romanian diacritics into a new shopping item', async ({ page }, info) => {

@@ -78,6 +78,10 @@ test('Family Hub stays usable in the requested screen and HA-menu profiles', asy
   expect(appGeometry.viewport.width, 'Family Hub should fill its assigned shell width').toBeGreaterThan(0);
   expect(appGeometry.document.width, 'The app must not create horizontal document overflow').toBeLessThanOrEqual(appGeometry.viewport.width);
   expect(appGeometry.nav, 'Primary navigation should be present').not.toBeNull();
+  if (!phone) {
+    const navFits = await frame.locator('nav.pages').evaluate((nav) => nav.scrollWidth <= nav.clientWidth);
+    expect(navFits, 'Wall navigation tabs should fit inside the available navigation block without being clipped').toBe(true);
+  }
   if (phone) {
     expect(appGeometry.nav!.bottom, 'Phone navigation should remain reachable at the bottom of its app viewport').toBeLessThanOrEqual(appGeometry.viewport.height + 2);
     expect(appGeometry.embedded, 'The mobile app should detect the simulated HA Ingress iframe').toBe(withMenu ? 'true' : 'false');
