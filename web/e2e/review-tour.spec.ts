@@ -25,7 +25,7 @@ async function snap(page: Page, name: string): Promise<void> {
 
 async function send(request: APIRequestContext, method: 'POST' | 'PUT' | 'PATCH', path: string, data: unknown): Promise<any> {
   const r = await call(request, method, path, data);
-  if (!r.ok()) note({ seed: `${method} ${path}`, status: r.status(), body: (await r.text()).slice(0, 160) });
+  if (!r.ok()) note({ seed: `${method} ${path}`, status: r.status(), sent: JSON.stringify(data).slice(0, 80), body: (await r.text()).slice(0, 160) });
   return r.ok() ? r.json() : null;
 }
 
@@ -54,20 +54,20 @@ test('seed', async ({ page, request }) => {
     members.push(await send(request, 'POST', '/admin/members', m));
   const [mama, ana, radu] = members;
   const chores: Array<[string, string, string, number[]]> = [['Spălat pe dinți', '🪥', 'morning', [ana?.id, radu?.id]], ['Făcut patul', '🛏️', 'morning', [ana?.id]], ['Teme la matematică și limba română', '📚', 'afternoon', [radu?.id]], ['Strâns jucăriile', '🧸', 'evening', [ana?.id]], ['Dus gunoiul', '🗑️', 'evening', [mama?.id]]];
-  for (const [title, icon, part_of_day, assignees] of chores) await send(request, 'POST', '/admin/chores', { title, icon, points: 2, part_of_day, assign_mode: 'each', assignees });
+  for (const [title, icon, part_of_day, assignees] of chores) await send(request, 'POST', '/admin/chores', { title, icon, points: 2, part_of_day, assign_mode: 'each_of', assignees });
   await send(request, 'POST', '/admin/chores', { title: 'Udat florile', icon: '🪴', points: 5, part_of_day: 'afternoon', assign_mode: 'any_of', assignees: [ana?.id, radu?.id] });
-  await send(request, 'POST', '/admin/rewards', { title: 'Înghețată', icon: '🍦', cost: 10 });
-  await send(request, 'POST', '/admin/rewards', { title: 'O oră de jocuri pe calculator', icon: '🎮', cost: 30 });
+  await send(request, 'POST', '/admin/rewards', { member_id: ana?.id, title: 'Înghețată', icon: '🍦', cost: 10 });
+  await send(request, 'POST', '/admin/rewards', { member_id: radu?.id, title: 'O oră de jocuri pe calculator', icon: '🎮', cost: 30 });
   for (const text of ['Lapte', 'Pâine', 'Ouă', 'Detergent de rufe pentru culori', 'Mere', 'Cafea']) await send(request, 'POST', '/admin/notes', { kind: 'shopping', text });
   await send(request, 'POST', '/admin/notes', { kind: 'note', text: 'Ședință cu părinții joi la 18:00, sala 12', pinned: true });
   await send(request, 'POST', '/admin/notes', { kind: 'note', text: 'Sunat la instalator' });
   await send(request, 'PUT', '/admin/calendars', { links: [{ entity_id: 'calendar.family' }, { entity_id: 'calendar.ana', member_id: ana?.id }] });
   await send(request, 'POST', '/admin/events', { summary: 'Antrenament de înot', all_day: false, start: `${day(0)}T17:00`, end: `${day(0)}T18:00`, member_id: ana?.id });
-  await send(request, 'POST', '/admin/events', { summary: 'Vizită la bunici', all_day: true, start: day(1), end: day(2) });
+  await send(request, 'POST', '/admin/events', { summary: 'Vizită la bunici', all_day: true, start: day(1), end: day(2), member_id: null });
   await send(request, 'POST', '/admin/countdowns', { title: 'Vacanța de schi', icon: '⛷️', date: day(20) });
   const groups: Array<[string, string, string[]]> = [
     ['Lumini și prize', 'tiles', ['light.living', 'light.kitchen', 'light.bedroom', 'light.wled', 'switch.coffee', 'switch.garden_lights']],
-    ['Climă', 'tiles', ['climate.living', 'climate.thermostat', 'fan.purifier', 'sensor.living_temperature', 'sensor.bedroom_humidity']],
+    ['Climă', 'tiles', ['climate.living', 'fan.purifier', 'sensor.living_temperature', 'sensor.bedroom_humidity']],
     ['Media și casă', 'tiles', ['media_player.tv', 'media_player.kitchen_speaker', 'vacuum.robot', 'valve.zone_1', 'lock.front_door', 'camera.gate', 'camera.garden']],
     ['Scene', 'tiles', ['scene.leaving', 'scene.goodnight', 'script.story_time']],
   ];
@@ -188,7 +188,10 @@ test('long press', async ({ page }) => {
 });
 
 async function openSettings(page: Page): Promise<void> {
-  await page.locator('.tools').getByRole('button', { name: 'Setări', exact: true }).click();
+  const btn = page.getByRole('button', { name: 'Setări', exact: true }).first();
+  if (!(await btn.count())) { note({ noSettingsButton: page.viewportSize(), buttons: await page.locator('.tools button, nav button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label') ?? x.textContent)) }); await snap(page, `no-settings-${page.viewportSize()!.width}`); return; }
+  await btn.scrollIntoViewIfNeeded();
+  await btn.click();
   await page.waitForTimeout(800);
   const later = page.getByRole('dialog').getByRole('button', { name: 'Nu acum' });
   if (await later.isVisible()) { await snap(page, `pin-prompt-${page.viewportSize()!.width}`); await later.click(); await page.waitForTimeout(600); }
@@ -227,7 +230,7 @@ test('settings', async ({ page }) => {
     }
   }
   await home(page, 'phone');
-  await openSettings(page);
+  await openSettings(page).catch((e) => note({ phoneSettings: String(e).slice(0, 300) }));
   await snap(page, 'set-phone');
   const select = page.getByRole('dialog').locator('.mobile-tabs select');
   if (await select.count()) {
