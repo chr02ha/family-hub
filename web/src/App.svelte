@@ -753,8 +753,7 @@
   .pages {
     height: 100%;
     max-height: 5rem;
-    width: 100%;
-    min-width: 0;
+    width: fit-content;
     max-width: 100%;
     display: flex;
     align-items: stretch;
@@ -763,11 +762,16 @@
     border-radius: var(--r-lg);
     background: var(--paper);
     box-shadow: var(--shadow-sm);
-    overflow-x: hidden;
+    overflow-x: auto;
+    /* On low screens the block is shorter than a 44 px tab: the bar keeps its height and overflows the block
+       evenly above and below (GridStage lets it show) instead of being cut. */
+    position: relative;
+    min-height: calc(var(--tap-sm) + 0.6rem);
+    top: min(0px, calc((100% - var(--tap-sm) - 0.6rem) / 2));
   }
   .tab {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 0 1 auto;
+    min-width: max(var(--tap-sm), 4.4rem);
     display: flex;
     align-items: stretch;
     border-radius: var(--r-lg);
@@ -783,8 +787,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.55rem;
-    min-width: 0;
-    padding: 0 0.75rem;
+    padding: 0 1.3rem;
     border: 0;
     border-radius: var(--r-lg);
     background: transparent;
@@ -793,9 +796,6 @@
     font-size: var(--fs-sm);
     font-weight: 700;
     white-space: nowrap;
-  }
-  .tabbtn {
-    width: 100%;
   }
   .tab:not(.on) .tabbtn {
     color: var(--ink);
@@ -806,13 +806,16 @@
     height: 1.6rem;
     flex: none;
   }
-  .tab:not(.on) .pi {
-    color: var(--ink-soft);
+  .tabbtn {
+    min-width: 0;
   }
   .tabbtn .label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .tab:not(.on) .pi {
+    color: var(--ink-soft);
   }
   .tabbtn .ren {
     width: 1.3rem;
@@ -821,8 +824,7 @@
   }
   /* Edit mode: a slim grip inside the pill (2.8rem wide = 45 px) instead of a separate box. */
   .grip {
-    width: max(2.75rem, var(--tap-sm));
-    min-width: 2.75rem;
+    width: var(--tap-sm);
     margin-right: -0.9rem;
     display: grid;
     place-items: center;
@@ -883,6 +885,13 @@
     .pages.single {
       display: none;
     }
+    /* Edit mode: tabs carry a drag grip, so they keep their size and the bar scrolls. */
+    .tab:has(.grip) {
+      flex: none;
+    }
+    .grip {
+      flex: none;
+    }
   }
 
   /* Phones through Ingress (< 768 px): blocks one under the other (GridStage), bottom navigation. */
@@ -915,7 +924,9 @@
       z-index: var(--z-nav);
       width: auto;
       height: auto;
+      min-height: 0;
       max-height: none;
+      top: auto;
       justify-content: space-around;
       gap: 0.2rem;
       padding: 0.5rem max(0.4rem, env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom)) max(0.4rem, env(safe-area-inset-left));
