@@ -34,7 +34,15 @@ test('devices by room: button on the plan, swipe on the whole screen only, can b
   const imported = await call(request, 'POST', '/admin/plans/import', { dashboard: hubDashboard.url_path, card: 0, name: 'Parter' }, tk);
   expect(imported.status(), await imported.text()).toBe(201);
   const planId = ((await imported.json()) as { id: number }).id;
+  // A layout of its own: whatever earlier specs moved, renamed or hid, the plan is on the first page.
+  const saved = ((await (await request.get('./api/bootstrap')).json()) as { settings: Record<string, unknown> }).settings;
+  const set = await call(request, 'PUT', '/settings', {
+    pages_order: [], page_info: [],
+    layout: { global: { nav: [12, 0, 36, 2], tools: [0, 26, 12, 4] }, pages: { home: { [`plan:${planId}`]: [12, 2, 36, 28] } } },
+  }, tk);
+  expect(set.status(), await set.text()).toBe(200);
   await page.goto('./');
+  await page.locator('nav.pages .tabbtn').first().click();
   const plan = page.locator('figure.cell').first();
   await expect(plan).toBeVisible();
   const open = plan.getByRole('button', { name: /^Întrerupătoare pe camere/ });
@@ -78,6 +86,7 @@ test('devices by room: button on the plan, swipe on the whole screen only, can b
     expect((await call(request, 'PUT', '/settings', { plan_rooms_enabled: false }, tk)).status()).toBe(200);
     await page.setViewportSize({ width: 1920, height: 1200 });
     await page.reload();
+    await page.locator('nav.pages .tabbtn').first().click();
     await expect(plan).toBeVisible();
     await expect(open).toHaveCount(0);
     await plan.getByRole('button', { name: /pe tot ecranul$/ }).click();
@@ -86,6 +95,7 @@ test('devices by room: button on the plan, swipe on the whole screen only, can b
   } finally {
     await call(request, 'PUT', '/settings', { plan_rooms_enabled: true }, tk);
     await call(request, 'DELETE', `/admin/plans/${planId}`, undefined, tk);
+    await call(request, 'PUT', '/settings', { pages_order: saved.pages_order, page_info: saved.page_info, layout: saved.layout }, tk);
     if (tk) await call(request, 'POST', '/admin/logout', {}, tk);
   }
 });
