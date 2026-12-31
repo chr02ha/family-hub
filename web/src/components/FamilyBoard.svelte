@@ -260,6 +260,12 @@
   }
   .cardwrap {
     position: relative;
+    container-type: inline-size;
+  }
+  /* A long shared title takes a second line instead of being cut. */
+  .sharedhead .block-title {
+    white-space: normal;
+    line-height: 1.15;
   }
   .colhandle {
     position: absolute;
@@ -274,7 +280,7 @@
     min-height: 0;
     display: grid;
     /* A narrow block (e.g. added on another page) swipes sideways instead of cutting names. */
-    grid-template-columns: repeat(var(--n), minmax(15rem, 1fr));
+    grid-template-columns: repeat(var(--n), minmax(13rem, 1fr));
     gap: 1.2rem;
     overflow-x: auto;
   }

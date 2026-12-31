@@ -56,6 +56,10 @@
       .map(([id]) => id),
   );
 
+  // The page tabs in their usual place (the top two rows) need a 44 px tab: on low screens two plain rows are
+  // shorter than that and the bar lay over the page under it.
+  const navTop = $derived(shown.get('nav')?.[1] === 0 && shown.get('nav')?.[3] === 2);
+
   type Drag = { id: string; mode: 'move' | 'resize'; pointer: number; cx: number; cy: number; start: Rect };
   let drag: Drag | null = null;
 
@@ -126,7 +130,7 @@
   }
 </script>
 
-<div class="grid" class:editing bind:this={grid} style:--cols={cols} style:--rows={rows}>
+<div class="grid" class:editing class:navtop={navTop} bind:this={grid} style:--cols={cols} style:--rows={rows} style:--rest={rows - 2}>
   {#each order as id (id)}
     {@const r = shown.get(id)!}
     <div
@@ -169,6 +173,9 @@
     /* Blocks can sit ~10 px apart; one grid step is ~2.4rem. */
     gap: 0.6rem;
     padding: 1.6rem 1.8rem;
+  }
+  .grid.navtop {
+    grid-template-rows: repeat(2, minmax(calc(var(--tap-sm) / 2), 1fr)) repeat(var(--rest), minmax(0, 1fr));
   }
   .blk {
     position: relative;
