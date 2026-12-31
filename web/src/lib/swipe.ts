@@ -69,9 +69,9 @@ function scrollTopNow(): number {
   return Math.max(root.scrollTop, document.body.scrollTop, window.scrollY);
 }
 
-function scrollerEdges(sc: HTMLElement | null, root: Element): ScrollEdges {
+function scrollerEdges(sc: HTMLElement | null, area: Element): ScrollEdges {
   // A full-screen dialog does not scroll with the page: without a list inside, it is always at both edges.
-  if (!sc && root.getAttribute('role') === 'dialog') return { scrollTop: 0, top: true, bottom: true };
+  if (!sc && area.getAttribute('role') === 'dialog') return { scrollTop: 0, top: true, bottom: true };
   if (sc) {
     const top = sc.scrollTop;
     const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
