@@ -102,6 +102,23 @@
     font: inherit;
     font-weight: 800;
   }
+  /* The narrow left column: the message matters more than the icon and a wide button. */
+  @media (min-width: 768px) and (max-width: 1100px) and (orientation: landscape) {
+    .alert {
+      gap: 0.5rem;
+      padding: 0.3rem 0.4rem 0.3rem 0.7rem;
+    }
+    .icon {
+      display: none;
+    }
+    .ok {
+      min-width: var(--tap);
+    }
+    .text {
+      font-size: var(--fs-xs);
+      line-height: 1.2;
+    }
+  }
   .more {
     align-self: center;
     font-weight: 800;

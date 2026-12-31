@@ -262,7 +262,12 @@
       white-space: nowrap;
     }
     .name {
-      font-size: var(--fs-sm);
+      font-size: var(--fs-xs);
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+    .tile.dimmable .icon {
+      display: none;
     }
     .tile.dimmable .main {
       padding-right: calc(max(var(--tap-sm), 44px) + 0.2rem);

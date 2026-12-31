@@ -184,6 +184,18 @@
       display: none;
     }
   }
+  /* Very narrow: the buttons keep their size, the digits give way, so "+" never lies over the value. */
+  @container (max-width: 13rem) {
+    .card {
+      padding-inline: 0.5rem;
+    }
+    .row {
+      gap: 0.3rem;
+    }
+    .num {
+      font-size: 2.4rem;
+    }
+  }
   .presets button.on {
     border-color: var(--ink);
     background: var(--ink);

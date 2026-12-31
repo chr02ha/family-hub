@@ -276,6 +276,13 @@
   h2 {
     flex: 1;
   }
+  /* The title shrinks a little in a narrow widget before it is cut. */
+  header {
+    container-type: inline-size;
+  }
+  header h2 {
+    font-size: clamp(var(--fs-md), 13cqi, var(--fs-xl));
+  }
   h2.auto {
     color: var(--ink-soft);
     font-weight: 600;

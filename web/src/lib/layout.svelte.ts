@@ -47,7 +47,7 @@ export function minSize(id: string): [number, number] {
 // The default: a 12-column side (clock, weather with its forecast strip, thought, alerts,
 // lock + pencil), the page tabs on top, the page below them.
 const DEFAULT_GLOBAL: Record<string, Rect> = {
-  clock: [0, 0, 12, 4], weather: [0, 4, 12, 10], quote: [0, 14, 12, 8], alerts: [0, 22, 12, 4], tools: [0, 26, 12, 4], nav: [12, 0, 36, 2],
+  clock: [0, 0, 12, 4], weather: [0, 4, 12, 10], quote: [0, 14, 12, 7], alerts: [0, 21, 12, 5], tools: [0, 26, 12, 4], nav: [12, 0, 36, 2],
 };
 const AREA: Rect = [12, 2, 36, 28];
 
@@ -93,7 +93,13 @@ function defaultPage(page: string, ids: string[]): Record<string, Rect> {
   const of = (k: string) => ids.filter((id) => kindOf(id) === k);
   let top = ay;
   let bottom = ay + ah;
-  for (const id of of('bar')) if (bottom - top > 12) (out[id] = [ax, top, aw, 4]), (top += 4);
+  // A named bar has a title row above its buttons: it needs more rows, or the buttons are cut.
+  for (const id of of('bar')) {
+    if (bottom - top <= 12) continue;
+    const h = dash.groups.find((x) => `group:${x.id}` === id)?.name ? 6 : 4;
+    out[id] = [ax, top, aw, h];
+    top += h;
+  }
   for (const id of of('chart')) if (bottom - top > 12) (bottom -= 8), (out[id] = [ax, bottom, aw, 8]);
   const side = of('side');
   const sideW = side.length ? 12 : 0;
@@ -101,11 +107,20 @@ function defaultPage(page: string, ids: string[]): Record<string, Rect> {
     const h = Math.floor((bottom - top) / side.length);
     out[id] = [ax + aw - sideW, top + i * h, sideW, i === side.length - 1 ? bottom - top - i * h : h];
   });
-  const middle = [...of('plan'), ...of('main')];
-  const w = middle.length ? Math.max(6, Math.floor((aw - sideW) / middle.length)) : 0;
-  middle.forEach((id, i) => {
+  // Two or more floor plans next to device widgets share one column, one above the other: a plan is wider than
+  // tall, and side by side they squeezed every column until the names were cut.
+  const plans = of('plan');
+  const mains = of('main');
+  const stack = plans.length > 1 && mains.length > 0;
+  const columns: string[][] = [...(stack ? [plans] : plans.map((id) => [id])), ...mains.map((id) => [id])];
+  const w = columns.length ? Math.max(6, Math.floor((aw - sideW) / columns.length)) : 0;
+  columns.forEach((column, i) => {
     const x = ax + Math.min(i * w, aw - sideW - w);
-    out[id] = [x, top, i === middle.length - 1 ? ax + aw - sideW - x : w, bottom - top];
+    const width = i === columns.length - 1 ? ax + aw - sideW - x : w;
+    const h = Math.floor((bottom - top) / column.length);
+    column.forEach((id, j) => {
+      out[id] = [x, top + j * h, width, j === column.length - 1 ? bottom - top - j * h : h];
+    });
   });
   return out;
 }

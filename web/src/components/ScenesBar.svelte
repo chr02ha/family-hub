@@ -56,7 +56,20 @@
   }
   /* Alone in its widget: the dark bar fills it; next to tiles or charts it is only as tall as its buttons. */
   .bar.fill {
-    min-height: 100%;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  /* The wall: a low block shrinks the padding, not the buttons (centred in what is left, scrolling if even they
+     do not fit). */
+  @media (min-width: 768px) and (min-height: 600px) and (orientation: landscape), (min-width: 1101px) and (min-height: 600px) {
+    .bar.fill:not(.editing) {
+      padding-block: 0;
+      align-content: safe center;
+    }
+    .bar.fill .scene {
+      min-height: var(--tap);
+    }
   }
   /* Edit mode: the widget gets its title row and every scene a grip and a pencil; one compact,
      swipeable row keeps the buttons whole inside a 2-row block. */
