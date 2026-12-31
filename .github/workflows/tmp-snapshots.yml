@@ -1,11 +1,11 @@
-name: Temporary - regenerate screenshot baselines
+name: Temporary - UI review screenshots
 on:
   push:
     branches: [tmp/update-snapshots]
 permissions:
   contents: write
 jobs:
-  snapshots:
+  review:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -18,14 +18,14 @@ jobs:
       - run: npm install --global "$(node -p "require('./package.json').packageManager")" && npm ci
       - working-directory: web
         run: npm ci && npm run build && npx playwright install --with-deps chromium
-      # The whole suite, because the screenshots depend on the data earlier specs leave behind.
       - working-directory: web
-        run: npx playwright test --update-snapshots=all
-      - env:
+        run: npx playwright test -c playwright.review.config.ts
+      - if: always()
+        env:
           TOKEN: ${{ github.token }}
         run: |
           git config user.name github-actions
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add web/e2e/10-quality.spec.ts-snapshots
-          git commit -m "test: regenerate screenshot baselines after the UI changes"
+          git add -f web/review-out
+          git commit -m "tmp: UI review screenshots"
           git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:tmp/update-snapshots
