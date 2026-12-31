@@ -1,0 +1,197 @@
+{"name":"first-run-wall","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"first-run-phone","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"seed":"POST /admin/chores","status":400,"body":"{\"error\":\"invalid_assign_mode\"}"}
+{"seed":"POST /admin/chores","status":400,"body":"{\"error\":\"invalid_assign_mode\"}"}
+{"seed":"POST /admin/chores","status":400,"body":"{\"error\":\"invalid_assign_mode\"}"}
+{"seed":"POST /admin/chores","status":400,"body":"{\"error\":\"invalid_assign_mode\"}"}
+{"seed":"POST /admin/chores","status":400,"body":"{\"error\":\"invalid_assign_mode\"}"}
+{"seed":"POST /admin/rewards","status":400,"body":"{\"error\":\"unknown_member\"}"}
+{"seed":"POST /admin/rewards","status":400,"body":"{\"error\":\"unknown_member\"}"}
+{"seed":"POST /admin/events","status":400,"body":"{\"error\":\"invalid_member\"}"}
+{"seed":"POST /admin/bindings","status":404,"body":"{\"error\":\"entity_not_found\"}"}
+{"seed":"POST /admin/bindings","status":400,"body":"{\"error\":\"domain_not_allowed\"}"}
+{"name":"page0-wall","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page1-wall","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page2-wall","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page3-wall","hscroll":0,"clipped":["x: Lumini și prize"],"small":["Temperatură living: 21,4°C 35x23","Lumină living: Oprit 23x23","Espressor: Oprit 23x23","Televizor: Oprit 23x23","Espressor: Oprit 23x23","Energie azi: 4,2 kWh 32x23","Termostat living: Încălzește 23x23","Termostat living: 20,4° 23x23","Lumină bucătărie: Pornit 23x23","Lumină dormitor: Oprit 23x23"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"page4-wall","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)"],"errors":[]}
+{"name":"page0-laptop","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"page1-laptop","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page2-laptop","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page3-laptop","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Oprit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Pornit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"page4-laptop","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)"],"errors":[]}
+{"name":"page0-hub","hscroll":0,"clipped":["x: Ana-Maria","x: Oricine / Bonus"],"small":["0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"page1-hub","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page2-hub","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page3-hub","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 52>47"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Oprit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Pornit 18x18","Lumină dormitor: Oprit 18x18"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"page4-hub","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)"],"errors":[]}
+{"name":"page0-tablet","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page0-tablet-s1","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page1-tablet","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page2-tablet","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page3-tablet","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 57x36","Lumină living: Oprit 36x36","Espressor: Oprit 36x36","Televizor: Oprit 36x36","Espressor: Oprit 36x36","Energie azi: 4,2 kWh 51x36","Termostat living: Încălzește 36x36","Termostat living: 20,4° 36x36","Lumină bucătărie: Pornit 36x36","Lumină dormitor: Oprit 36x36"],"text":[],"axe":[],"errors":[]}
+{"name":"page3-tablet-s1","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 57x36","Lumină living: Oprit 36x36","Espressor: Oprit 36x36","Televizor: Oprit 36x36","Espressor: Oprit 36x36","Energie azi: 4,2 kWh 51x36","Termostat living: Încălzește 36x36","Termostat living: 20,4° 36x36","Lumină bucătărie: Pornit 36x36","Lumină dormitor: Oprit 36x36"],"text":[],"axe":[],"errors":[]}
+{"name":"page3-tablet-s2","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 57x36","Lumină living: Oprit 36x36","Espressor: Oprit 36x36","Televizor: Oprit 36x36","Espressor: Oprit 36x36","Energie azi: 4,2 kWh 51x36","Termostat living: Încălzește 36x36","Termostat living: 20,4° 36x36","Lumină bucătărie: Pornit 36x36","Lumină dormitor: Oprit 36x36"],"text":[],"axe":[],"errors":[]}
+{"name":"page4-tablet","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)"],"errors":[]}
+{"name":"page0-phone","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page0-phone-s1","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page1-phone","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page1-phone-s1","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page2-phone","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page2-phone-s1","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"name":"page3-phone","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Oprit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Pornit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"page3-phone-s1","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Oprit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Pornit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"page3-phone-s2","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Oprit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Pornit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"page3-phone-s3","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Oprit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Pornit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"page4-phone","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)"],"errors":[]}
+{"click":"laptop page0 clock~tap","opened":1,"label":0}
+{"name":"dlg-laptop-p0-0","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":["label-content-name-mismatch (serious): .fh-btn.svelte-y8sk0b:nth-child(1)"],"errors":[]}
+{"click":"laptop page0 quote~mini","opened":0,"label":1}
+{"click":"laptop page0 alerts~ok","opened":0,"label":2}
+{"click":"laptop page0 tools~tool","opened":1,"label":3}
+{"name":"dlg-laptop-p0-3","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page0 tools~tool.pen","opened":0,"label":4}
+{"click":"laptop page0 family.members~points","opened":1,"label":5}
+{"name":"dlg-laptop-p0-5","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page0 family.shared~claim","opened":0,"label":6}
+{"click":"laptop page1 clock~tap","opened":1,"label":0}
+{"name":"dlg-laptop-p1-0","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["label-content-name-mismatch (serious): .fh-btn.svelte-y8sk0b:nth-child(1)"],"errors":[]}
+{"click":"laptop page1 quote~mini.count","opened":1,"label":1}
+{"name":"dlg-laptop-p1-1","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page1 quote~mini.on","opened":0,"label":2}
+{"click":"laptop page1 quote~mini","opened":0,"label":3}
+{"click":"laptop page1 tools~tool","opened":1,"label":4}
+{"name":"dlg-laptop-p1-4","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page1 tools~tool.pen","opened":0,"label":5}
+{"click":"laptop page1 tools~tool.history","opened":1,"label":6}
+{"name":"dlg-laptop-p1-6","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page1 agenda.next~nextbtn","opened":1,"label":7}
+{"name":"dlg-laptop-p1-7","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page1 agenda.next~thenbtn","opened":1,"label":8}
+{"name":"dlg-laptop-p1-8","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page1 agenda.columns~ev","opened":1,"label":9}
+{"name":"dlg-laptop-p1-9","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page2 clock~tap","opened":1,"label":0}
+{"name":"dlg-laptop-p2-0","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["label-content-name-mismatch (serious): .fh-btn.svelte-y8sk0b:nth-child(1)"],"errors":[]}
+{"click":"laptop page2 quote~mini.count","opened":1,"label":1}
+{"name":"dlg-laptop-p2-1","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page2 quote~mini.on","opened":0,"label":2}
+{"click":"laptop page2 quote~mini","opened":0,"label":3}
+{"click":"laptop page2 tools~tool","opened":1,"label":4}
+{"name":"dlg-laptop-p2-4","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page2 tools~tool.pen","opened":0,"label":5}
+{"click":"laptop page2 tools~tool.history","opened":1,"label":6}
+{"name":"dlg-laptop-p2-6","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"laptop page2 notes.shopping~item","opened":0,"label":7}
+{"click":"laptop page3 clock~tap","opened":1,"label":0}
+{"name":"dlg-laptop-p3-0","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Oprit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Pornit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["label-content-name-mismatch (serious): .fh-btn.svelte-y8sk0b:nth-child(1)","target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"laptop page3 quote~mini.count","opened":1,"label":1}
+{"name":"dlg-laptop-p3-1","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Oprit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Pornit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"laptop page3 quote~mini.on","opened":0,"label":2}
+{"click":"laptop page3 quote~mini","opened":0,"label":3}
+{"click":"laptop page3 tools~tool","opened":1,"label":4}
+{"name":"dlg-laptop-p3-4","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Oprit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Pornit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"laptop page3 tools~tool.pen","opened":0,"label":5}
+{"click":"laptop page3 tools~tool.history","opened":1,"label":6}
+{"name":"dlg-laptop-p3-6","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Oprit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Pornit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"laptop page3 group~scene","opened":0,"label":7}
+{"click":"laptop page3 plan~expand.flip.beside","opened":0,"label":8}
+{"click":"laptop page3 plan~expand","opened":1,"label":9}
+{"name":"dlg-laptop-p3-9","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Oprit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Pornit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42","Temperatură living: 21,4°C 55x36"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"laptop page3 plan~item.label.chip","opened":1,"label":10}
+{"name":"dlg-laptop-p3-10","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Oprit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Pornit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"laptop page3 plan~item.icon.plain","opened":0,"label":11}
+{"click":"laptop page3 plan~item.label.plain","opened":1,"label":12}
+{"name":"dlg-laptop-p3-12","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Pornit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Pornit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"laptop page3 plan~item.icon.plain.on","opened":0,"label":13}
+{"click":"laptop page3 group~round.alllights.on","opened":0,"label":14}
+{"click":"laptop page3 group~main","opened":0,"label":15}
+{"click":"laptop page3 group~dim","opened":1,"label":16}
+{"name":"dlg-laptop-p3-16","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Pornit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Oprit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"laptop page3 group~","opened":0,"label":17}
+{"click":"laptop page3 group~rich.cam","opened":1,"label":18}
+{"name":"dlg-laptop-p3-18","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Pornit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Oprit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"laptop page4 clock~tap","opened":1,"label":0}
+{"name":"dlg-laptop-p4-0","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)","label-content-name-mismatch (serious): .fh-btn.svelte-y8sk0b:nth-child(1)"],"errors":[]}
+{"click":"laptop page4 quote~mini.count","opened":1,"label":1}
+{"name":"dlg-laptop-p4-1","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)"],"errors":[]}
+{"click":"laptop page4 quote~mini.on","opened":0,"label":2}
+{"click":"laptop page4 quote~mini","opened":0,"label":3}
+{"click":"laptop page4 tools~tool","opened":1,"label":4}
+{"name":"dlg-laptop-p4-4","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)"],"errors":[]}
+{"click":"laptop page4 tools~tool.pen","opened":0,"label":5}
+{"click":"laptop page4 tools~tool.history","opened":1,"label":6}
+{"name":"dlg-laptop-p4-6","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)"],"errors":[]}
+{"click":"laptop page4 advent.calendar~cal.on","opened":0,"label":7}
+{"click":"laptop page4 advent.calendar~cal","opened":0,"label":8}
+{"click":"laptop page4 advent.calendar~door.ready","opened":0,"label":9}
+{"click":"phone page0 clock~tap","opened":1,"label":0}
+{"name":"dlg-phone-p0-0","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["label-content-name-mismatch (serious): .fh-btn.svelte-y8sk0b:nth-child(1)"],"errors":[]}
+{"click":"phone page0 quote~mini","opened":0,"label":1}
+{"click":"phone page0 alerts~past","opened":1,"label":2}
+{"name":"dlg-phone-p0-2","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"phone page0 family.members~points","opened":1,"label":3}
+{"name":"dlg-phone-p0-3","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"phone page0 family.shared~chore.done","opened":0,"label":4}
+{"click":"phone page1 agenda.next~nextbtn","opened":1,"label":0}
+{"name":"dlg-phone-p1-0","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"phone page1 agenda.next~thenbtn","opened":1,"label":1}
+{"name":"dlg-phone-p1-1","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"phone page1 agenda.columns~ev","opened":1,"label":2}
+{"name":"dlg-phone-p1-2","hscroll":0,"clipped":[],"small":[],"text":[],"axe":[],"errors":[]}
+{"click":"phone page2 notes.shopping~item.done","opened":0,"label":0}
+{"click":"phone page2 notes.shopping~item","opened":0,"label":1}
+{"click":"phone page3 group~scene","opened":0,"label":0}
+{"click":"phone page3 plan~expand.flip.beside","opened":0,"label":1}
+{"click":"phone page3 plan~expand","opened":1,"label":2}
+{"name":"dlg-phone-p3-2","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Pornit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Oprit 24x24","Lumină dormitor: Oprit 24x24","Temperatură living: 21,4°C 33x21","Lumină living: Pornit 21x21"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]","target-size (serious): .full > .box.svelte-1bbzp9m > .stage.svelte-1bbzp9m > .anchor.svelte-1bbzp9m:nth-child(3) > .on.plain[aria-label=\"Lumină living: Pornit\"]"],"errors":[]}
+{"click":"phone page3 plan~item.label.chip","opened":1,"label":3}
+{"name":"dlg-phone-p3-3","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Pornit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Oprit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"phone page3 plan~item.icon.plain.on","opened":0,"label":4}
+{"click":"phone page3 plan~item.icon.plain","opened":0,"label":5}
+{"click":"phone page3 plan~item.label.plain","opened":1,"label":6}
+{"name":"dlg-phone-p3-6","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Pornit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Oprit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"phone page3 group~round.alllights.on","opened":0,"label":7}
+{"click":"phone page3 group~main","opened":0,"label":8}
+{"click":"phone page3 group~dim","opened":1,"label":9}
+{"name":"dlg-phone-p3-9","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Pornit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Oprit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"phone page3 group~","opened":0,"label":10}
+{"click":"phone page3 group~rich.cam","opened":1,"label":11}
+{"name":"dlg-phone-p3-11","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Pornit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Oprit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"click":"phone page4 advent.calendar~cal.on","opened":0,"label":0}
+{"click":"phone page4 advent.calendar~cal","opened":0,"label":1}
+{"click":"phone page4 advent.calendar~door.open","opened":1,"label":2}
+{"name":"dlg-phone-p4-2","hscroll":0,"clipped":[],"small":[],"text":[],"axe":["color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(26)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(27)","color-contrast (serious): .plain[aria-hidden=\"true\"]:nth-child(28)"],"errors":[]}
+{"click":"phone page4 advent.calendar~door.ready","opened":0,"label":3}
+{"name":"hold-laptop-p3-0","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Pornit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Oprit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["scrollable-region-focusable (serious): ol","target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"hold-laptop-p3-4","hscroll":0,"clipped":["x: Lumini și prize","y: .rich 50>46","y: .rich 49>42","y: .rich 53>46","y: .rich 53>46"],"small":["Temperatură living: 21,4°C 28x18","Lumină living: Pornit 18x18","Espressor: Oprit 18x18","Televizor: Oprit 18x18","Espressor: Oprit 18x18","Energie azi: 4,2 kWh 26x18","Termostat living: Încălzește 18x18","Termostat living: 20,4° 18x18","Lumină bucătărie: Oprit 18x18","Lumină dormitor: Oprit 18x18","Boxă bucătărie Cântec de iarnă 194x42"],"text":[],"axe":["scrollable-region-focusable (serious): ol","target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"hold-phone-p3-0","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Pornit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Oprit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["scrollable-region-focusable (serious): ol","target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"hold-phone-p3-4","hscroll":0,"clipped":[],"small":["Temperatură living: 21,4°C 35x24","Lumină living: Pornit 24x24","Espressor: Oprit 24x24","Televizor: Oprit 24x24","Espressor: Oprit 24x24","Energie azi: 4,2 kWh 32x24","Termostat living: Încălzește 24x24","Termostat living: 20,4° 24x24","Lumină bucătărie: Oprit 24x24","Lumină dormitor: Oprit 24x24"],"text":[],"axe":["scrollable-region-focusable (serious): ol","target-size (serious): button[aria-label=\"Termostat living: Încălzește\"]","target-size (serious): button[aria-label=\"Termostat living: 20,4°\"]"],"errors":[]}
+{"name":"pin-prompt-1280","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"settingsTabs":["Ecran","Familie","Casă","Sistem"]}
+{"name":"set0","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set0-sec0","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set0-sec1","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set0-sec2","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set1","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set1-sec0","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set1-sec1","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set1-sec2","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2-sec0","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2-sec1","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2-sec2","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2-sec3","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2-sec4","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2-sec5","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2-sec6","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2-sec7","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set2-add","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"pin-prompt-1280","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55"],"text":[],"axe":[],"errors":[]}
+{"name":"set3","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17"],"text":[],"axe":[],"errors":[]}
+{"name":"set3-sec0","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17"],"text":[],"axe":[],"errors":[]}
+{"name":"set3-sec1","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17"],"text":[],"axe":[],"errors":[]}
+{"name":"set3-sec2","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17"],"text":[],"axe":[],"errors":[]}
+{"name":"set3-sec3","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17"],"text":[],"axe":[],"errors":[]}
+{"name":"set3-sec4","hscroll":0,"clipped":[],"small":["0 puncte. Vezi istoricul punct 40x55","5 puncte. Vezi istoricul punct 40x55","0 puncte. Vezi istoricul punct 40x55","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17","INPUT 17x17"],"text":[],"axe":[],"errors":[]}
+{"settingsTab":3,"failed":"TimeoutError: locator.click: Timeout 4000ms exceeded."}
