@@ -17,6 +17,7 @@
   import { mdiFullscreen, mdiViewGridOutline } from '@mdi/js';
 
   // full = shown inside PlanFull (whole screen): no title row, no expand button, no edit mode.
+  // onflip = the button that shows the plan's devices by room instead.
   let { plan, onmore, onitem, full = false, onexpand, onflip }: {
     plan: Plan; onmore: (entityId: string) => void; onitem: (plan: Plan, item: PlanItem | null) => void; full?: boolean; onexpand?: () => void; onflip?: () => void;
   } = $props();
@@ -124,7 +125,7 @@
 
 <!-- Each plan is its own block on the free grid (moved/resized by the grid handles, not here). -->
 <figure class="cell" class:editing={app.editing && !full} class:full class:titled={!full && (pt.show || titleEditable())}>
-  {#if !full && onflip && !app.editing}
+  {#if onflip && !app.editing}
     <button type="button" class="expand flip" class:beside={!!onexpand} onclick={onflip}
       aria-label={t('plans.showRooms', { name: pt.name ?? plan.name })} title={t('plans.showRooms', { name: pt.name ?? plan.name })}>
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d={mdiViewGridOutline} fill="currentColor" /></svg>

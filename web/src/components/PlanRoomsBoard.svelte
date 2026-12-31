@@ -181,6 +181,11 @@
     }
   }
 
+  /** Tiles with their own controls need the whole width of a phone. */
+  function isBroad(b: DashBinding): boolean {
+    return b.kind === 'climate' || RICH.includes(b.kind ?? '');
+  }
+
   function roomValues(g: RoomGroup): string {
     return [g.temp_entity, g.hum_entity]
       .map((id) => (id ? dash.entities[id] : undefined))
@@ -227,7 +232,7 @@
         {@const vals = roomValues(g)}
         {@const lights = roomLightsOf(g)}
         {@const anyRoomOn = lights.some((id) => dash.entities[id]?.state === 'on')}
-        <article class="room-card" class:span2={g.items.length >= 2}>
+        <article class="room-card" class:span2={g.items.length >= 2} class:broad={g.items.some(isBroad)}>
           <div class="room-head">
             <h3 class="room-title">{g.name}</h3>
             {#if vals}<span class="room-vals">{vals}</span>{/if}
@@ -246,7 +251,7 @@
           </div>
           <div class="room-tiles">
             {#each g.items as b (b.entity_id)}
-              <div class="tile-slot">
+              <div class="tile-slot" class:broad={isBroad(b)}>
                 {#if b.kind === 'climate'}
                   <ClimateCard binding={b} />
                 {:else if RICH.includes(b.kind ?? '')}
@@ -402,23 +407,48 @@
     }
   }
 
+  /* Phones: two tiles side by side (and two one-device rooms), so a floor does not become a long list. */
   @media (max-width: 767px), (pointer: coarse) and (max-height: 599px), (orientation: portrait) and (max-width: 1100px) {
     .rooms-view {
       display: flex;
       flex-direction: column;
       height: auto;
     }
+    .rooms-header {
+      flex-wrap: wrap;
+    }
     .rooms-scroll {
       overflow: visible;
     }
     .rooms-grid {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
     }
-    .room-card.span2 {
-      grid-column: span 1;
+    .room-card {
+      padding: 0.5rem;
+      gap: 0.5rem;
+    }
+    .room-card.span2,
+    .room-card.broad {
+      grid-column: 1 / -1;
+    }
+    .room-card .room-tiles {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.5rem;
     }
     .room-card.span2 .room-tiles {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tile-slot {
+      height: 5.8rem;
+    }
+    .room-card.span2 .tile-slot.broad {
+      grid-column: 1 / -1;
+      height: 6.4rem;
+    }
+    .room-vals {
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 </style>

@@ -22,7 +22,7 @@
 
   const plan = $derived(dash.plans.find((p) => p.id === planId) ?? null);
   const group = $derived(dash.groups.find((g) => g.id === groupId) ?? null);
-  const canFlip = $derived(!!plan && plan.items.some((i) => i.tap !== 'none'));
+  const canFlip = $derived(app.settings.plan_rooms_enabled && !!plan && plan.items.some((i) => i.tap !== 'none'));
   const side = $derived(plan && canFlip && !app.editing ? planSide(plan.id) : 'plan');
   const flipState = $derived(plan ? planFlips[plan.id] : undefined);
 
@@ -72,7 +72,7 @@
     {/if}
   </div>
 {/if}
-{#if fullPlan !== null}<PlanFull planId={fullPlan} onclose={() => (fullPlan = null)} onmore={more} />{/if}
+{#if fullPlan !== null}<PlanFull planId={fullPlan} onclose={() => (fullPlan = null)} onmore={more} {ondim} />{/if}
 {#if climateId}<ClimateSheet entityId={climateId} onclose={() => (climateId = null)} />{/if}
 {#if editItem}<PlanItemSheet plan={editItem.plan} item={editItem.item} onclose={() => (editItem = null)} />{/if}
 

@@ -63,6 +63,8 @@ export interface PublicSettings extends HomeSettings {
   block_titles: BlockTitle[];
   /** Thought of the day under the weather (texts live in an HA To-do list, see ha/todo.ts). */
   quote_enabled: boolean;
+  /** Floor plans offer a second view: their devices as tiles grouped by room. */
+  plan_rooms_enabled: boolean;
   /** Agenda columns per member or per day of the coming week. */
   agenda_view: 'members' | 'week';
   /** The `night` palette between night_start and night_end (the chosen palette the rest of the day). */
@@ -167,6 +169,7 @@ export const DEFAULT_SETTINGS: PublicSettings = {
   todo_quotes: null,
   plans_layout: 'side',
   quote_enabled: true,
+  plan_rooms_enabled: true,
   layout: null,
   pages_order: [],
   page_info: [],
@@ -393,7 +396,7 @@ export function validateSettingsPatch(input: unknown, current: PublicSettings = 
     } else if (key === 'home_return_minutes') {
       if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 60) return { ok: false, error: 'invalid_home_return_minutes' };
       patch.home_return_minutes = value as number;
-    } else if (key === 'mqtt_enabled' || key === 'frame_enabled' || key === 'night_dim' || key === 'quote_enabled' || key === 'auto_night' || key === 'frame_on_this_day' || key === 'good_morning') {
+    } else if (key === 'mqtt_enabled' || key === 'frame_enabled' || key === 'night_dim' || key === 'quote_enabled' || key === 'plan_rooms_enabled' || key === 'auto_night' || key === 'frame_on_this_day' || key === 'good_morning') {
       if (typeof value !== 'boolean') return { ok: false, error: `invalid_${key}` };
       patch[key] = value;
     } else if (key === 'frame_idle_minutes') {

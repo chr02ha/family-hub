@@ -40,7 +40,7 @@ type Start = {
  *  the camera and floor-plan views are dialogs with their own swipe. */
 function ownGesture(el: Element, root: Element): boolean {
   const own = el.closest(OWN_GESTURE);
-  return !!own && root.contains(own);
+  return !!own && own !== root && root.contains(own);
 }
 
 function scrollsSideways(el: Element | null, root: Element): boolean {
@@ -69,7 +69,9 @@ function scrollTopNow(): number {
   return Math.max(root.scrollTop, document.body.scrollTop, window.scrollY);
 }
 
-function scrollerEdges(sc: HTMLElement | null): ScrollEdges {
+function scrollerEdges(sc: HTMLElement | null, area: Element): ScrollEdges {
+  // A full-screen dialog does not scroll with the page: without a list inside, it is always at both edges.
+  if (!sc && area.getAttribute('role') === 'dialog') return { scrollTop: 0, top: true, bottom: true };
   if (sc) {
     const top = sc.scrollTop;
     const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
@@ -105,7 +107,7 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
       target: el,
       atTop: !!opts.onpullrefresh && !findNestedVerticalScroller(el, node) && scrollTopNow() <= EDGE_EPS,
       vScroller: nested,
-      edges: allowEdges ? scrollerEdges(nested) : null,
+      edges: allowEdges ? scrollerEdges(nested, node) : null,
     };
   };
   const end = (x: number, y: number, fromCancel = false): void => {
@@ -126,7 +128,7 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
     }
     if (fromCancel || scrollDelta > EDGE_EPS || Math.abs(dy) < min || Math.abs(dy) < Math.abs(dx) * VERT_RATIO) return;
     const edges = s.edges;
-    const inner = edges ? Math.abs(scrollerEdges(s.vScroller).scrollTop - edges.scrollTop) : 0;
+    const inner = edges ? Math.abs(scrollerEdges(s.vScroller, node).scrollTop - edges.scrollTop) : 0;
     // At the bottom, an upward finger motion flips the plan; at the top, downward flips it back.
     if (edges && inner <= EDGE_EPS && ((dy < 0 && edges.bottom) || (dy > 0 && edges.top)) && opts.onvertical?.(dy < 0 ? 1 : -1, s.target)) return;
     if (dy > 0 && s.atTop) opts.onpullrefresh?.();
@@ -170,7 +172,7 @@ export const swipe: Action<HTMLElement, SwipeOptions> = (node, initial) => {
     if (!el || ownGesture(el, node) || scrollsSideways(el, node)) return;
     const nested = findNestedVerticalScroller(el, node);
     if (nested && !nested.hasAttribute('data-rooms-scroll')) return;
-    const edges = scrollerEdges(nested);
+    const edges = scrollerEdges(nested, node);
     const dir: -1 | 1 = e.deltaY > 0 ? 1 : -1;
     if ((dir === 1 && edges.bottom) || (dir === -1 && edges.top)) {
       const handled = opts.onvertical(dir, el);
