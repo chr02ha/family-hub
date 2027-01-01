@@ -21,7 +21,7 @@ test.afterAll(async ({ request }) => {
   if (group !== null) await call(request, 'DELETE', `/admin/groups/${group}`);
 });
 
-for (const viewport of [{ width: 1920, height: 1200 }, { width: 1280, height: 720 }, { width: 1024, height: 600 }]) {
+for (const viewport of [{ width: 1920, height: 1200 }, { width: 1280, height: 720 }, { width: 1024, height: 600 }, { width: 390, height: 844 }]) {
   test(`home fits at ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
     test.skip(isKiosk(info), 'the layout is the same on a paired screen');
     await page.setViewportSize(viewport);
@@ -35,10 +35,11 @@ for (const viewport of [{ width: 1920, height: 1200 }, { width: 1280, height: 72
       for (const b of document.querySelectorAll(`[data-block="group:${id}"] .scene`)) {
         const r = b.getBoundingClientRect();
         if (r.height < 43.5) out.push(`scene button ${Math.round(r.height)} px high`);
-        if (r.bottom > body.bottom + 1) out.push('a scene button is cut');
+        const bar = b.closest('section')!.getBoundingClientRect();
+        if (r.bottom > Math.min(body.bottom, bar.bottom) + 1 || r.top < bar.top - 1) out.push('a scene button is cut');
       }
       const nav = document.querySelector('nav.pages')!.getBoundingClientRect();
-      for (const blk of document.querySelectorAll('.blk')) {
+      for (const blk of innerWidth < 768 ? [] : document.querySelectorAll('.blk')) {
         const name = blk.getAttribute('data-block')!;
         const r = blk.getBoundingClientRect();
         if (name !== 'nav' && r.left < nav.right && r.right > nav.left && r.top < nav.bottom - 1) out.push(`tabs lie over ${name}`);
