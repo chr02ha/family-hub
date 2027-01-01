@@ -262,7 +262,12 @@
       white-space: nowrap;
     }
     .name {
-      font-size: var(--fs-sm);
+      font-size: var(--fs-xs);
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+    .tile.dimmable .icon {
+      display: none;
     }
     .tile.dimmable .main {
       padding-right: calc(max(var(--tap-sm), 44px) + 0.2rem);
@@ -271,6 +276,21 @@
       top: 0;
       bottom: 0;
       margin: auto 0;
+    }
+  }
+  /* A very low tile on a small wall: the whole name matters more than the icon and the state line
+     (the colour already says on / off, and the accessible name keeps the state). */
+  @container (max-height: 5.4rem) and (max-width: 15rem) {
+    .tile.dimmable .icon {
+      display: none;
+    }
+    .tile.dimmable .sub:not(.val) {
+      display: none;
+    }
+    .tile.dimmable .name {
+      font-size: var(--fs-xs);
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
   }
 </style>

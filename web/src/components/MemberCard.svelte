@@ -68,6 +68,14 @@
     min-width: 0;
     container-type: inline-size;
   }
+  /* A narrow column: the name goes on its own row under the avatar and the points. */
+  @container (max-width: 15rem) {
+    .card {
+      grid-template-areas: 'avatar . points' 'who who who' 'meta meta meta' 'goal goal goal';
+      gap: 0.4rem 0.6rem;
+      padding: 0.7rem 0.8rem;
+    }
+  }
   h2 {
     margin: 0;
     font-family: var(--font-serif);

@@ -86,7 +86,7 @@
       return { cols: 2, rows, spots: closeGaps(spots, 2, rows), scroll: true };
     }
     if (room.w <= 0) return { cols: 1, rows: 0, spots: [], scroll: false };
-    return arrangeTiles(pieces, { width: room.w, height: room.h, gap, minW: 6.4 * room.rem, minH: 3.6 * room.rem, aspect: 1.4 });
+    return arrangeTiles(pieces, { width: room.w, height: room.h, gap, minW: (room.rem < 14 ? 7.8 : 6.4) * room.rem, /* small walls: wider cells, so names stay readable */ minH: 3.6 * room.rem, aspect: 1.4 });
   });
   const spotOf = (id: number) => grid.spots.find((x) => x.id === id);
 
@@ -275,6 +275,13 @@
   }
   h2 {
     flex: 1;
+  }
+  /* The title shrinks a little in a narrow widget before it is cut. */
+  header {
+    container-type: inline-size;
+  }
+  header h2 {
+    font-size: clamp(var(--fs-md), 13cqi, var(--fs-xl));
   }
   h2.auto {
     color: var(--ink-soft);

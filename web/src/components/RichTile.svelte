@@ -301,6 +301,21 @@
       display: none;
     }
   }
+  /* Low and narrow: one line each, so nothing is sliced by the tile's edge. */
+  @container (max-height: 5.4rem) and (max-width: 15rem) {
+    .main {
+      padding: 0.3rem 0.8rem;
+    }
+    .txt {
+      gap: 0;
+    }
+    .name,
+    .sub {
+      font-size: var(--fs-xs);
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+  }
   @container (min-height: 16rem) and (min-width: 26rem) {
     .art {
       width: 7rem;
@@ -315,5 +330,11 @@
   }
   .cam :global(:focus-visible) {
     --focus: var(--on-hero);
+  }
+  /* A narrow tile: a slightly smaller name, so one word ("Purificator") is not split. */
+  @container (max-width: 15rem) {
+    .name {
+      font-size: var(--fs-sm);
+    }
   }
 </style>
