@@ -331,4 +331,10 @@
   .cam :global(:focus-visible) {
     --focus: var(--on-hero);
   }
+  /* A narrow tile: a slightly smaller name, so one word ("Purificator") is not split. */
+  @container (max-width: 15rem) {
+    .name {
+      font-size: var(--fs-sm);
+    }
+  }
 </style>
