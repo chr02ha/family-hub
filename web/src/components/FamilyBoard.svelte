@@ -265,7 +265,6 @@
   /* A long shared title takes a second line instead of being cut. */
   .sharedhead .block-title {
     white-space: normal;
-    line-height: 1.15;
   }
   .colhandle {
     position: absolute;
