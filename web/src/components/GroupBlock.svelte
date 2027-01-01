@@ -86,7 +86,7 @@
       return { cols: 2, rows, spots: closeGaps(spots, 2, rows), scroll: true };
     }
     if (room.w <= 0) return { cols: 1, rows: 0, spots: [], scroll: false };
-    return arrangeTiles(pieces, { width: room.w, height: room.h, gap, minW: 6.4 * room.rem, minH: 3.6 * room.rem, aspect: 1.4 });
+    return arrangeTiles(pieces, { width: room.w, height: room.h, gap, minW: 7.8 * room.rem, minH: 3.6 * room.rem, aspect: 1.4 });
   });
   const spotOf = (id: number) => grid.spots.find((x) => x.id === id);
 
